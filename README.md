@@ -65,6 +65,11 @@ Then open <http://127.0.0.1:5173/#token=dev>.
 npm run build --prefix frontend    # type-checks, then builds to build/frontend
 ```
 
+## React Compiler
+
+The compiler is enabled in [vite.config.ts](frontend/vite.config.ts): components are
+memoized automatically, so `useMemo`, `useCallback` and `memo` are rarely needed.
+
 ## Formatting
 
 In VS Code, with the recommended extensions, files are formatted on save:

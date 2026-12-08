@@ -1,15 +1,31 @@
 import { Route, Routes } from 'react-router'
 import Layout from './Layout'
 import Home from './screens/Home'
-import Settings from './screens/Settings'
+import Onboarding from './screens/Onboarding'
+import { useBackendStore } from './stores/backend'
+import { useQuery } from '@tanstack/react-query'
+import { api } from './services/backend'
+import Loading from './components/Loading'
 
-// One <Route> per screen.
+interface IData {
+  showOnboard?: Boolean
+}
+
 export default function App() {
+  const { isPending, data } = useQuery({
+    queryKey: ['hello'],
+    queryFn: () => api<IData>('/api/settings/bootstrap'),
+  })
+
+  const showOnboarding = Boolean(data?.showOnboard)
+
+  if (isPending) return <Loading />
+  if (showOnboarding) return <Onboarding />
+
   return (
     <Routes>
       <Route element={<Layout />}>
         <Route index element={<Home />} />
-        <Route path="settings" element={<Settings />} />
       </Route>
     </Routes>
   )

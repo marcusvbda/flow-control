@@ -1,8 +1,14 @@
-import react from '@vitejs/plugin-react'
+import babel from '@rolldown/plugin-babel'
+import tailwindcss from '@tailwindcss/vite'
+import react, { reactCompilerPreset } from '@vitejs/plugin-react'
 import { defineConfig } from 'vite'
 
 export default defineConfig({
-  plugins: [react()],
+  plugins: [
+    react(),
+    babel({ presets: [reactCompilerPreset()] }), // React Compiler: automatic memoization
+    tailwindcss(),
+  ],
   clearScreen: false, // keep Rust errors visible under `tauri dev`
   build: {
     outDir: '../build/frontend',
