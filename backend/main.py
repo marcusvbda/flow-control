@@ -1,8 +1,15 @@
-from fastapi import FastAPI
+from fastapi import APIRouter, Depends, FastAPI
+
+from backend.routes import health, hello
+from backend.services.auth import require_token
 
 app = FastAPI(title="FlowControl")
 
+# Public routes: no token required.
+app.include_router(health.router, prefix="/api")
 
-@app.get("/api/hello")
-def hello() -> dict[str, str]:
-    return {"message": "Hello World"}
+# Protected routes: include new routers here so that they require the token.
+api = APIRouter(prefix="/api", dependencies=[Depends(require_token)])
+api.include_router(hello.router)
+
+app.include_router(api)

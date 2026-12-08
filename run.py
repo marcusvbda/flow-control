@@ -1,5 +1,7 @@
 """Development launcher: starts the FastAPI backend and the Vite dev server."""
 
+import os
+import secrets
 import shutil
 import signal
 import socket
@@ -17,7 +19,7 @@ VITE = FRONTEND / "node_modules" / "vite" / "bin" / "vite.js"
 HOST = "127.0.0.1"
 BACKEND_PORT = 8000
 FRONTEND_PORT = 5173  # must match frontend/vite.config.ts
-BACKEND_URL = f"http://{HOST}:{BACKEND_PORT}/api/hello"
+BACKEND_URL = f"http://{HOST}:{BACKEND_PORT}/api/health"
 FRONTEND_URL = f"http://{HOST}:{FRONTEND_PORT}"
 STARTUP_TIMEOUT = 30  # seconds
 
@@ -74,12 +76,15 @@ def main():
     signal.signal(signal.SIGINT, signal.default_int_handler)
     signal.signal(signal.SIGTERM, signal.default_int_handler)
 
+    token = secrets.token_urlsafe(32)  # new on every start
+
     processes = {}
     try:
         processes["Backend"] = subprocess.Popen(
             [sys.executable, "-m", "uvicorn", "backend.main:app",
              "--host", HOST, "--port", str(BACKEND_PORT)],
             cwd=ROOT,
+            env={**os.environ, "FLOWCONTROL_TOKEN": token},
         )
         # Vite is run with node directly (not `npm run dev`) so that there is
         # no intermediate process to leave orphaned on shutdown.
@@ -89,7 +94,10 @@ def main():
         wait_until_ready(FRONTEND_URL, processes)
 
         print(f"\nFlowControl is running at {FRONTEND_URL} (Ctrl+C to stop)\n", flush=True)
-        webbrowser.open(FRONTEND_URL)
+        # In the fragment (after #), the token is never sent to the server.
+        app_url = f"{FRONTEND_URL}/#token={token}"
+        if not webbrowser.open(app_url):
+            print(f"Could not open a browser. Open this URL: {app_url}", flush=True)
 
         while True:
             check_running(processes)

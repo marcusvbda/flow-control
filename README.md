@@ -30,15 +30,30 @@ python run.py
 The browser opens <http://127.0.0.1:5173> once both servers are ready.
 Press `Ctrl+C` to stop both.
 
+## Startup token
+
+`run.py` generates a random token on every start and opens the app at
+`/#token=...`. The frontend ([token.ts](frontend/src/token.ts)) reads it and
+keeps it in memory only. It stays in the address bar so that a reload works.
+After restarting `run.py`, use the new tab: older tabs hold an expired token.
+
+The backend receives the same token in the `FLOWCONTROL_TOKEN` environment
+variable. Every endpoint except `GET /api/health` requires the header
+`Authorization: Bearer <token>` and otherwise answers `401`. To add endpoints,
+create a router in `backend/routes/` and include it in the `api` router in
+[main.py](backend/main.py) so that it is protected.
+
 Neither server reloads Python code automatically: restart `run.py` after
 changing the backend. Frontend changes hot-reload.
 
 ### Run the servers separately
 
 ```sh
-python -m uvicorn backend.main:app --host 127.0.0.1 --port 8000
+FLOWCONTROL_TOKEN=dev python -m uvicorn backend.main:app --host 127.0.0.1 --port 8000
 npm run dev --prefix frontend      # in a second terminal
 ```
+
+Then open <http://127.0.0.1:5173/#token=dev>.
 
 ## Check the frontend build
 
@@ -51,14 +66,16 @@ npm run build --prefix frontend    # type-checks, then builds to frontend/dist
 ```text
 run.py              development launcher (the only code that opens a browser)
 requirements.txt    Python dependencies
-backend/main.py     FastAPI app: GET /api/hello
+backend/main.py     FastAPI app: wires up the routes
+backend/auth.py     token check (require_token)
+backend/routes/     health.py (public), hello.py (protected)
 frontend/src/       React app
 frontend/vite.config.ts   dev server and /api proxy
 ```
 
 ## How the two parts communicate
 
-The page calls the relative URL `/api/hello`. In development the Vite server on
+The page calls the relative URL `/api/hello` (with React Query). In development the Vite server on
 port 5173 proxies `/api/*` to Uvicorn on port 8000, so the browser sees a single
 origin and no CORS configuration is needed.
 
