@@ -33,9 +33,13 @@ Press `Ctrl+C` to stop both.
 ## Startup token
 
 `dev.py` generates a random token on every start and opens the app at
-`/#token=...`. The frontend ([backend.ts](frontend/src/backend.ts)) reads it and
-keeps it in memory only. It stays in the address bar so that a reload works.
-After restarting `dev.py`, use the new tab: older tabs hold an expired token.
+`/#token=...`. At startup the frontend
+([stores/backend.ts](frontend/src/stores/backend.ts)) moves it into a Zustand
+store and removes it from the address bar. The store is saved in
+`sessionStorage`, so the token survives navigation, reloads and typing another
+address in the same tab, and is erased when the tab is closed. A new tab needs
+the URL with the token. After restarting `dev.py`, use the new tab it opens:
+older tabs hold an expired token.
 
 The backend receives the same token in the `FLOWCONTROL_TOKEN` environment
 variable. Every endpoint except `GET /api/health` requires the header
@@ -61,6 +65,17 @@ Then open <http://127.0.0.1:5173/#token=dev>.
 npm run build --prefix frontend    # type-checks, then builds to build/frontend
 ```
 
+## Formatting
+
+In VS Code, with the recommended extensions, files are formatted on save:
+Prettier for the frontend, Ruff for Python. To format everything:
+
+```sh
+python -m pip install -r requirements-dev.txt   # once: installs Ruff
+ruff format .
+npm run format --prefix frontend
+```
+
 ## Structure
 
 ```text
@@ -77,6 +92,11 @@ build/dist/         installers created by prod.py
 build/frontend/     compiled frontend
 build/pyinstaller/  PyInstaller temporary files
 frontend/src/       React app
+frontend/src/App.tsx      routes: one per screen
+frontend/src/Layout.tsx   menu shared by all screens
+frontend/src/screens/     the screens
+frontend/src/services/    backend.ts: api(), the fetch for the backend
+frontend/src/stores/      backend.ts: backend address and token (Zustand)
 frontend/vite.config.ts   dev server and /api proxy
 ```
 
@@ -154,6 +174,8 @@ leave a disk image mounted; eject it before trying again.
 ### How it works
 
 On each launch the Rust code generates a new token, picks a free port and starts
-the bundled backend with both. The frontend asks Tauri for them with
-`invoke('backend_config')`. When the app exits, the backend's stdin closes and
+the bundled backend with both. Before the page loads, it sets
+`window.__BACKEND__` with the address and token, so every screen can use
+`useBackendStore` or `api()` right away. Queries
+retry while the backend is still starting. When the app exits, the backend's stdin closes and
 the backend shuts itself down.

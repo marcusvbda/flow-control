@@ -1,13 +1,13 @@
 use std::net::TcpListener;
 use std::sync::Mutex;
 
-use tauri::{Manager, State};
+use tauri::{Manager, WebviewWindowBuilder};
 use tauri_plugin_shell::{
     process::{CommandChild, CommandEvent},
     ShellExt,
 };
 
-#[derive(Clone, serde::Serialize)]
+#[derive(serde::Serialize)]
 struct Backend {
     url: String,
     token: String,
@@ -17,9 +17,13 @@ struct Backend {
 // closes, which happens when this process ends, even if it crashes.
 struct BackendProcess(#[allow(dead_code)] Mutex<CommandChild>);
 
-#[tauri::command]
-fn backend_config(backend: State<'_, Backend>) -> Backend {
-    backend.inner().clone()
+// Runs in the window before the page does, so the frontend starts with the
+// backend address and token. The check keeps them away from external pages.
+fn init_script(backend: &Backend) -> serde_json::Result<String> {
+    let json = serde_json::to_string(backend)?;
+    Ok(format!(
+        "if (['localhost', 'tauri.localhost', '127.0.0.1'].includes(location.hostname)) {{ window.__BACKEND__ = {json} }}"
+    ))
 }
 
 // A new token on every launch, kept only in memory.
@@ -37,7 +41,6 @@ fn free_port() -> std::io::Result<u16> {
 pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_shell::init())
-        .invoke_handler(tauri::generate_handler![backend_config])
         .setup(|app| {
             let token = new_token()?;
             let port = free_port()?;
@@ -68,10 +71,16 @@ pub fn run() {
             });
 
             app.manage(BackendProcess(Mutex::new(child)));
-            app.manage(Backend {
+
+            // The window is created here ("create": false in tauri.conf.json)
+            // because the script depends on this launch's port and token.
+            let backend = Backend {
                 url: format!("http://127.0.0.1:{port}"),
                 token,
-            });
+            };
+            WebviewWindowBuilder::from_config(app, &app.config().app.windows[0])?
+                .initialization_script(init_script(&backend)?)
+                .build()?;
             Ok(())
         })
         .run(tauri::generate_context!())
