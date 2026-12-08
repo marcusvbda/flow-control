@@ -4,6 +4,10 @@ import { defineConfig } from 'vite'
 export default defineConfig({
   plugins: [react()],
   clearScreen: false, // keep Rust errors visible under `tauri dev`
+  build: {
+    outDir: '../build/frontend',
+    emptyOutDir: true, // needed because it is outside the Vite root
+  },
   server: {
     host: '127.0.0.1',
     port: 5173,

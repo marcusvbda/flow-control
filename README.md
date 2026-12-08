@@ -58,7 +58,7 @@ Then open <http://127.0.0.1:5173/#token=dev>.
 ## Check the frontend build
 
 ```sh
-npm run build --prefix frontend    # type-checks, then builds to frontend/dist
+npm run build --prefix frontend    # type-checks, then builds to build/frontend
 ```
 
 ## Structure
@@ -71,9 +71,11 @@ backend/services/   auth.py: token check (require_token)
 backend/routes/     health.py (public), hello.py (protected)
 backend/server.py   backend entry point inside the desktop app
 prod.py             builds the desktop app
-src-tauri/          Tauri (desktop) project (not versioned: ignored by Git)
+build/src-tauri/    Tauri (desktop) project (sources are versioned)
 package.json        Tauri CLI
-dist/               installers created by prod.py
+build/dist/         installers created by prod.py
+build/frontend/     compiled frontend
+build/pyinstaller/  PyInstaller temporary files
 frontend/src/       React app
 frontend/vite.config.ts   dev server and /api proxy
 ```
@@ -117,15 +119,16 @@ Stop `dev.py` before `prod.py --dev`: both use port 5173. The first compilation 
 several minutes. After changing Python code, run the command again, because the
 backend is bundled before Tauri starts.
 
-`prod.py` copies the installer to `dist/` in the project root. On macOS:
+`prod.py` copies the installer to `build/dist/`. On macOS:
 
 | File | Use |
 |---|---|
-| `dist/FlowControl_<version>_aarch64.dmg` | **the file to publish for download** |
-| `src-tauri/target/release/bundle/macos/FlowControl.app` | the app itself, to run locally |
+| `build/dist/FlowControl_<version>_aarch64.dmg` | **the file to publish for download** |
+| `build/src-tauri/target/release/bundle/macos/FlowControl.app` | the app itself, to run locally |
 
-The version comes from `version` in `src-tauri/tauri.conf.json`. `dist/`
-and `target/` are ignored by Git. A build overwrites the installer of the same
+The version comes from `version` in `build/src-tauri/tauri.conf.json`. Git
+ignores only the generated folders in `build/` (see `.gitignore`): do not delete
+the whole folder to clean a build. A build overwrites the installer of the same
 version.
 
 If the build fails while creating the `.dmg`, run `CI=true python prod.py`, which
@@ -144,9 +147,9 @@ leave a disk image mounted; eject it before trying again.
 - `hardenedRuntime` is off because it blocks the Python library loaded by the
   bundled backend. Notarization requires it, so it will then have to be turned on
   together with the `com.apple.security.cs.disable-library-validation` entitlement.
-- Change `identifier` in `src-tauri/tauri.conf.json` to your own domain
-  before publishing, and replace the default icons with `npm run tauri icon <image>`
-  (run in the project root).
+- Change `identifier` in `build/src-tauri/tauri.conf.json` to your own domain
+  before publishing, and replace the default icons with `TAURI_APP_PATH="$PWD/build/src-tauri"
+  npm run tauri icon <image>` (run in the project root).
 
 ### How it works
 

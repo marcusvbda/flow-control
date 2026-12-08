@@ -1,15 +1,17 @@
 """Build the desktop app, or open it in development mode with --dev."""
 
+import os
 import shutil
 import subprocess
 import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
-TAURI = ROOT / "src-tauri"
+BUILD = ROOT / "build"  # everything generated or desktop-related lives here
+TAURI = BUILD / "src-tauri"
 BINARIES = TAURI / "binaries"
 BUNDLE = TAURI / "target" / "release" / "bundle"
-DIST = ROOT / "dist"  # where the installers are copied to
+DIST = BUILD / "dist"  # where the installers are copied to
 INSTALLERS = (".dmg", ".msi", ".exe", ".deb", ".rpm", ".AppImage")
 
 
@@ -20,8 +22,8 @@ def build_backend(target):
          # Tauri requires the platform suffix in the file name.
          "--name", f"flowcontrol-backend-{target}",
          "--distpath", str(BINARIES),
-         "--workpath", str(ROOT / "build"),
-         "--specpath", str(ROOT / "build"),
+         "--workpath", str(BUILD / "pyinstaller"),
+         "--specpath", str(BUILD / "pyinstaller"),
          "--paths", str(ROOT),
          str(ROOT / "backend" / "server.py")],
         cwd=ROOT,
@@ -30,7 +32,7 @@ def build_backend(target):
 
 
 def copy_installers():
-    DIST.mkdir(exist_ok=True)
+    DIST.mkdir(parents=True, exist_ok=True)
     # Installers are one level down: bundle/dmg/, bundle/msi/, and so on.
     for file in BUNDLE.glob("*/*"):
         if file.is_file() and file.suffix in INSTALLERS:
@@ -46,6 +48,10 @@ def main():
         sys.exit("Error: the Tauri CLI is missing. Run: npm install")
     if shutil.which("cargo") is None:
         sys.exit("Error: Rust was not found. Install it (see README.md) and open a new terminal.")
+
+    # The Tauri project is not in the default place, so tell the CLI where it is.
+    os.environ["TAURI_APP_PATH"] = str(TAURI)
+    os.environ["TAURI_FRONTEND_PATH"] = str(ROOT / "frontend")
 
     target = subprocess.check_output(["rustc", "--print", "host-tuple"], text=True).strip()
     build_backend(target)
