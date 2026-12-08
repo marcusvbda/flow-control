@@ -4,7 +4,7 @@ import secrets
 from fastapi import Depends, HTTPException
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 
-# Set by whoever starts the backend (run.py now, Tauri later).
+# Set by whoever starts the backend (dev.py or the Tauri app).
 TOKEN = os.environ.get("FLOWCONTROL_TOKEN", "")
 
 bearer = HTTPBearer(auto_error=False)

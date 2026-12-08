@@ -24,7 +24,7 @@ npm install --prefix frontend
 
 ```sh
 source .venv/bin/activate
-python run.py
+python dev.py
 ```
 
 The browser opens <http://127.0.0.1:5173> once both servers are ready.
@@ -32,10 +32,10 @@ Press `Ctrl+C` to stop both.
 
 ## Startup token
 
-`run.py` generates a random token on every start and opens the app at
+`dev.py` generates a random token on every start and opens the app at
 `/#token=...`. The frontend ([backend.ts](frontend/src/backend.ts)) reads it and
 keeps it in memory only. It stays in the address bar so that a reload works.
-After restarting `run.py`, use the new tab: older tabs hold an expired token.
+After restarting `dev.py`, use the new tab: older tabs hold an expired token.
 
 The backend receives the same token in the `FLOWCONTROL_TOKEN` environment
 variable. Every endpoint except `GET /api/health` requires the header
@@ -43,7 +43,7 @@ variable. Every endpoint except `GET /api/health` requires the header
 create a router in `backend/routes/` and include it in the `api` router in
 [main.py](backend/main.py) so that it is protected.
 
-Neither server reloads Python code automatically: restart `run.py` after
+Neither server reloads Python code automatically: restart `dev.py` after
 changing the backend. Frontend changes hot-reload.
 
 ### Run the servers separately
@@ -64,14 +64,16 @@ npm run build --prefix frontend    # type-checks, then builds to frontend/dist
 ## Structure
 
 ```text
-run.py              development launcher (the only code that opens a browser)
+dev.py              development launcher (the only code that opens a browser)
 requirements.txt    Python dependencies
 backend/main.py     FastAPI app: wires up the routes
 backend/services/   auth.py: token check (require_token)
 backend/routes/     health.py (public), hello.py (protected)
 backend/server.py   backend entry point inside the desktop app
-build_desktop.py    builds the desktop app
-frontend/src-tauri/ Tauri (desktop) project
+prod.py             builds the desktop app
+src-tauri/          Tauri (desktop) project (not versioned: ignored by Git)
+package.json        Tauri CLI
+dist/               installers created by prod.py
 frontend/src/       React app
 frontend/vite.config.ts   dev server and /api proxy
 ```
@@ -83,8 +85,6 @@ port 5173 proxies `/api/*` to Uvicorn on port 8000, so the browser sees a single
 origin and no CORS configuration is needed.
 
 ## Desktop app (Tauri)
-
-> The Rust code has not been compiled yet, so treat the first build as a test.
 
 ### One-time setup
 
@@ -101,6 +101,7 @@ origin and no CORS configuration is needed.
    ```sh
    source .venv/bin/activate
    python -m pip install -r requirements-desktop.txt
+   npm install                      # Tauri CLI
    npm install --prefix frontend
    ```
 
@@ -108,27 +109,44 @@ origin and no CORS configuration is needed.
 
 ```sh
 source .venv/bin/activate
-python build_desktop.py --dev   # desktop window with frontend hot reload
-python build_desktop.py         # installable app
+python prod.py --dev   # desktop window with frontend hot reload
+python prod.py         # installable app
 ```
 
-Stop `run.py` before `--dev`: both use port 5173. The first compilation takes
+Stop `dev.py` before `prod.py --dev`: both use port 5173. The first compilation takes
 several minutes. After changing Python code, run the command again, because the
 backend is bundled before Tauri starts.
 
-The build output is in `frontend/src-tauri/target/release/bundle/`
-(on macOS, `macos/FlowControl.app` and `dmg/FlowControl_*.dmg`).
+`prod.py` copies the installer to `dist/` in the project root. On macOS:
+
+| File | Use |
+|---|---|
+| `dist/FlowControl_<version>_aarch64.dmg` | **the file to publish for download** |
+| `src-tauri/target/release/bundle/macos/FlowControl.app` | the app itself, to run locally |
+
+The version comes from `version` in `src-tauri/tauri.conf.json`. `dist/`
+and `target/` are ignored by Git. A build overwrites the installer of the same
+version.
+
+If the build fails while creating the `.dmg`, run `CI=true python prod.py`, which
+skips the step where Finder arranges the installer window. A failed attempt can
+leave a disk image mounted; eject it before trying again.
 
 ### Other platforms and distribution
 
 - Each system must be built on that system (Windows on Windows, Linux on Linux),
   because PyInstaller cannot cross-compile. A CI matrix can do this. See
   <https://tauri.app/start/prerequisites/> for each system's requirements.
-- The macOS build is not signed or notarized. It is meant for your own machine;
-  distributing it requires an Apple Developer account.
-- Change `identifier` in `frontend/src-tauri/tauri.conf.json` to your own domain
+- The `aarch64` build is for Apple Silicon Macs. Intel Macs need their own build.
+- The macOS build has an ad-hoc signature and is **not notarized**. On another
+  Mac, the first launch is blocked until the user allows it in System Settings >
+  Privacy & Security. Removing that warning requires an Apple Developer account.
+- `hardenedRuntime` is off because it blocks the Python library loaded by the
+  bundled backend. Notarization requires it, so it will then have to be turned on
+  together with the `com.apple.security.cs.disable-library-validation` entitlement.
+- Change `identifier` in `src-tauri/tauri.conf.json` to your own domain
   before publishing, and replace the default icons with `npm run tauri icon <image>`
-  (run inside `frontend/`).
+  (run in the project root).
 
 ### How it works
 

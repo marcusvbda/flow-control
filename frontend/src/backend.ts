@@ -5,7 +5,7 @@ export type Backend = { url: string; token: string | null }
 // How to reach the backend and which token to send. Kept only in memory.
 export async function loadBackend(): Promise<Backend> {
   if (!isTauri()) {
-    // Browser (python run.py): relative URL through the Vite proxy, and the
+    // Browser (python dev.py): relative URL through the Vite proxy, and the
     // token that the launcher put in the URL fragment (#token=...).
     const token = new URLSearchParams(window.location.hash.slice(1)).get('token')
     return { url: '', token }

@@ -6,8 +6,11 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
-FRONTEND = ROOT / "frontend"
-BINARIES = FRONTEND / "src-tauri" / "binaries"
+TAURI = ROOT / "src-tauri"
+BINARIES = TAURI / "binaries"
+BUNDLE = TAURI / "target" / "release" / "bundle"
+DIST = ROOT / "dist"  # where the installers are copied to
+INSTALLERS = (".dmg", ".msi", ".exe", ".deb", ".rpm", ".AppImage")
 
 
 def build_backend(target):
@@ -26,18 +29,34 @@ def build_backend(target):
     )
 
 
+def copy_installers():
+    DIST.mkdir(exist_ok=True)
+    # Installers are one level down: bundle/dmg/, bundle/msi/, and so on.
+    for file in BUNDLE.glob("*/*"):
+        if file.is_file() and file.suffix in INSTALLERS:
+            shutil.copy2(file, DIST / file.name)
+            print(f"Installer: {DIST / file.name}")
+
+
 def main():
     npm = shutil.which("npm")
     if npm is None:
         sys.exit("Error: npm was not found on PATH.")
+    if not (ROOT / "node_modules").exists():
+        sys.exit("Error: the Tauri CLI is missing. Run: npm install")
     if shutil.which("cargo") is None:
         sys.exit("Error: Rust was not found. Install it (see README.md) and open a new terminal.")
 
     target = subprocess.check_output(["rustc", "--print", "host-tuple"], text=True).strip()
     build_backend(target)
 
-    command = "dev" if "--dev" in sys.argv[1:] else "build"
-    subprocess.run([npm, "run", "tauri", command], cwd=FRONTEND, check=True)
+    if "--dev" in sys.argv[1:]:
+        subprocess.run([npm, "run", "tauri", "dev"], cwd=ROOT, check=True)
+        return
+
+    shutil.rmtree(BUNDLE, ignore_errors=True)  # so that no old installer is copied
+    subprocess.run([npm, "run", "tauri", "build"], cwd=ROOT, check=True)
+    copy_installers()
 
 
 if __name__ == "__main__":
