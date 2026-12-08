@@ -1,0 +1,36 @@
+const steps = ['Welcome', 'Workspace', 'Project', 'Finish']
+
+// Progress of the onboarding. "current" is the index of the active step.
+export default function Stepper({ current }: { current: number }) {
+  return (
+    <ol className="grid w-full max-w-2xl grid-cols-4">
+      {steps.map((label, index) => {
+        const active = index === current
+        return (
+          <li
+            key={label}
+            aria-current={active ? 'step' : undefined}
+            className="relative flex flex-col items-center gap-2"
+          >
+            {index > 0 && (
+              <span
+                aria-hidden="true"
+                className="absolute top-4 right-[calc(50%+1.5rem)] left-[calc(-50%+1.5rem)] h-px bg-line sm:right-[calc(50%+2rem)] sm:left-[calc(-50%+2rem)]"
+              />
+            )}
+            <span
+              className={`flex size-8 items-center justify-center rounded-full border text-sm font-medium ${
+                active ? 'border-brand bg-brand text-white' : 'border-muted/50 text-muted'
+              }`}
+            >
+              {index + 1}
+            </span>
+            <span className={`text-xs sm:text-sm ${active ? 'text-brand' : 'text-muted'}`}>
+              {label}
+            </span>
+          </li>
+        )
+      })}
+    </ol>
+  )
+}

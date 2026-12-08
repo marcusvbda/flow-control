@@ -1,1 +1,16 @@
 @import 'tailwindcss';
+
+/* Low windows, such as the desktop app at its default size (800x600). */
+@custom-variant short {
+  @media (max-height: 40rem) {
+    @slot;
+  }
+}
+
+@theme {
+  --color-brand: #9870fb;
+  --color-canvas: #13151c;
+  --color-surface: #181a22;
+  --color-line: #2b2e3b;
+  --color-muted: #9a9daa;
+}
