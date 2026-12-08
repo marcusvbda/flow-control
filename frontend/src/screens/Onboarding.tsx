@@ -26,7 +26,7 @@ const features: { title: string; text: string; icon: ReactNode }[] = [
 
 export default function Onboarding() {
   return (
-    <main className="flex min-h-dvh flex-col items-center bg-canvas px-4 py-6 text-white sm:px-8 short:py-4">
+    <main className="flex min-h-dvh flex-col items-center px-4 py-8 text-white sm:px-8 short:py-4">
       <Stepper current={0} />
 
       <div className="flex w-full max-w-4xl flex-1 flex-col items-center justify-center gap-8 pt-8 short:gap-5 short:pt-4">

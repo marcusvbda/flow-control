@@ -14,3 +14,8 @@
   --color-line: #2b2e3b;
   --color-muted: #9a9daa;
 }
+
+body {
+  background-color: var(--color-canvas);
+  color: white;
+}
