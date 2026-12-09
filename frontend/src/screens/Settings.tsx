@@ -94,6 +94,7 @@ export default function Settings() {
         title="Reset all settings?"
         description="This erases your workspace and providers settings and takes you back to the onboarding. This action cannot be undone."
         confirmLabel="Yes, reset"
+        pendingLabel="Resetting..."
         pending={reset.isPending}
         error={reset.isError ? 'Could not reset the settings. Please try again.' : undefined}
         onConfirm={() => reset.mutate()}

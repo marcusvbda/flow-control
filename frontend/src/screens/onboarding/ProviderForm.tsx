@@ -2,8 +2,8 @@ import { useId, useState } from 'react'
 import Button from '../../components/Button'
 import Icon from '../../components/Icon'
 import type { ProviderIconId } from '../../components/providerIcons'
+import IconPicker from '../../components/IconPicker'
 import InfoTip from '../../components/InfoTip'
-import IconPicker from './IconPicker'
 import { isAliasTaken, providerFormSchema, type Provider } from './schemas'
 
 const fieldClass =

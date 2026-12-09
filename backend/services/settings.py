@@ -42,6 +42,12 @@ class Provider(BaseModel):
     icon: Literal["codex", "claude", "copilot", "openrouter", "generic"]
 
 
+class ProvidersUpdate(BaseModel):
+    """The whole list of providers. The providers screen sends it back after each change."""
+
+    providers: list[Provider]
+
+
 class SettingsUpdate(BaseModel):
     """What the onboarding saves. The keys of settings.json are camelCase, like in the frontend."""
 
@@ -73,12 +79,30 @@ def save_settings(update: SettingsUpdate) -> JsonData:
             f"The workspace folder cannot be created: {error.strerror}."
         ) from error
 
-    aliases = [provider.alias.lower() for provider in update.providers]
-    if len(set(aliases)) != len(aliases):
-        raise InvalidSettings("Each provider needs a different terminal command.")
+    _check_unique_aliases(update.providers)
 
     data = update.model_dump(by_alias=True)
     return set_json(settings_path(), {**data, "workspaceDir": str(workspace)})
+
+
+def _check_unique_aliases(providers: list[Provider]) -> None:
+    aliases = [provider.alias.lower() for provider in providers]
+    if len(set(aliases)) != len(aliases):
+        raise InvalidSettings("Each provider needs a different terminal command.")
+
+
+def save_providers(update: ProvidersUpdate) -> JsonData:
+    """Replace the providers, keeping the other keys of settings.json. Return the new content."""
+    _check_unique_aliases(update.providers)
+    return set_json(settings_path(), {"providers": update.model_dump()["providers"]})
+
+
+def find_provider(provider_id: str) -> Provider | None:
+    """The saved provider with this id, if there is one."""
+    for saved in load_settings().get("providers", []):
+        if saved.get("id") == provider_id:
+            return Provider.model_validate(saved)
+    return None
 
 
 def reset_settings() -> JsonData:

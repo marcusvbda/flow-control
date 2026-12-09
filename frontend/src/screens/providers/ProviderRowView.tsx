@@ -1,65 +1,54 @@
-import Icon, {
-  calendarShapes,
-  externalLinkPath,
-  pencilPath,
-  terminalPath,
-  trashPath,
-} from '../../components/Icon'
+import Icon, { pencilPath, terminalPath, trashPath } from '../../components/Icon'
 import IconButton from '../../components/IconButton'
 import ProviderIcon from '../../components/ProviderIcon'
+import type { Status } from '../../components/StatusDot'
 import StatusBadge from '../../components/StatusBadge'
+import type { SavedProvider } from '../../services/bootstrap'
+import { useOpenTerminal } from '../../services/providers'
 import AliasChip from './AliasChip'
-import type { ProviderRow } from './mock'
-import UsageBar from './UsageBar'
+import UsageCell from './UsageCell'
 
 export default function ProviderRowView({
   provider,
+  status,
+  onEdit,
   onDelete,
 }: {
-  provider: ProviderRow
+  provider: SavedProvider
+  status: Status
+  onEdit: () => void
   onDelete: () => void
 }) {
-  const expired = provider.renewalDays < 0
+  const openTerminal = useOpenTerminal()
 
   return (
     <tr className="border-t border-line first:border-t-0">
       <td className="px-4 py-4">
         <span className="flex items-center gap-4">
           <ProviderIcon icon={provider.icon} className="size-10 shrink-0" />
-          <span>
-            <span className="block font-semibold">{provider.name}</span>
-            <span className="block text-muted">{provider.vendor}</span>
-          </span>
+          <span className="font-semibold">{provider.name}</span>
         </span>
       </td>
       <td className="px-4 py-4">
         <AliasChip alias={provider.alias} />
       </td>
       <td className="px-4 py-4">
-        <StatusBadge ok={provider.online}>{provider.online ? 'Online' : 'Offline'}</StatusBadge>
+        <StatusBadge status={status} />
       </td>
       <td className="px-4 py-4">
-        {provider.usage ? (
-          <UsageBar used={provider.usage.used} limit={provider.usage.limit} />
-        ) : (
-          <span className="text-muted">—</span>
-        )}
-      </td>
-      <td className="px-4 py-4">
-        <span className={`flex items-center gap-2.5 ${expired ? 'text-red-400' : ''}`}>
-          <Icon className="size-5">{calendarShapes}</Icon>
-          {expired ? 'Expired' : `in ${provider.renewalDays} days`}
-        </span>
+        <UsageCell provider={provider} />
       </td>
       <td className="px-4 py-4">
         <span className="flex items-center gap-1">
-          <IconButton label={`Test ${provider.name}`} bordered>
+          <IconButton
+            label={`Open terminal with ${provider.alias}`}
+            bordered
+            disabled={openTerminal.isPending}
+            onClick={() => openTerminal.mutate(provider.id)}
+          >
             <path d={terminalPath} />
           </IconButton>
-          <IconButton label={`Open ${provider.name}`}>
-            <path d={externalLinkPath} />
-          </IconButton>
-          <IconButton label={`Edit ${provider.name}`}>
+          <IconButton label={`Edit ${provider.name}`} onClick={onEdit}>
             <path d={pencilPath} />
           </IconButton>
           <IconButton label={`Delete ${provider.name}`} onClick={onDelete}>

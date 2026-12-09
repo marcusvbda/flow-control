@@ -4,6 +4,7 @@ interface Toast {
   id: number
   title: string
   description?: string
+  tone?: 'success' | 'error'
 }
 
 interface ToastStore {

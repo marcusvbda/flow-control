@@ -8,7 +8,12 @@ export default function CopyButton({ text, label }: { text: string; label: strin
   async function copy(event: React.MouseEvent) {
     // Inside clickable cards: copying must not also select the card.
     event.stopPropagation()
-    await navigator.clipboard.writeText(text)
+    try {
+      await navigator.clipboard.writeText(text)
+    } catch {
+      // The clipboard can be blocked by the system: there is nothing to confirm then.
+      return
+    }
     setCopied(true)
     setTimeout(() => setCopied(false), 1500)
   }

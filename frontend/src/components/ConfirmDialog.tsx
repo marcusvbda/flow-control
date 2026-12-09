@@ -8,6 +8,7 @@ export default function ConfirmDialog({
   title,
   description,
   confirmLabel,
+  pendingLabel = 'Working...',
   pending = false,
   error,
   onConfirm,
@@ -17,6 +18,7 @@ export default function ConfirmDialog({
   title: string
   description: string
   confirmLabel: string
+  pendingLabel?: string
   pending?: boolean
   error?: string
   onConfirm: () => void
@@ -65,7 +67,7 @@ export default function ConfirmDialog({
           Cancel
         </Button>
         <Button variant="danger" onClick={onConfirm} disabled={pending} className="px-5 py-2.5">
-          {pending ? 'Resetting...' : confirmLabel}
+          {pending ? pendingLabel : confirmLabel}
         </Button>
       </div>
     </dialog>

@@ -7,13 +7,18 @@ from fastapi.responses import JSONResponse
 from backend.routes import health, system
 from backend.services.auth import require_token
 from backend.services.settings import InvalidSettings
-from backend.services.system import PickerUnavailable
+from backend.services.system import PickerUnavailable, TerminalUnavailable
 
 app = FastAPI(title="FlowControl")
 
 
 @app.exception_handler(PickerUnavailable)
 def picker_unavailable(_: Request, error: PickerUnavailable) -> JSONResponse:
+    return JSONResponse(status_code=501, content={"detail": str(error)})
+
+
+@app.exception_handler(TerminalUnavailable)
+def terminal_unavailable(_: Request, error: TerminalUnavailable) -> JSONResponse:
     return JSONResponse(status_code=501, content={"detail": str(error)})
 
 

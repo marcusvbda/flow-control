@@ -1,6 +1,6 @@
 import ProviderIcon from './ProviderIcon'
 import StatusDot, { type Status } from './StatusDot'
-import { useAliasCheck } from '../services/aliasCheck'
+import { aliasStatus, useAliasCheck } from '../services/aliasCheck'
 import { useBootstrap, type SavedProvider } from '../services/bootstrap'
 
 const labels: Record<Status, string> = {
@@ -11,8 +11,8 @@ const labels: Record<Status, string> = {
 
 // One provider. It shows up right away and its dot gets the color when the check finishes.
 function ProviderItem({ provider }: { provider: SavedProvider }) {
-  const { data: works, isPending } = useAliasCheck(provider.alias)
-  const status: Status = isPending ? 'pending' : works ? 'ok' : 'error'
+  const { data: works, isFetching } = useAliasCheck(provider.alias)
+  const status = aliasStatus(works, isFetching)
 
   return (
     <li className="flex shrink-0 items-center gap-2.5">

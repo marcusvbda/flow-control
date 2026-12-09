@@ -14,6 +14,10 @@ class PickerUnavailable(Exception):
     """The system has no way to show a folder picker."""
 
 
+class TerminalUnavailable(Exception):
+    """The system has no terminal that can be opened."""
+
+
 def documents_dir() -> Path:
     """The Documents folder of the user, wherever the system keeps it."""
     folder = _system_documents_dir() or Path.home() / "Documents"
@@ -163,8 +167,8 @@ def _pick_linux(start: Path | None) -> str:
 ALIAS_CHECK_TIMEOUT = 15  # seconds
 
 
-def alias_works(alias: str) -> bool:
-    """Whether the terminal of the user knows this command (program, alias or function).
+def _ask_shell(alias: str) -> subprocess.CompletedProcess[str] | None:
+    """Ask the terminal of the user what this command is. None if the shell cannot be run.
 
     Aliases live in the configuration of the shell (.zshrc, .bashrc...), so a plain PATH
     search is not enough: the question goes to the shell of the user, started like a terminal.
@@ -190,12 +194,116 @@ def alias_works(alias: str) -> bool:
         result = subprocess.run(
             command,
             stdin=subprocess.DEVNULL,
-            stdout=subprocess.DEVNULL,
-            stderr=subprocess.DEVNULL,
+            capture_output=True,
+            text=True,
+            errors="replace",
             env={**os.environ, "FLOWCONTROL_ALIAS": alias},
             timeout=ALIAS_CHECK_TIMEOUT,
             check=False,
         )
     except (OSError, subprocess.TimeoutExpired):
-        return False
-    return result.returncode == 0
+        return None
+    return result
+
+
+def alias_works(alias: str) -> bool:
+    """Whether the terminal of the user knows this command (program, alias or function)."""
+    result = _ask_shell(alias)
+    return result is not None and result.returncode == 0
+
+
+def alias_output(alias: str, arguments: str, timeout: int = 60) -> str:
+    """Run the alias in the terminal of the user, with the arguments, and return what it prints.
+
+    "arguments" is text written by this program (such as "-p /usage"), never by the user: it
+    goes into the script text. The alias is validated and goes in as an argument or variable.
+    """
+    if sys.platform == "win32":
+        command = [
+            "powershell",
+            "-NoLogo",
+            "-Command",
+            f'Invoke-Expression "$env:FLOWCONTROL_ALIAS {arguments}"',
+        ]
+    else:
+        shell = os.environ.get("SHELL") or ("/bin/zsh" if sys.platform == "darwin" else "/bin/bash")
+        # "eval" so that the shell expands the alias, which a quoted "$1" would not.
+        script = (
+            f"eval $argv[1] {arguments}" if Path(shell).name == "fish" else f'eval "$1 {arguments}"'
+        )
+        command = [shell, "-l", "-i", "-c", script, "flowcontrol", alias]
+    try:
+        result = subprocess.run(
+            command,
+            stdin=subprocess.DEVNULL,
+            capture_output=True,
+            text=True,
+            errors="replace",
+            env={**os.environ, "FLOWCONTROL_ALIAS": alias},
+            timeout=timeout,
+            check=False,
+        )
+    except (OSError, subprocess.TimeoutExpired):
+        return ""
+    return result.stdout if result.returncode == 0 else ""
+
+
+def alias_definition(alias: str) -> str:
+    """What the terminal says the command is, such as "alias x='A=1 claude'". Empty if unknown."""
+    result = _ask_shell(alias)
+    return result.stdout if result is not None and result.returncode == 0 else ""
+
+
+# Terminal emulators of Linux and how each one is told to run a command.
+LINUX_TERMINALS = [
+    ("x-terminal-emulator", ["-e"]),
+    ("gnome-terminal", ["--"]),
+    ("konsole", ["-e"]),
+    ("xfce4-terminal", ["-x"]),
+    ("xterm", ["-e"]),
+]
+
+
+def open_terminal(alias: str) -> None:
+    """Open a new terminal window that runs the alias. Raises TerminalUnavailable if it cannot.
+
+    The alias must already be validated: it only has letters, numbers, "-", "_" and ".".
+    """
+    if sys.platform == "darwin":
+        # The values go in as arguments, never inside the script text. Terminal starts the login
+        # shell of the user, so aliases of .zshrc work.
+        script = [
+            "on run argv",
+            'tell application "Terminal"',
+            "activate",
+            "do script (item 1 of argv)",
+            "end tell",
+            "end run",
+        ]
+        command = ["osascript"]
+        for line in script:
+            command += ["-e", line]
+        command.append(alias)
+        try:
+            result = subprocess.run(command, capture_output=True, check=False, timeout=30)
+        except subprocess.TimeoutExpired as error:
+            # macOS waits for the user to allow the app to control Terminal (Automation).
+            raise TerminalUnavailable(
+                "macOS is waiting for your permission to control the Terminal."
+            ) from error
+        if result.returncode != 0:
+            raise TerminalUnavailable("The terminal could not be opened.")
+    elif sys.platform == "win32":
+        subprocess.Popen(
+            ["powershell", "-NoExit", "-Command", alias],
+            creationflags=subprocess.CREATE_NEW_CONSOLE,
+        )
+    else:
+        shell = os.environ.get("SHELL") or "/bin/bash"
+        # Runs the alias, then stays in the shell so that the window does not close.
+        run = [shell, "-i", "-c", f'{alias}; exec "$0"', shell]
+        for name, flags in LINUX_TERMINALS:
+            if terminal := shutil.which(name):
+                subprocess.Popen([terminal, *flags, *run], start_new_session=True)
+                return
+        raise TerminalUnavailable("No terminal was found to open.")

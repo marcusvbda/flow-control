@@ -6,12 +6,16 @@ const colors: Record<Status, string> = {
   pending: 'bg-muted',
 }
 
-// Small colored dot. The status is also available as text for screen readers.
+// Small colored dot. Give it a "label" when there is no text beside it, for screen readers.
 // While pending, the dot pulses and a ring spreads out from it.
-export default function StatusDot({ status, label }: { status: Status; label: string }) {
+export default function StatusDot({ status, label }: { status: Status; label?: string }) {
   const pending = status === 'pending'
   return (
-    <span role="img" aria-label={label} className="relative inline-flex size-2.5 shrink-0">
+    <span
+      // Without a label the text beside the dot already says it.
+      {...(label ? { role: 'img', 'aria-label': label } : { 'aria-hidden': true })}
+      className="relative inline-flex size-2.5 shrink-0"
+    >
       {pending && (
         <span
           aria-hidden="true"

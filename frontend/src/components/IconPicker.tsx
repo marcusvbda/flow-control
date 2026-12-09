@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
-import Icon from '../../components/Icon'
-import ProviderIcon from '../../components/ProviderIcon'
-import { providerIcons, type ProviderIconId } from '../../components/providerIcons'
+import Icon from './Icon'
+import ProviderIcon from './ProviderIcon'
+import { providerIcons, type ProviderIconId } from './providerIcons'
 
 // Field that chooses the icon of a provider: a button that opens a row of icons.
 export default function IconPicker({
