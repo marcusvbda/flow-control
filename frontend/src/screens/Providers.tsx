@@ -1,4 +1,4 @@
-import { useQueries, useQueryClient } from '@tanstack/react-query'
+import { useQueries } from '@tanstack/react-query'
 import { useState } from 'react'
 import Button from '../components/Button'
 import ConfirmDialog from '../components/ConfirmDialog'
@@ -6,7 +6,6 @@ import Icon, {
   checkCirclePath,
   layersOutlineShapes,
   plusPath,
-  playPath,
   sortPath,
   terminalPath,
 } from '../components/Icon'
@@ -17,19 +16,19 @@ import StatCard from '../components/StatCard'
 import { aliasCheckOptions, aliasStatus } from '../services/aliasCheck'
 import { useBootstrap, type SavedProvider } from '../services/bootstrap'
 import { useSaveProviders } from '../services/providers'
-import { usageKey } from '../services/usage'
 import { useToastStore } from '../stores/toast'
-import EditProviderDialog from './providers/EditProviderDialog'
+import ProviderDialog from './providers/ProviderDialog'
 import ProviderRowView from './providers/ProviderRowView'
 
 const headerClass = 'px-4 py-4 font-medium'
 
 export default function Providers() {
-  const queryClient = useQueryClient()
   const { data } = useBootstrap()
   const providers = data?.providers ?? []
   const [ascending, setAscending] = useState(true)
-  const [editing, setEditing] = useState<SavedProvider | null>(null)
+  // The window to add or edit a provider: closed (null), or open with the provider to edit
+  // (provider: null to add a new one).
+  const [dialog, setDialog] = useState<{ provider: SavedProvider | null } | null>(null)
   const [deleting, setDeleting] = useState<SavedProvider | null>(null)
   const save = useSaveProviders()
   const showToast = useToastStore((state) => state.show)
@@ -74,21 +73,7 @@ export default function Providers() {
           subtitle="Manage your AI providers, aliases, usage and status."
         >
           <div className="flex items-center gap-3">
-            <Button
-              variant="secondary"
-              disabled={checking > 0 || providers.length === 0}
-              onClick={() => {
-                queryClient.refetchQueries({ queryKey: ['alias-check'] })
-                queryClient.refetchQueries({ queryKey: usageKey })
-              }}
-              className="px-5 py-2.5"
-            >
-              <Icon className="size-4">
-                <path d={playPath} />
-              </Icon>
-              Test All
-            </Button>
-            <Button className="px-5 py-2.5">
+            <Button onClick={() => setDialog({ provider: null })} className="px-5 py-2.5">
               <Icon>
                 <path d={plusPath} />
               </Icon>
@@ -163,7 +148,7 @@ export default function Providers() {
                   Status
                 </th>
                 <th scope="col" className={headerClass}>
-                  Usage <span className="font-normal text-muted">(available)</span>
+                  Usage
                 </th>
                 <th scope="col" className={headerClass}>
                   Actions
@@ -176,7 +161,7 @@ export default function Providers() {
                   key={provider.id}
                   provider={provider}
                   status={statuses.get(provider.id) ?? 'pending'}
-                  onEdit={() => setEditing(provider)}
+                  onEdit={() => setDialog({ provider })}
                   onDelete={() => setDeleting(provider)}
                 />
               ))}
@@ -185,10 +170,11 @@ export default function Providers() {
         </div>
       )}
 
-      <EditProviderDialog
-        provider={editing}
+      <ProviderDialog
+        open={dialog !== null}
+        provider={dialog?.provider ?? null}
         providers={providers}
-        onClose={() => setEditing(null)}
+        onClose={() => setDialog(null)}
       />
 
       <ConfirmDialog

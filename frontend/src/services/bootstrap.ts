@@ -13,9 +13,19 @@ export interface SavedProvider {
   icon: ProviderIconId
 }
 
+export interface SavedProject {
+  // Also the name of its folder of flows inside the workspace.
+  id: string
+  name: string
+  description: string
+  // The folder of the project, where its code is.
+  path: string
+}
+
 interface Bootstrap {
   workspaceDir?: string
   providers?: SavedProvider[]
+  projects?: SavedProject[]
 }
 
 // The saved settings. The app loads them at startup, so the screens get the cached value.

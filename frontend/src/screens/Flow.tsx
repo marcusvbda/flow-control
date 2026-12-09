@@ -8,13 +8,12 @@ import Breadcrumb from '../components/Breadcrumb'
 import { folderPath, nodesShapes } from '../components/Icon'
 import IconTile from '../components/IconTile'
 import ProgressBar from '../components/ProgressBar'
-import { projects } from './home/mock'
-import type { ProjectData } from './home/mock'
+import { useBootstrap, type SavedProject } from '../services/bootstrap'
 import { flowsByProject, type FlowData } from './project/mock'
 import { progressOf, wavesByFlow } from './flow/mock'
 import WaveSection from './flow/WaveSection'
 
-function FlowView({ project, flow }: { project: ProjectData; flow: FlowData }) {
+function FlowView({ project, flow }: { project: SavedProject; flow: FlowData }) {
   const [waves, setWaves] = useState(wavesByFlow[flow.id] ?? [])
   // The wave that is in progress starts open.
   const [openIds, setOpenIds] = useState(() => {
@@ -90,7 +89,8 @@ function FlowView({ project, flow }: { project: ProjectData; flow: FlowData }) {
 
 export default function Flow() {
   const { projectId, flowId } = useParams()
-  const project = projects.find((item) => item.id === projectId)
+  const { data } = useBootstrap()
+  const project = data?.projects?.find((item) => item.id === projectId)
   const flow = flowsByProject[projectId ?? '']?.find((item) => item.id === flowId)
 
   if (!project || !flow) {

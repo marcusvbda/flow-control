@@ -7,7 +7,11 @@ export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
   if (token) headers.set('Authorization', `Bearer ${token}`)
   const response = await fetch(`${url}${path}`, { ...init, headers })
   if (response.status === 401) throw new Error('unauthorized. Start the app again.')
-  if (!response.ok) throw new Error('the backend is unavailable.')
+  if (!response.ok) {
+    // The backend explains what is wrong with a text ("The project folder does not exist.").
+    const body = await response.json().catch(() => null)
+    throw new Error(typeof body?.detail === 'string' ? body.detail : 'the backend is unavailable.')
+  }
   return response.json()
 }
 

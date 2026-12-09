@@ -23,7 +23,7 @@ export default function ProjectInfo({
   return (
     <div className="min-w-0">
       <Heading className={`truncate font-semibold ${titleClassName}`}>{project.name}</Heading>
-      <p className="truncate">{project.description}</p>
+      {project.description && <p className="truncate text-xs text-muted">{project.description}</p>}
       <dl className="mt-2 flex flex-col gap-1.5 text-sm">
         <div className="flex items-center gap-3">
           <dt className="w-14 shrink-0 text-muted">Project</dt>

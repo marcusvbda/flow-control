@@ -1,18 +1,22 @@
 import { useNavigate } from 'react-router'
 import Button from '../../components/Button'
-import Icon, { arrowRightPath, ellipsisShapes, folderPath } from '../../components/Icon'
-import IconButton from '../../components/IconButton'
+import ActionMenu from '../../components/ActionMenu'
+import Icon, { arrowRightPath, folderPath, pencilPath, trashPath } from '../../components/Icon'
 import IconTile from '../../components/IconTile'
 import { MotionItem } from '../../components/motion'
 import ProjectInfo from '../../components/ProjectInfo'
-import type { ProjectData } from './mock'
+import type { SavedProject } from '../../services/bootstrap'
 
 export default function ProjectCard({
   project,
   workspaceDir,
+  onEdit,
+  onDelete,
 }: {
-  project: ProjectData
+  project: SavedProject
   workspaceDir: string
+  onEdit: () => void
+  onDelete: () => void
 }) {
   const navigate = useNavigate()
   const open = () => navigate(`/projects/${project.id}`)
@@ -33,7 +37,13 @@ export default function ProjectCard({
             <path d={arrowRightPath} />
           </Icon>
         </Button>
-        <IconButton label={`More options for ${project.name}`}>{ellipsisShapes}</IconButton>
+        <ActionMenu
+          label={`More options for ${project.name}`}
+          items={[
+            { label: 'Edit', icon: <path d={pencilPath} />, onSelect: onEdit },
+            { label: 'Delete', icon: <path d={trashPath} />, onSelect: onDelete, danger: true },
+          ]}
+        />
       </div>
     </MotionItem>
   )

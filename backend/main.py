@@ -4,8 +4,9 @@ from fastapi import APIRouter, Depends, FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
-from backend.routes import health, system
+from backend.routes import health, projects, system
 from backend.services.auth import require_token
+from backend.services.projects import ProjectNotFound
 from backend.services.settings import InvalidSettings
 from backend.services.system import PickerUnavailable, TerminalUnavailable
 
@@ -20,6 +21,11 @@ def picker_unavailable(_: Request, error: PickerUnavailable) -> JSONResponse:
 @app.exception_handler(TerminalUnavailable)
 def terminal_unavailable(_: Request, error: TerminalUnavailable) -> JSONResponse:
     return JSONResponse(status_code=501, content={"detail": str(error)})
+
+
+@app.exception_handler(ProjectNotFound)
+def project_not_found(_: Request, error: ProjectNotFound) -> JSONResponse:
+    return JSONResponse(status_code=404, content={"detail": "Project not found"})
 
 
 @app.exception_handler(InvalidSettings)
@@ -46,5 +52,6 @@ app.include_router(health.router, prefix="/api")
 # Protected routes: include new routers here so that they require the token.
 api = APIRouter(prefix="/api", dependencies=[Depends(require_token)])
 api.include_router(system.router)
+api.include_router(projects.router)
 
 app.include_router(api)

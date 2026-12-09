@@ -10,22 +10,24 @@ import Icon, { folderPath, plusPath } from '../components/Icon'
 import IconTile from '../components/IconTile'
 import ProjectInfo from '../components/ProjectInfo'
 import SearchInput from '../components/SearchInput'
+import { useDebouncedValue } from '../hooks/useDebouncedValue'
 import { useBootstrap } from '../services/bootstrap'
-import { projects } from './home/mock'
 import FlowCard from './project/FlowCard'
 import { flowsByProject } from './project/mock'
 
 export default function Project() {
   const { projectId } = useParams()
-  const project = projects.find((item) => item.id === projectId)
-  const [search, setSearch] = useState('')
   const { data } = useBootstrap()
+  const project = data?.projects?.find((item) => item.id === projectId)
+  const [search, setSearch] = useState('')
+  // A hook cannot come after the early return below, so it is here.
+  const debouncedSearch = useDebouncedValue(search)
 
   if (!project) {
     return <NotFound message="Project not found" />
   }
 
-  const query = search.trim().toLowerCase()
+  const query = debouncedSearch.trim().toLowerCase()
   const flows = (flowsByProject[project.id] ?? []).filter((flow) =>
     `${flow.code} ${flow.title}`.toLowerCase().includes(query),
   )

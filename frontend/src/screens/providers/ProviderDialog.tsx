@@ -19,16 +19,17 @@ interface Draft {
   icon: ProviderIconId
 }
 
-function EditForm({
+// "provider" is the one being edited, or null to add a new one.
+function ProviderForm({
   provider,
   providers,
   onClose,
 }: {
-  provider: SavedProvider
+  provider: SavedProvider | null
   providers: SavedProvider[]
   onClose: () => void
 }) {
-  const [draft, setDraft] = useState<Draft>(provider)
+  const [draft, setDraft] = useState<Draft>(provider ?? { name: '', alias: '', icon: 'generic' })
   const [error, setError] = useState<string | null>(null)
   const save = useSaveProviders()
   const showToast = useToastStore((state) => state.show)
@@ -46,15 +47,20 @@ function EditForm({
     event.preventDefault()
     const result = providerFormSchema.safeParse(draft)
     if (!result.success) return setError(result.error.issues[0].message)
-    if (isAliasTaken(providers, result.data.alias, provider.id)) {
+    if (isAliasTaken(providers, result.data.alias, provider?.id)) {
       return setError(`The command "${result.data.alias}" is already used by another provider.`)
     }
-    const updated = { id: provider.id, ...result.data }
+    const saved = { id: provider?.id ?? crypto.randomUUID(), ...result.data }
     save.mutate(
-      providers.map((item) => (item.id === provider.id ? updated : item)),
+      provider
+        ? providers.map((item) => (item.id === provider.id ? saved : item))
+        : [...providers, saved],
       {
         onSuccess: () => {
-          showToast({ title: 'Provider updated', description: `${updated.name} was saved.` })
+          showToast({
+            title: provider ? 'Provider updated' : 'Provider added',
+            description: provider ? `${saved.name} was saved.` : `${saved.name} is ready to use.`,
+          })
           onClose()
         },
         onError: () => setError('Could not save the provider. Please try again.'),
@@ -130,28 +136,34 @@ function EditForm({
           <Icon>
             <path d="m5 12 5 5 9-10" />
           </Icon>
-          {save.isPending ? 'Saving...' : 'Save'}
+          {save.isPending ? 'Saving...' : provider ? 'Save' : 'Add Provider'}
         </Button>
       </div>
     </form>
   )
 }
 
-// Window to change the name, icon and alias of a provider. Open while "provider" is set.
-export default function EditProviderDialog({
+// Window to add a provider, or to change the name, icon and alias of one. It is open while
+// "open" is set, and "provider" is the one being edited (null to add a new one).
+export default function ProviderDialog({
+  open,
   provider,
   providers,
   onClose,
 }: {
+  open: boolean
   provider: SavedProvider | null
   providers: SavedProvider[]
   onClose: () => void
 }) {
   return (
-    <Modal open={provider !== null} title="Edit provider" onClose={onClose}>
-      {provider && (
-        <EditForm key={provider.id} provider={provider} providers={providers} onClose={onClose} />
-      )}
+    <Modal open={open} title={provider ? 'Edit provider' : 'New provider'} onClose={onClose}>
+      <ProviderForm
+        key={provider?.id ?? 'new'}
+        provider={provider}
+        providers={providers}
+        onClose={onClose}
+      />
     </Modal>
   )
 }

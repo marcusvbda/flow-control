@@ -34,6 +34,9 @@ export function useProviderUsage(provider: SavedProvider) {
     queryKey: [...usageKey, provider.id, provider.alias, provider.icon],
     queryFn: () => api<Usage>(`/api/system/providers/${encodeURIComponent(provider.id)}/usage`),
     staleTime: 60_000,
+    // The plan is used while the app stays open, so the numbers are read again from time to
+    // time (only while the window is visible). Each read runs the tool once, so not too often.
+    refetchInterval: 5 * 60_000,
   })
 }
 

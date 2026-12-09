@@ -1,9 +1,11 @@
 import { useState } from 'react'
+import { useToastStore } from '../stores/toast'
 import Icon, { copyShapes } from './Icon'
 
-// Copies "text" to the clipboard and shows a check for a moment.
+// Copies "text" to the clipboard, shows a check for a moment and tells it in a toast.
 export default function CopyButton({ text, label }: { text: string; label: string }) {
   const [copied, setCopied] = useState(false)
+  const showToast = useToastStore((state) => state.show)
 
   async function copy(event: React.MouseEvent) {
     // Inside clickable cards: copying must not also select the card.
@@ -11,9 +13,16 @@ export default function CopyButton({ text, label }: { text: string; label: strin
     try {
       await navigator.clipboard.writeText(text)
     } catch {
-      // The clipboard can be blocked by the system: there is nothing to confirm then.
+      // The clipboard can be blocked by the system.
+      showToast(
+        { tone: 'error', title: 'Could not copy', description: 'The clipboard is blocked.' },
+        3000,
+      )
       return
     }
+    // Long values (paths) are cut: the toast only has to say what was copied.
+    const preview = text.length > 80 ? `${text.slice(0, 77)}...` : text
+    showToast({ title: 'Copied to clipboard', description: preview }, 2500)
     setCopied(true)
     setTimeout(() => setCopied(false), 1500)
   }
