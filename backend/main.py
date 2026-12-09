@@ -3,7 +3,7 @@ import os
 from fastapi import APIRouter, Depends, FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from backend.routes import health, settings
+from backend.routes import health, settings, system
 from backend.services.auth import require_token
 
 app = FastAPI(title="FlowControl")
@@ -27,5 +27,6 @@ app.include_router(health.router, prefix="/api")
 # Protected routes: include new routers here so that they require the token.
 api = APIRouter(prefix="/api", dependencies=[Depends(require_token)])
 api.include_router(settings.router)
+api.include_router(system.router)
 
 app.include_router(api)
