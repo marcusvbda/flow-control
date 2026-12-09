@@ -1,15 +1,31 @@
-import { NavLink, Outlet } from 'react-router'
+import { motion } from 'motion/react'
+import { useEffect, useRef } from 'react'
+import { Outlet, useLocation } from 'react-router'
+import Sidebar from './components/Sidebar'
 
-// Shared by all screens: the menu, and the current screen in <Outlet />.
+// Shared by all screens: the sidebar stays fixed and only the current screen, in <Outlet />,
+// scrolls. Each screen comes in with a short fade, and starts at the top.
 export default function Layout() {
+  const { pathname } = useLocation()
+  const main = useRef<HTMLElement>(null)
+
+  useEffect(() => {
+    main.current?.scrollTo(0, 0)
+  }, [pathname])
+
   return (
-    <>
-      <nav>
-        <NavLink to="/">Início</NavLink> <NavLink to="/settings">Configurações</NavLink>
-      </nav>
-      <main>
-        <Outlet />
+    <div className="flex h-dvh text-white">
+      <Sidebar />
+      <main ref={main} className="scroll-minimal min-w-0 flex-1 overflow-y-auto">
+        <motion.div
+          key={pathname}
+          initial={{ opacity: 0, y: 10 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.25, ease: 'easeOut' }}
+        >
+          <Outlet />
+        </motion.div>
       </main>
-    </>
+    </div>
   )
 }

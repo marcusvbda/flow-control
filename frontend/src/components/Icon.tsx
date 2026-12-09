@@ -17,7 +17,7 @@ export default function Icon({
       strokeWidth="2"
       strokeLinecap="round"
       strokeLinejoin="round"
-      className={className}
+      className={`shrink-0 ${className}`}
     >
       {children}
     </svg>
@@ -31,5 +31,112 @@ export const layersShapes = (
   <>
     <path d="m12 3 9 4.5-9 4.5-9-4.5Z" fill="currentColor" />
     <path d="m3 12 9 4.5 9-4.5M3 16.5 12 21l9-4.5" />
+  </>
+)
+
+export const searchShapes = (
+  <>
+    <circle cx="11" cy="11" r="7" />
+    <path d="m20 20-3.5-3.5" />
+  </>
+)
+
+export const plusPath = 'M12 5v14M5 12h14'
+
+export const arrowRightPath = 'M5 12h14m-6-6 6 6-6 6'
+
+export const chevronRightPath = 'm9 6 6 6-6 6'
+
+export const terminalPath = 'm4 7 5 5-5 5M12 18h8'
+
+export const ellipsisShapes = (
+  <>
+    <circle cx="5" cy="12" r="1" fill="currentColor" />
+    <circle cx="12" cy="12" r="1" fill="currentColor" />
+    <circle cx="19" cy="12" r="1" fill="currentColor" />
+  </>
+)
+
+// Three connected nodes: flows and providers.
+export const nodesShapes = (
+  <>
+    <circle cx="12" cy="5" r="2.5" />
+    <circle cx="5.5" cy="18" r="2.5" />
+    <circle cx="18.5" cy="18" r="2.5" />
+    <path d="M12 7.5v3m0 0-5.2 5.4m5.2-5.4 5.2 5.4M12 10.5" />
+  </>
+)
+
+export const layersOutlineShapes = (
+  <>
+    <path d="m12 3 9 4.5-9 4.5-9-4.5Z" />
+    <path d="m3 12 9 4.5 9-4.5M3 16.5 12 21l9-4.5" />
+  </>
+)
+
+export const checkSquareShapes = (
+  <>
+    <rect x="4" y="4" width="16" height="16" rx="3" />
+    <path d="m8.5 12 2.5 2.5 4.5-5" />
+  </>
+)
+
+export const gearShapes = (
+  <>
+    <path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z" />
+    <circle cx="12" cy="12" r="3" />
+  </>
+)
+
+export const playPath = 'M7 4.5v15l12-7.5Z'
+
+export const sortPath = 'm8 9 4-4 4 4M8 15l4 4 4-4'
+
+export const externalLinkPath =
+  'M14 4h6v6m0-6-9 9m7 1v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5'
+
+export const pencilPath = 'M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z'
+
+export const trashPath = 'M3 6h18M8 6V4h8v2m3 0-1 14H6L5 6m5 5v6m4-6v6'
+
+export const copyShapes = (
+  <>
+    <rect x="9" y="9" width="11" height="11" rx="2" />
+    <path d="M5 15V6a2 2 0 0 1 2-2h8" />
+  </>
+)
+
+export const calendarShapes = (
+  <>
+    <rect x="4" y="5" width="16" height="16" rx="2" />
+    <path d="M4 10h16M8 3v4m8-4v4" />
+  </>
+)
+
+export const barChartPath = 'M6 20V10m6 10V4m6 16v-7'
+
+export const checkCirclePath = 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18Zm-4-9 3 3 5-6'
+
+export const clockShapes = (
+  <>
+    <circle cx="12" cy="12" r="9" />
+    <path d="M12 7v5l3 2" />
+  </>
+)
+
+export const warningShapes = (
+  <>
+    <path d="M10.3 4.2 2.5 18a2 2 0 0 0 1.7 3h15.6a2 2 0 0 0 1.7-3L13.7 4.2a2 2 0 0 0-3.4 0Z" />
+    <path d="M12 10v4m0 3h.01" />
+  </>
+)
+
+export const circleShapes = <circle cx="12" cy="12" r="9" />
+
+// Circle with a part that is drawn: something in progress.
+export const progressCircleShapes = (
+  <>
+    <circle cx="12" cy="12" r="9" opacity="0.35" />
+    <path d="M12 3a9 9 0 0 1 9 9" />
   </>
 )

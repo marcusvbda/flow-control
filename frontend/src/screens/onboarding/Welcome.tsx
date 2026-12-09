@@ -34,6 +34,14 @@ export default function Welcome() {
         </>
       }
       subtitle="Let's set up your environment in a few simple steps."
+      footer={
+        <Button onClick={next} className="ml-auto px-6">
+          Get Started
+          <Icon>
+            <path d="M5 12h14m-6-6 6 6-6 6" />
+          </Icon>
+        </Button>
+      }
     >
       <ul className="grid w-full max-w-sm gap-4 md:max-w-none md:grid-cols-3 md:gap-5">
         {features.map((feature) => (
@@ -44,13 +52,6 @@ export default function Welcome() {
           </li>
         ))}
       </ul>
-
-      <Button onClick={next} className="w-full max-w-sm sm:w-auto">
-        Get Started
-        <Icon>
-          <path d="M5 12h14m-6-6 6 6-6 6" />
-        </Icon>
-      </Button>
     </StepLayout>
   )
 }

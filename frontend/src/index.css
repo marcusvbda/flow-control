@@ -15,13 +15,28 @@
   --color-muted: #9a9daa;
 }
 
-/* Reserve the scrollbar space always, so that the layout does not shift between screens that
-   need scrolling and those that do not. */
-html {
-  scrollbar-gutter: stable;
-}
-
 body {
   background-color: var(--color-canvas);
   color: white;
+}
+
+/* Minimal scrollbar: thin, with a transparent track. */
+.scroll-minimal {
+  scrollbar-width: thin;
+  scrollbar-color: var(--color-line) transparent;
+  scrollbar-gutter: stable both-edges;
+}
+
+.scroll-minimal::-webkit-scrollbar {
+  width: 8px;
+  background: transparent;
+}
+
+.scroll-minimal::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.scroll-minimal::-webkit-scrollbar-thumb {
+  background-color: var(--color-line);
+  border-radius: 9999px;
 }

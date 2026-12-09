@@ -1,10 +1,12 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import type { ReactNode } from 'react'
+import { useNavigate } from 'react-router'
 import Button from '../../components/Button'
 import Icon, { folderPath, layersShapes } from '../../components/Icon'
 import Loading from '../../components/Loading'
 import { apiJson } from '../../services/backend'
 import { bootstrapKey } from '../../services/bootstrap'
+import { useToastStore } from '../../stores/toast'
 import StepLayout from './StepLayout'
 import { useWizard } from './wizard'
 
@@ -23,6 +25,8 @@ function Row({ icon, label, children }: { icon: ReactNode; label: string; childr
 export default function Finish() {
   const { back, data } = useWizard()
   const queryClient = useQueryClient()
+  const showToast = useToastStore((state) => state.show)
+  const navigate = useNavigate()
 
   // The only moment when the wizard saves: until here, the data was only in memory.
   const save = useMutation({
@@ -33,7 +37,16 @@ export default function Finish() {
       }),
     // Returning the promise keeps the button loading until the settings are loaded again. Then
     // the app has a workspace, so it hides the onboarding and shows the home.
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: bootstrapKey }),
+    onSuccess: async () => {
+      // The onboarding can be shown on any address (such as after resetting the settings). Going
+      // to the home first, while the onboarding is still on screen, avoids a flash of that address.
+      navigate('/', { replace: true })
+      await queryClient.invalidateQueries({ queryKey: bootstrapKey })
+      showToast({
+        title: 'Welcome to FlowControl!',
+        description: 'Your environment is ready to use.',
+      })
+    },
   })
 
   return (

@@ -1,8 +1,7 @@
-import { useMutation } from '@tanstack/react-query'
 import { useId } from 'react'
 import Button from '../../components/Button'
 import Icon, { folderPath } from '../../components/Icon'
-import { apiJson } from '../../services/backend'
+import { useDirectoryPicker } from '../../services/directoryPicker'
 import StepLayout from './StepLayout'
 import { useWizard } from './wizard'
 
@@ -75,17 +74,7 @@ export default function Workspace() {
   const { data, loadingDefaults, stepError, update, back, next } = useWizard()
   const inputId = useId()
 
-  // Opens the native folder picker, which is shown by the backend.
-  const picker = useMutation({
-    mutationFn: () =>
-      apiJson<{ path: string | null }>('/api/system/pick-directory', 'POST', {
-        initial: data.workspaceDir || null,
-      }),
-    // The path is null when the user cancels the picker: keep the current folder.
-    onSuccess: ({ path }) => {
-      if (path) update({ workspaceDir: path })
-    },
-  })
+  const picker = useDirectoryPicker(data.workspaceDir, (path) => update({ workspaceDir: path }))
 
   return (
     <StepLayout

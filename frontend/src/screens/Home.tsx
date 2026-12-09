@@ -1,37 +1,64 @@
-import { useMutation, useQueryClient } from '@tanstack/react-query'
+import { useState } from 'react'
 import Button from '../components/Button'
-import { api } from '../services/backend'
-import { bootstrapKey } from '../services/bootstrap'
-import { useBackendStore } from '../stores/backend'
+import Icon, { folderPath, plusPath } from '../components/Icon'
+import { MotionList } from '../components/motion'
+import PageShell from '../components/PageShell'
+import PageHeader from '../components/PageHeader'
+import ProvidersBar from '../components/ProvidersBar'
+import SearchInput from '../components/SearchInput'
+import { useBootstrap } from '../services/bootstrap'
+import { providers } from './providers/mock'
+import { projects } from './home/mock'
+import ProjectCard from './home/ProjectCard'
 
 export default function Home() {
-  const token = useBackendStore((state) => state.token)
-  const queryClient = useQueryClient()
+  const { data } = useBootstrap()
+  const [search, setSearch] = useState('')
 
-  // TEMPORARY, while the onboarding is being tested: erases the settings, so that the app shows
-  // the onboarding again.
-  const reset = useMutation({
-    mutationFn: () => api('/api/system/reset-settings', { method: 'POST' }),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: bootstrapKey }),
-  })
+  const visible = projects.filter((project) =>
+    project.name.toLowerCase().includes(search.trim().toLowerCase()),
+  )
 
   return (
-    <>
-      <h1>FlowControl</h1>
-      <p>
-        Token: <code>{token ?? 'none'}</code>
-      </p>
-
-      <div className="flex justify-center py-10">
-        <Button
-          variant="secondary"
-          onClick={() => reset.mutate()}
-          disabled={reset.isPending}
-          className="px-6"
+    <PageShell
+      header={
+        <PageHeader
+          icon={<path d={folderPath} />}
+          title="Projects"
+          subtitle="Manage your projects, flows and execution."
         >
-          {reset.isPending ? 'Resetting...' : 'Reset settings'}
+          <ProvidersBar providers={providers} />
+        </PageHeader>
+      }
+    >
+      <div className="flex flex-wrap items-center gap-4">
+        <SearchInput
+          value={search}
+          onChange={setSearch}
+          placeholder="Search projects..."
+          className="min-w-56 flex-1 sm:max-w-sm"
+        />
+        <Button className="ml-auto px-5">
+          <Icon>
+            <path d={plusPath} />
+          </Icon>
+          New Project
         </Button>
       </div>
-    </>
+
+      {visible.length === 0 ? (
+        <p className="py-10 text-center text-muted">No projects found.</p>
+      ) : (
+        <MotionList className="flex flex-col gap-4">
+          {visible.map((project) => (
+            <ProjectCard
+              key={project.id}
+              project={project}
+              workspaceDir={data?.workspaceDir ?? ''}
+            />
+          ))}
+        </MotionList>
+      )}
+    </PageShell>
   )
 }
