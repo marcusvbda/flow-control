@@ -1,40 +1,44 @@
-import Icon, { chevronRightPath, terminalPath } from './Icon'
 import ProviderIcon from './ProviderIcon'
-import type { ProviderIconId } from './providerIcons'
-import StatusDot from './StatusDot'
+import StatusDot, { type Status } from './StatusDot'
+import { useAliasCheck } from '../services/aliasCheck'
+import { useBootstrap, type SavedProvider } from '../services/bootstrap'
 
-interface ProviderStatus {
-  alias: string
-  icon: ProviderIconId
-  online: boolean
+const labels: Record<Status, string> = {
+  ok: 'Available',
+  error: 'Unavailable',
+  pending: 'Checking',
 }
 
-// Quick look at the AI providers and whether each one is available.
-export default function ProvidersBar({ providers }: { providers: ProviderStatus[] }) {
+// One provider. It shows up right away and its dot gets the color when the check finishes.
+function ProviderItem({ provider }: { provider: SavedProvider }) {
+  const { data: works, isPending } = useAliasCheck(provider.alias)
+  const status: Status = isPending ? 'pending' : works ? 'ok' : 'error'
+
+  return (
+    <li className="flex shrink-0 items-center gap-2.5">
+      <ProviderIcon icon={provider.icon} className="size-6" />
+      {provider.name}
+      <StatusDot status={status} label={labels[status]} />
+    </li>
+  )
+}
+
+// The registered AI providers, and whether the terminal can run each one of them.
+export default function ProvidersBar() {
+  const { data } = useBootstrap()
+  const providers = data?.providers ?? []
+  if (providers.length === 0) return null
+
   return (
     <section
       aria-label="AI Providers"
-      className="flex max-w-full items-center gap-5 rounded-xl border border-line px-5 py-3"
+      className="flex max-w-full items-center rounded-xl border border-line px-5 py-3"
     >
-      <h2 className="flex shrink-0 items-center gap-3 font-semibold">
-        <Icon className="size-6 text-brand">
-          <path d={terminalPath} />
-        </Icon>
-        AI Providers
-      </h2>
-      <span aria-hidden="true" className="h-6 w-px shrink-0 bg-line" />
       <ul className="scroll-minimal flex min-w-0 items-center gap-6 overflow-x-auto">
         {providers.map((provider) => (
-          <li key={provider.alias} className="flex shrink-0 items-center gap-2.5">
-            <ProviderIcon icon={provider.icon} className="size-6" />
-            {provider.alias}
-            <StatusDot ok={provider.online} label={provider.online ? 'Available' : 'Unavailable'} />
-          </li>
+          <ProviderItem key={provider.id} provider={provider} />
         ))}
       </ul>
-      <Icon className="size-5 shrink-0 text-muted">
-        <path d={chevronRightPath} />
-      </Icon>
     </section>
   )
 }

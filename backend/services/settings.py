@@ -30,11 +30,15 @@ class InvalidSettings(Exception):
     """The settings cannot be saved as they were sent."""
 
 
+# What a terminal command can be called. Also keeps odd characters away from the shell.
+ALIAS_PATTERN = r"^[A-Za-z0-9][A-Za-z0-9_.-]*$"
+
+
 class Provider(BaseModel):
     id: str
     name: str = Field(min_length=1, max_length=40)
     # The terminal command that runs the provider.
-    alias: str = Field(pattern=r"^[A-Za-z0-9][A-Za-z0-9_.-]*$", max_length=64)
+    alias: str = Field(pattern=ALIAS_PATTERN, max_length=64)
     icon: Literal["codex", "claude", "copilot", "openrouter", "generic"]
 
 

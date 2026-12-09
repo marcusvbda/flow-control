@@ -7,7 +7,6 @@ import PageHeader from '../components/PageHeader'
 import ProvidersBar from '../components/ProvidersBar'
 import SearchInput from '../components/SearchInput'
 import { useBootstrap } from '../services/bootstrap'
-import { providers } from './providers/mock'
 import { projects } from './home/mock'
 import ProjectCard from './home/ProjectCard'
 
@@ -27,7 +26,7 @@ export default function Home() {
           title="Projects"
           subtitle="Manage your projects, flows and execution."
         >
-          <ProvidersBar providers={providers} />
+          <ProvidersBar />
         </PageHeader>
       }
     >

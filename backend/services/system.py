@@ -157,3 +157,45 @@ def _pick_linux(start: Path | None) -> str:
             [kdialog, "--getexistingdirectory", folder or str(Path.home()), "--title", PICK_PROMPT]
         )
     raise PickerUnavailable("Install zenity or kdialog to choose a folder.")
+
+
+# An interactive shell loads the whole configuration, which can take a while.
+ALIAS_CHECK_TIMEOUT = 15  # seconds
+
+
+def alias_works(alias: str) -> bool:
+    """Whether the terminal of the user knows this command (program, alias or function).
+
+    Aliases live in the configuration of the shell (.zshrc, .bashrc...), so a plain PATH
+    search is not enough: the question goes to the shell of the user, started like a terminal.
+    The alias is never part of the script text. It always goes in as an argument or variable.
+    """
+    if sys.platform == "win32":
+        command = [
+            "powershell",
+            "-NoLogo",
+            "-Command",
+            (
+                "if (Get-Command -Name $env:FLOWCONTROL_ALIAS -ErrorAction SilentlyContinue)"
+                " { exit 0 } else { exit 1 }"
+            ),
+        ]
+    else:
+        shell = os.environ.get("SHELL") or ("/bin/zsh" if sys.platform == "darwin" else "/bin/bash")
+        # In fish "$1" does not exist and "type" is how to ask. The others share "command -v".
+        script = "type -q -- $argv[1]" if Path(shell).name == "fish" else 'command -v -- "$1"'
+        # "-l -i": login and interactive, like a new terminal window. Aliases need the second one.
+        command = [shell, "-l", "-i", "-c", script, "flowcontrol", alias]
+    try:
+        result = subprocess.run(
+            command,
+            stdin=subprocess.DEVNULL,
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+            env={**os.environ, "FLOWCONTROL_ALIAS": alias},
+            timeout=ALIAS_CHECK_TIMEOUT,
+            check=False,
+        )
+    except (OSError, subprocess.TimeoutExpired):
+        return False
+    return result.returncode == 0
