@@ -1,8 +1,9 @@
 import type { ReactNode } from 'react'
 import Button from '../../components/Button'
 import Icon, { folderPath, layersShapes } from '../../components/Icon'
-import { exampleProject, exampleProviders, exampleWorkspace } from './example'
+import { exampleProject, exampleProviders } from './example'
 import StepLayout from './StepLayout'
+import { useWizard } from './wizard'
 
 const chipClass = 'rounded-md border border-brand/40 bg-brand/15 px-2.5 py-1 font-mono text-brand'
 
@@ -16,7 +17,9 @@ function Row({ icon, label, children }: { icon: ReactNode; label: string; childr
   )
 }
 
-export default function Finish({ onBack }: { onBack: () => void }) {
+export default function Finish() {
+  const { back, data } = useWizard()
+
   return (
     <StepLayout
       icon={<path d="m5 12 5 5 9-10" />}
@@ -28,7 +31,7 @@ export default function Finish({ onBack }: { onBack: () => void }) {
       subtitle="Your FlowControl environment is ready to use."
       footer={
         <>
-          <Button variant="secondary" onClick={onBack} className="px-6">
+          <Button variant="secondary" onClick={back} className="px-6">
             <Icon>
               <path d="M19 12H5m6-6-6 6 6 6" />
             </Icon>
@@ -56,7 +59,7 @@ export default function Finish({ onBack }: { onBack: () => void }) {
         <div className="mt-2">
           <Row icon={<path d={folderPath} />} label="Workspace">
             <code className="rounded-md border border-muted/50 px-2.5 py-1 font-mono text-sm break-all">
-              {exampleWorkspace}
+              {data.workspaceDir}
             </code>
           </Row>
           <Row icon={<path d={folderPath} />} label="Project">

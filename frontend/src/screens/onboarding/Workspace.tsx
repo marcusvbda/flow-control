@@ -1,8 +1,10 @@
-import { useId, useState } from 'react'
+import { useMutation } from '@tanstack/react-query'
+import { useId } from 'react'
 import Button from '../../components/Button'
 import Icon, { folderPath } from '../../components/Icon'
-import { exampleWorkspace } from './example'
+import { api } from '../../services/backend'
 import StepLayout from './StepLayout'
+import { useWizard } from './wizard'
 
 const filePath = 'M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8Zm0 0v5h5'
 
@@ -69,9 +71,23 @@ function TreeNode({
   )
 }
 
-export default function Workspace({ onBack, onNext }: { onBack: () => void; onNext: () => void }) {
-  const [path, setPath] = useState(exampleWorkspace)
+export default function Workspace() {
+  const { data, loadingDefaults, stepError, update, back, next } = useWizard()
   const inputId = useId()
+
+  // Opens the native folder picker, which is shown by the backend.
+  const picker = useMutation({
+    mutationFn: () =>
+      api<{ path: string | null }>('/api/system/pick-directory', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ initial: data.workspaceDir || null }),
+      }),
+    // The path is null when the user cancels the picker: keep the current folder.
+    onSuccess: ({ path }) => {
+      if (path) update({ workspaceDir: path })
+    },
+  })
 
   return (
     <StepLayout
@@ -84,13 +100,13 @@ export default function Workspace({ onBack, onNext }: { onBack: () => void; onNe
       subtitle="Select the folder where FlowControl will store your projects, flows and files."
       footer={
         <>
-          <Button variant="secondary" onClick={onBack} className="px-6">
+          <Button variant="secondary" onClick={back} className="px-6">
             <Icon>
               <path d="M19 12H5m6-6-6 6 6 6" />
             </Icon>
             Back
           </Button>
-          <Button onClick={onNext} className="px-6">
+          <Button onClick={next} disabled={stepError !== null} className="px-6">
             Continue
             <Icon>
               <path d="M5 12h14m-6-6 6 6-6 6" />
@@ -99,29 +115,51 @@ export default function Workspace({ onBack, onNext }: { onBack: () => void; onNe
         </>
       }
     >
-      <div className="flex w-full flex-col gap-3 sm:flex-row">
-        <div className="flex flex-1 items-center gap-3 rounded-lg border border-muted/50 bg-surface px-4 focus-within:border-brand">
-          <Icon className="size-5 shrink-0 text-brand">
-            <path d={folderPath} />
-          </Icon>
-          <label htmlFor={inputId} className="sr-only">
-            Workspace folder
-          </label>
-          <input
-            id={inputId}
-            type="text"
-            value={path}
-            onChange={(event) => setPath(event.target.value)}
-            spellCheck={false}
-            className="w-full bg-transparent py-3 text-lg outline-none"
-          />
+      <div className="flex w-full flex-col gap-2">
+        <div className="flex flex-col gap-3 sm:flex-row">
+          <div
+            className={`flex flex-1 items-center gap-3 rounded-lg border bg-surface px-4 focus-within:border-brand ${
+              stepError && !loadingDefaults ? 'border-red-400/70' : 'border-muted/50'
+            }`}
+          >
+            <Icon className="size-5 shrink-0 text-brand">
+              <path d={folderPath} />
+            </Icon>
+            <label htmlFor={inputId} className="sr-only">
+              Workspace folder
+            </label>
+            <input
+              id={inputId}
+              type="text"
+              value={data.workspaceDir}
+              readOnly
+              placeholder={loadingDefaults ? 'Loading...' : 'Choose a folder'}
+              aria-invalid={stepError !== null && !loadingDefaults}
+              aria-describedby={`${inputId}-error`}
+              spellCheck={false}
+              className="w-full cursor-default bg-transparent py-3 text-lg outline-none placeholder:text-muted/70"
+            />
+          </div>
+          <Button
+            variant="secondary"
+            onClick={() => picker.mutate()}
+            disabled={picker.isPending}
+            className="px-6"
+          >
+            <Icon className="size-5 text-brand">
+              <path d={folderPath} />
+            </Icon>
+            {picker.isPending ? 'Choosing...' : 'Browse...'}
+          </Button>
         </div>
-        <Button variant="secondary" className="px-6">
-          <Icon className="size-5 text-brand">
-            <path d={folderPath} />
-          </Icon>
-          Browse...
-        </Button>
+
+        <p id={`${inputId}-error`} role="alert" className="min-h-5 text-sm text-red-400">
+          {picker.isError
+            ? 'Could not open the folder picker on this system.'
+            : loadingDefaults
+              ? ''
+              : stepError}
+        </p>
       </div>
 
       <section className="grid w-full gap-6 rounded-xl border border-brand/40 bg-surface p-6 md:grid-cols-[1fr_auto] md:gap-0">

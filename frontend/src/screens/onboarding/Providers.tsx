@@ -4,6 +4,7 @@ import Icon from '../../components/Icon'
 import ProviderIcon from '../../components/ProviderIcon'
 import { exampleProviders } from './example'
 import StepLayout from './StepLayout'
+import { useWizard } from './wizard'
 
 const fieldClass =
   'flex items-center gap-3 rounded-lg border border-muted/50 bg-canvas px-3 focus-within:border-brand'
@@ -11,7 +12,8 @@ const fieldClass =
 const iconButtonClass =
   'flex size-8 cursor-pointer items-center justify-center rounded-md text-muted transition hover:bg-line hover:text-white focus-visible:outline-2 focus-visible:outline-brand'
 
-export default function Providers({ onBack, onNext }: { onBack: () => void; onNext: () => void }) {
+export default function Providers() {
+  const { back, next } = useWizard()
   const [name, setName] = useState('')
   const [alias, setAlias] = useState('')
   const nameId = useId()
@@ -28,13 +30,13 @@ export default function Providers({ onBack, onNext }: { onBack: () => void; onNe
       subtitle="Add the AI providers you use and define a terminal alias for each one."
       footer={
         <>
-          <Button variant="secondary" onClick={onBack} className="px-6">
+          <Button variant="secondary" onClick={back} className="px-6">
             <Icon>
               <path d="M19 12H5m6-6-6 6 6 6" />
             </Icon>
             Back
           </Button>
-          <Button onClick={onNext} className="px-6">
+          <Button onClick={next} className="px-6">
             Continue
             <Icon>
               <path d="M5 12h14m-6-6 6 6-6 6" />

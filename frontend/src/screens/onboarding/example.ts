@@ -1,6 +1,4 @@
 // Example data for the onboarding screens: nothing is saved anywhere yet.
-export const exampleWorkspace = '~/flowcontrol'
-
 export const exampleProject = {
   name: 'FlowControl',
   description: 'Main project to build and evolve the application.',

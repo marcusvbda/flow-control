@@ -2,6 +2,7 @@ import type { ReactNode } from 'react'
 import Button from '../../components/Button'
 import Icon, { folderPath, layersShapes } from '../../components/Icon'
 import StepLayout from './StepLayout'
+import { useWizard } from './wizard'
 
 const features: { title: string; text: string; icon: ReactNode }[] = [
   {
@@ -21,7 +22,9 @@ const features: { title: string; text: string; icon: ReactNode }[] = [
   },
 ]
 
-export default function Welcome({ onNext }: { onNext: () => void }) {
+export default function Welcome() {
+  const { next } = useWizard()
+
   return (
     <StepLayout
       icon={layersShapes}
@@ -42,7 +45,7 @@ export default function Welcome({ onNext }: { onNext: () => void }) {
         ))}
       </ul>
 
-      <Button onClick={onNext} className="w-full max-w-sm sm:w-auto">
+      <Button onClick={next} className="w-full max-w-sm sm:w-auto">
         Get Started
         <Icon>
           <path d="M5 12h14m-6-6 6 6-6 6" />

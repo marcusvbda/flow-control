@@ -47,8 +47,19 @@ variable. Every endpoint except `GET /api/health` requires the header
 create a router in `backend/routes/` and include it in the `api` router in
 [main.py](backend/main.py) so that it is protected.
 
-Neither server reloads Python code automatically: restart `dev.py` after
-changing the backend. Frontend changes hot-reload.
+`dev.py` reloads both servers on changes: the frontend hot-reloads, and the
+backend restarts when a file in `backend/` changes (`uvicorn --reload`).
+
+## System endpoints
+
+The backend is what talks to the operating system, so that the browser setup
+(`python dev.py`) and the desktop app behave the same way
+([routes/system.py](backend/routes/system.py)):
+
+- `GET /api/system/documents-dir`: the Documents folder of the user.
+- `POST /api/system/pick-directory`: opens the native folder picker and
+  returns `{ "path": ... }` (`null` if cancelled). It uses `osascript` on
+  macOS, PowerShell on Windows and `zenity` or `kdialog` on Linux.
 
 ### Run the servers separately
 

@@ -1,9 +1,12 @@
 from pathlib import Path
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter
 from pydantic import BaseModel
 
 from backend.services import system
+
+from ..services.filesystem import JsonData
+from ..services.settings import load_settings
 
 router = APIRouter(prefix="/system", tags=["system"])
 
@@ -13,20 +16,19 @@ class PickDirectoryRequest(BaseModel):
 
 
 class DirectoryResponse(BaseModel):
-    path: str | None
+    path: Path | None
+
+
+@router.get("/bootstrap")
+def bootstrap() -> JsonData:
+    return load_settings()
 
 
 @router.get("/documents-dir")
 def documents_dir() -> DirectoryResponse:
-    return DirectoryResponse(path=str(system.documents_dir()))
+    return DirectoryResponse(path=system.documents_dir())
 
 
 @router.post("/pick-directory")
 def pick_directory(request: PickDirectoryRequest) -> DirectoryResponse:
-    """Open the native folder picker. The path is null when the user cancels it."""
-    initial = Path(request.initial).expanduser() if request.initial else None
-    try:
-        picked = system.pick_directory(initial)
-    except system.PickerUnavailable as error:
-        raise HTTPException(status_code=501, detail=str(error)) from error
-    return DirectoryResponse(path=str(picked) if picked else None)
+    return DirectoryResponse(path=system.pick_directory(request.initial))

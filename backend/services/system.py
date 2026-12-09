@@ -68,12 +68,15 @@ def _windows_documents_dir() -> Path | None:
         ole32.CoTaskMemFree(buffer)
 
 
-def pick_directory(initial: Path | None = None) -> Path | None:
+def pick_directory(initial: str | None = None) -> Path | None:
     """Show the native folder picker. Return None if the user cancels it.
 
-    Blocks until the dialog is closed.
+    The picker starts at "initial" when it is an existing folder. Blocks until the dialog is
+    closed. Raises PickerUnavailable if the system has no picker.
     """
-    start = initial if initial and initial.is_dir() else None
+    start = Path(initial).expanduser() if initial else None
+    if start and not start.is_dir():
+        start = None
     if sys.platform == "darwin":
         output = _pick_macos(start)
     elif sys.platform == "win32":

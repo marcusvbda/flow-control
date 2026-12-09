@@ -1,12 +1,20 @@
 import os
 
-from fastapi import APIRouter, Depends, FastAPI
+from fastapi import APIRouter, Depends, FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
 
-from backend.routes import health, settings, system
+from backend.routes import health, system
 from backend.services.auth import require_token
+from backend.services.system import PickerUnavailable
 
 app = FastAPI(title="FlowControl")
+
+
+@app.exception_handler(PickerUnavailable)
+def picker_unavailable(_: Request, error: PickerUnavailable) -> JSONResponse:
+    return JSONResponse(status_code=501, content={"detail": str(error)})
+
 
 # The desktop WebView calls the backend from another origin (the browser setup
 # does not: it goes through the Vite proxy).
@@ -26,7 +34,6 @@ app.include_router(health.router, prefix="/api")
 
 # Protected routes: include new routers here so that they require the token.
 api = APIRouter(prefix="/api", dependencies=[Depends(require_token)])
-api.include_router(settings.router)
 api.include_router(system.router)
 
 app.include_router(api)

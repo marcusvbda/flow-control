@@ -12,8 +12,8 @@ interface IData {
 
 export default function App() {
   const { isPending, data } = useQuery({
-    queryKey: ['settings-bootstrap'],
-    queryFn: () => api<IData>('/api/settings/bootstrap'),
+    queryKey: ['system-bootstrap'],
+    queryFn: () => api<IData>('/api/system/bootstrap'),
   })
 
   const showOnboarding = Boolean(!data?.workspaceDir)
