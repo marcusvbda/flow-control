@@ -8,7 +8,7 @@ const LAST_STEP = 3
 interface Wizard {
   step: number
   data: WizardData
-  // The defaults (such as the Documents folder) come from the backend.
+  // The defaults (such as the workspace folder) come from the backend.
   loadingDefaults: boolean
   // Why the current step cannot continue yet, or null when it can.
   stepError: string | null
@@ -24,14 +24,14 @@ export function WizardProvider({ children }: { children: ReactNode }) {
   const [step, setStep] = useState(0)
   const [edits, setEdits] = useState<Partial<WizardData>>({})
 
-  const documents = useQuery({
-    queryKey: ['documents-dir'],
-    queryFn: () => api<{ path: string | null }>('/api/system/documents-dir'),
+  const defaults = useQuery({
+    queryKey: ['default-workspace-dir'],
+    queryFn: () => api<{ path: string | null }>('/api/system/default-workspace-dir'),
     staleTime: Infinity,
   })
 
   // What the user changed wins over the defaults.
-  const data: WizardData = { workspaceDir: documents.data?.path ?? '', ...edits }
+  const data: WizardData = { workspaceDir: defaults.data?.path ?? '', providers: [], ...edits }
 
   const result = stepSchemas[step]?.safeParse(data)
   const stepError = result && !result.success ? result.error.issues[0].message : null
@@ -39,7 +39,7 @@ export function WizardProvider({ children }: { children: ReactNode }) {
   const wizard: Wizard = {
     step,
     data,
-    loadingDefaults: documents.isPending,
+    loadingDefaults: defaults.isPending,
     stepError,
     update: (patch) => setEdits((current) => ({ ...current, ...patch })),
     next: () => {

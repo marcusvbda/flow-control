@@ -4,6 +4,7 @@ import Home from './screens/Home'
 import Onboarding from './screens/onboarding'
 import { useQuery } from '@tanstack/react-query'
 import { api } from './services/backend'
+import { bootstrapKey } from './services/bootstrap'
 import Loading from './components/Loading'
 
 interface IData {
@@ -12,7 +13,7 @@ interface IData {
 
 export default function App() {
   const { isPending, data } = useQuery({
-    queryKey: ['system-bootstrap'],
+    queryKey: bootstrapKey,
     queryFn: () => api<IData>('/api/system/bootstrap'),
   })
 

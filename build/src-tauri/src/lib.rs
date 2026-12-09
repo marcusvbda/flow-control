@@ -80,6 +80,9 @@ pub fn run() {
             };
             WebviewWindowBuilder::from_config(app, &app.config().app.windows[0])?
                 .initialization_script(init_script(&backend)?)
+                // The built app fills the screen (maximized, not fullscreen). `tauri dev` keeps
+                // the size of tauri.conf.json.
+                .maximized(!tauri::is_dev())
                 .build()?;
             Ok(())
         })

@@ -6,6 +6,7 @@ from fastapi.responses import JSONResponse
 
 from backend.routes import health, system
 from backend.services.auth import require_token
+from backend.services.settings import InvalidSettings
 from backend.services.system import PickerUnavailable
 
 app = FastAPI(title="FlowControl")
@@ -14,6 +15,11 @@ app = FastAPI(title="FlowControl")
 @app.exception_handler(PickerUnavailable)
 def picker_unavailable(_: Request, error: PickerUnavailable) -> JSONResponse:
     return JSONResponse(status_code=501, content={"detail": str(error)})
+
+
+@app.exception_handler(InvalidSettings)
+def invalid_settings(_: Request, error: InvalidSettings) -> JSONResponse:
+    return JSONResponse(status_code=422, content={"detail": str(error)})
 
 
 # The desktop WebView calls the backend from another origin (the browser setup

@@ -9,7 +9,7 @@ function Steps() {
   const { step } = useWizard()
 
   return (
-    <main className="flex min-h-dvh flex-col items-center px-4 py-8 text-white sm:px-8 short:py-4">
+    <main className="flex min-h-dvh flex-col items-center px-4 py-10 text-white sm:px-8 short:py-4">
       <Stepper current={step} />
 
       {step === 0 && <Welcome />}

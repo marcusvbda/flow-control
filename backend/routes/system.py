@@ -6,7 +6,7 @@ from pydantic import BaseModel
 from backend.services import system
 
 from ..services.filesystem import JsonData
-from ..services.settings import load_settings
+from ..services.settings import SettingsUpdate, load_settings, reset_settings, save_settings
 
 router = APIRouter(prefix="/system", tags=["system"])
 
@@ -24,9 +24,19 @@ def bootstrap() -> JsonData:
     return load_settings()
 
 
-@router.get("/documents-dir")
-def documents_dir() -> DirectoryResponse:
-    return DirectoryResponse(path=system.documents_dir())
+@router.put("/bootstrap")
+def save_bootstrap(update: SettingsUpdate) -> JsonData:
+    return save_settings(update)
+
+
+@router.post("/reset-settings")
+def reset() -> JsonData:
+    return reset_settings()
+
+
+@router.get("/default-workspace-dir")
+def default_workspace_dir() -> DirectoryResponse:
+    return DirectoryResponse(path=system.default_workspace_dir())
 
 
 @router.post("/pick-directory")

@@ -7,6 +7,7 @@ import sys
 from pathlib import Path
 
 PICK_PROMPT = "Choose your workspace folder"
+WORKSPACE_NAME = "FlowControl"
 
 
 class PickerUnavailable(Exception):
@@ -18,6 +19,11 @@ def documents_dir() -> Path:
     folder = _system_documents_dir() or Path.home() / "Documents"
     # A missing folder is useless as a default, so fall back to the home folder.
     return folder if folder.is_dir() else Path.home()
+
+
+def default_workspace_dir() -> Path:
+    """Where the workspace goes unless the user chooses another folder. It may not exist yet."""
+    return documents_dir() / WORKSPACE_NAME
 
 
 def _system_documents_dir() -> Path | None:
@@ -71,10 +77,13 @@ def _windows_documents_dir() -> Path | None:
 def pick_directory(initial: str | None = None) -> Path | None:
     """Show the native folder picker. Return None if the user cancels it.
 
-    The picker starts at "initial" when it is an existing folder. Blocks until the dialog is
-    closed. Raises PickerUnavailable if the system has no picker.
+    The picker starts at "initial", or at the closest existing folder above it (the default
+    workspace does not exist until it is saved). Blocks until the dialog is closed. Raises
+    PickerUnavailable if the system has no picker.
     """
     start = Path(initial).expanduser() if initial else None
+    while start and not start.is_dir() and start != start.parent:
+        start = start.parent
     if start and not start.is_dir():
         start = None
     if sys.platform == "darwin":

@@ -1,8 +1,11 @@
 import os
 import sys
 from pathlib import Path
+from typing import Literal
 
-from .filesystem import JsonData, get_json
+from pydantic import BaseModel, ConfigDict, Field
+
+from .filesystem import JsonData, clear_json, get_json, set_json
 
 # Same as "identifier" in tauri.conf.json, so that the Python backend and Tauri
 # use the same folder.
@@ -23,7 +26,57 @@ def config_dir() -> Path:
     return Path(base) / APP_ID
 
 
+class InvalidSettings(Exception):
+    """The settings cannot be saved as they were sent."""
+
+
+class Provider(BaseModel):
+    id: str
+    name: str = Field(min_length=1, max_length=40)
+    # The terminal command that runs the provider.
+    alias: str = Field(pattern=r"^[A-Za-z0-9][A-Za-z0-9_.-]*$", max_length=64)
+    icon: Literal["codex", "claude", "copilot", "openrouter", "generic"]
+
+
+class SettingsUpdate(BaseModel):
+    """What the onboarding saves. The keys of settings.json are camelCase, like in the frontend."""
+
+    model_config = ConfigDict(populate_by_name=True)
+
+    workspace_dir: str = Field(alias="workspaceDir", min_length=1)
+    providers: list[Provider] = Field(min_length=1)
+
+
+def settings_path() -> Path:
+    return config_dir() / "settings.json"
+
+
 def load_settings() -> JsonData:
     """Return the content of settings.json, creating an empty one if missing."""
-    path = config_dir() / "settings.json"
-    return get_json(path)
+    return get_json(settings_path())
+
+
+def save_settings(update: SettingsUpdate) -> JsonData:
+    """Save the settings, keeping the other keys of settings.json. Return the new content."""
+    workspace = Path(update.workspace_dir).expanduser()
+    if not workspace.is_absolute():
+        raise InvalidSettings("The workspace folder must be a full path.")
+    # The default workspace does not exist yet, so it is created here.
+    try:
+        workspace.mkdir(parents=True, exist_ok=True)
+    except OSError as error:
+        raise InvalidSettings(
+            f"The workspace folder cannot be created: {error.strerror}."
+        ) from error
+
+    aliases = [provider.alias.lower() for provider in update.providers]
+    if len(set(aliases)) != len(aliases):
+        raise InvalidSettings("Each provider needs a different terminal command.")
+
+    data = update.model_dump(by_alias=True)
+    return set_json(settings_path(), {**data, "workspaceDir": str(workspace)})
+
+
+def reset_settings() -> JsonData:
+    """Erase all the settings, so that the app shows the onboarding again."""
+    return clear_json(settings_path())
