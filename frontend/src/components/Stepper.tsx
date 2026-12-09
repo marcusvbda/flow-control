@@ -1,4 +1,6 @@
-const steps = ['Welcome', 'Workspace', 'Project', 'Finish']
+import Icon from './Icon'
+
+const steps = ['Welcome', 'Workspace', 'Providers', 'Finish']
 
 // Progress of the onboarding. "current" is the index of the active step.
 export default function Stepper({ current }: { current: number }) {
@@ -6,6 +8,7 @@ export default function Stepper({ current }: { current: number }) {
     <ol className="grid w-full max-w-2xl grid-cols-4">
       {steps.map((label, index) => {
         const active = index === current
+        const done = index < current
         return (
           <li
             key={label}
@@ -15,17 +18,30 @@ export default function Stepper({ current }: { current: number }) {
             {index > 0 && (
               <span
                 aria-hidden="true"
-                className="absolute top-4 right-[calc(50%+1.5rem)] left-[calc(-50%+1.5rem)] h-px bg-line sm:right-[calc(50%+2rem)] sm:left-[calc(-50%+2rem)]"
+                className={`absolute top-4 right-[calc(50%+1.5rem)] left-[calc(-50%+1.5rem)] h-px sm:right-[calc(50%+2rem)] sm:left-[calc(-50%+2rem)] ${
+                  index <= current ? 'bg-brand' : 'bg-line'
+                }`}
               />
             )}
             <span
               className={`flex size-8 items-center justify-center rounded-full border text-sm font-medium ${
-                active ? 'border-brand bg-brand text-white' : 'border-muted/50 text-muted'
+                active
+                  ? 'border-brand bg-brand text-white'
+                  : done
+                    ? 'border-brand bg-brand/20 text-white'
+                    : 'border-muted/50 text-muted'
               }`}
             >
-              {index + 1}
+              {done ? (
+                <Icon className="size-4">
+                  <path d="m5 12 5 5 9-10" />
+                </Icon>
+              ) : (
+                index + 1
+              )}
+              {done && <span className="sr-only">(completed)</span>}
             </span>
-            <span className={`text-xs sm:text-sm ${active ? 'text-brand' : 'text-muted'}`}>
+            <span className={`text-xs sm:text-sm ${active || done ? 'text-brand' : 'text-muted'}`}>
               {label}
             </span>
           </li>

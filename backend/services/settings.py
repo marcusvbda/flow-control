@@ -1,8 +1,8 @@
-import json
 import os
 import sys
 from pathlib import Path
-from typing import Any
+
+from .filesystem import JsonData, get_json
 
 # Same as "identifier" in tauri.conf.json, so that the Python backend and Tauri
 # use the same folder.
@@ -23,14 +23,7 @@ def config_dir() -> Path:
     return Path(base) / APP_ID
 
 
-def load_settings() -> dict[str, Any]:
+def load_settings() -> JsonData:
     """Return the content of settings.json, creating an empty one if missing."""
     path = config_dir() / "settings.json"
-    try:
-        content = path.read_text(encoding="utf-8")
-    except FileNotFoundError:
-        path.parent.mkdir(parents=True, exist_ok=True)
-        content = "{}\n"
-        path.write_text(content, encoding="utf-8")
-    # An invalid file raises an error instead of being overwritten.
-    return json.loads(content)
+    return get_json(path)

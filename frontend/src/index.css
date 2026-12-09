@@ -15,6 +15,12 @@
   --color-muted: #9a9daa;
 }
 
+/* Reserve the scrollbar space always, so that the layout does not shift between screens that
+   need scrolling and those that do not. */
+html {
+  scrollbar-gutter: stable;
+}
+
 body {
   background-color: var(--color-canvas);
   color: white;
