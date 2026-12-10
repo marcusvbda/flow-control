@@ -3,7 +3,8 @@ import { AnimatePresence, motion } from 'motion/react'
 import { MotionItem } from '../../components/motion'
 import IconButton from '../../components/IconButton'
 import ProgressBar from '../../components/ProgressBar'
-import { progressOf, type TaskStatus, type Wave } from './mock'
+import type { TaskStatus, Wave } from '../../services/flows'
+import { progressOf } from './progress'
 import TaskColumn from './TaskColumn'
 import WaveStatusPill from './WaveStatusPill'
 
@@ -18,17 +19,19 @@ const borders = {
 // A wave: the header (always visible) and, when open, the board with its tasks.
 export default function WaveSection({
   wave,
+  code,
   open,
   onToggleOpen,
   onToggleTask,
 }: {
   wave: Wave
+  code: string
   open: boolean
   onToggleOpen: () => void
   onToggleTask: (taskId: string, done: boolean) => void
 }) {
   const { done, total, percent, status } = progressOf(wave.tasks)
-  const name = `${wave.code} · ${wave.title}`
+  const name = `${code} · ${wave.title}`
   const bodyId = `${wave.id}-board`
 
   return (

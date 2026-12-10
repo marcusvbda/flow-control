@@ -39,7 +39,7 @@ function LimitRow({ limit }: { limit: Limit }) {
   return (
     <div
       title={`${available}% available · resets in ${formatReset(limit.resetsAt)}`}
-      className="flex items-center gap-2 text-sm"
+      className="flex flex-wrap items-center gap-x-2 text-sm"
     >
       <span className="w-11 shrink-0 text-muted">{label}</span>
       <div

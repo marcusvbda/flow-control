@@ -29,7 +29,7 @@ export default function StepLayout({
         <Stepper current={step} />
       </div>
 
-      <div className="scroll-minimal min-h-0 flex-1 overflow-y-auto px-4 sm:px-8">
+      <div className="scroll-minimal min-h-0 flex-1 overflow-x-hidden overflow-y-auto px-4 sm:px-8">
         <motion.div
           initial={{ opacity: 0, y: 16 }}
           animate={{ opacity: 1, y: 0 }}

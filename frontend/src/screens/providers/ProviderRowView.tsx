@@ -22,23 +22,23 @@ export default function ProviderRowView({
   const openTerminal = useOpenTerminal()
 
   return (
-    <tr className="border-t border-line first:border-t-0">
-      <td className="px-4 py-4">
+    <tr className="flex flex-wrap items-center gap-x-6 gap-y-3 border-t border-line p-4 first:border-t-0 lg:table-row lg:p-0">
+      <td className="lg:table-cell lg:px-4 lg:py-4">
         <span className="flex items-center gap-4">
           <ProviderIcon icon={provider.icon} className="size-10 shrink-0" />
-          <span className="font-semibold">{provider.name}</span>
+          <span className="min-w-0 font-semibold wrap-break-word">{provider.name}</span>
         </span>
       </td>
-      <td className="px-4 py-4">
+      <td className="lg:table-cell lg:px-4 lg:py-4">
         <AliasChip alias={provider.alias} />
       </td>
-      <td className="px-4 py-4">
+      <td className="lg:table-cell lg:px-4 lg:py-4">
         <StatusBadge status={status} />
       </td>
-      <td className="px-4 py-4">
+      <td className="lg:table-cell lg:px-4 lg:py-4">
         <UsageCell provider={provider} />
       </td>
-      <td className="px-4 py-4">
+      <td className="lg:table-cell lg:px-4 lg:py-4">
         <span className="flex items-center gap-1">
           <IconButton
             label={`Open terminal with ${provider.alias}`}

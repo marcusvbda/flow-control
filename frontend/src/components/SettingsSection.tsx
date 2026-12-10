@@ -26,10 +26,10 @@ export default function SettingsSection({
         tone === 'danger' ? 'border-red-400/50 bg-red-400/5' : 'border-line bg-surface/60'
       }`}
     >
-      <header className="flex items-center gap-5">
+      <header className="flex flex-wrap items-center gap-x-5 gap-y-3">
         <IconTile tone={tone === 'danger' ? 'danger' : 'brand'}>{icon}</IconTile>
-        <div className="min-w-0 flex-1">
-          <h2 className="text-xl font-semibold">
+        <div className="min-w-0 flex-1 basis-48">
+          <h2 className="text-xl font-semibold wrap-break-word">
             {title}
             {detail && <span className="text-base font-medium"> ({detail})</span>}
           </h2>

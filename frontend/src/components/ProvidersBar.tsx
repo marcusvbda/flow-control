@@ -15,7 +15,7 @@ function ProviderItem({ provider }: { provider: SavedProvider }) {
   const status = aliasStatus(works, isFetching)
 
   return (
-    <li className="flex shrink-0 items-center gap-2.5">
+    <li className="flex items-center gap-2.5">
       <ProviderIcon icon={provider.icon} className="size-6" />
       {provider.name}
       <StatusDot status={status} label={labels[status]} />
@@ -34,7 +34,7 @@ export default function ProvidersBar() {
       aria-label="AI Providers"
       className="flex max-w-full items-center rounded-xl border border-line px-5 py-3"
     >
-      <ul className="scroll-minimal flex min-w-0 items-center gap-6 overflow-x-auto">
+      <ul className="flex min-w-0 flex-wrap items-center gap-x-6 gap-y-3">
         {providers.map((provider) => (
           <ProviderItem key={provider.id} provider={provider} />
         ))}

@@ -92,7 +92,7 @@ export default function Providers() {
               </div>
             </div>
           ) : (
-            <div className="overflow-x-auto rounded-xl border border-line bg-surface p-1">
+            <div className="rounded-xl border border-line bg-surface p-1">
               <table className="w-full text-left">
                 <thead className="text-sm text-muted">
                   <tr>
@@ -116,11 +116,11 @@ export default function Providers() {
                       <td className="px-3 py-2">
                         <span className="flex items-center gap-3">
                           <ProviderIcon icon={provider.icon} className="size-6 shrink-0" />
-                          {provider.name}
+                          <span className="min-w-0 wrap-break-word">{provider.name}</span>
                         </span>
                       </td>
                       <td className="px-3 py-2">
-                        <code className="rounded border border-brand/40 bg-brand/15 px-2 py-0.5 font-mono text-sm text-brand">
+                        <code className="rounded border border-brand/40 bg-brand/15 px-2 py-0.5 font-mono text-sm break-all text-brand">
                           {provider.alias}
                         </code>
                       </td>

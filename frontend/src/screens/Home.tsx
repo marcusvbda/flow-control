@@ -57,7 +57,7 @@ export default function Home() {
           value={search}
           onChange={setSearch}
           placeholder="Search projects..."
-          className="min-w-56 flex-1 sm:max-w-sm"
+          className="min-w-0 flex-1 basis-56 sm:max-w-sm"
         />
         <Button onClick={() => setDialog({ project: null })} className="ml-auto px-5">
           <Icon>

@@ -12,6 +12,8 @@ export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
     const body = await response.json().catch(() => null)
     throw new Error(typeof body?.detail === 'string' ? body.detail : 'the backend is unavailable.')
   }
+  // 204: nothing came back (a delete).
+  if (response.status === 204) return undefined as T
   return response.json()
 }
 

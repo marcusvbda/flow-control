@@ -45,7 +45,7 @@ export default function ConfirmDialog({
       onClick={(event) => {
         if (event.target === event.currentTarget && !pending) onCancel()
       }}
-      className="m-auto w-full max-w-md rounded-xl border border-red-400/50 bg-surface p-6 text-white backdrop:bg-black/60"
+      className="m-auto w-[calc(100%-2rem)] max-w-md rounded-xl border border-red-400/50 bg-surface p-6 text-white backdrop:bg-black/60"
     >
       <h2 id="confirm-title" className="text-xl font-semibold">
         {title}

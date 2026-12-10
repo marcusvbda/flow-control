@@ -1,6 +1,7 @@
 from fastapi import APIRouter
+from pydantic import BaseModel
 
-from ..services import projects
+from ..services import projects, system
 from ..services.filesystem import JsonData
 from ..services.projects import ProjectInput
 
@@ -22,3 +23,14 @@ def update(project_id: str, data: ProjectInput) -> JsonData:
 @router.delete("/{project_id}")
 def delete(project_id: str) -> JsonData:
     return projects.delete_project(project_id)
+
+
+class OpenTerminalResponse(BaseModel):
+    opened: bool
+
+
+@router.post("/{project_id}/open-terminal")
+def open_terminal(project_id: str) -> OpenTerminalResponse:
+    """Open a terminal window in the folder of the project."""
+    system.open_terminal(folder=projects.project_code_folder(project_id))
+    return OpenTerminalResponse(opened=True)

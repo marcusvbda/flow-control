@@ -18,8 +18,8 @@ export default function DirectoryField({
 
   return (
     <div className="mt-3 md:pl-16">
-      <div className="flex gap-4">
-        <div className="flex min-w-0 flex-1 items-center gap-3 rounded-lg border border-line bg-canvas/60 px-4 focus-within:border-brand">
+      <div className="flex flex-wrap gap-4">
+        <div className="flex min-w-0 flex-1 basis-48 items-center gap-3 rounded-lg border border-line bg-canvas/60 px-4 focus-within:border-brand">
           <Icon className="size-5 shrink-0 text-white/90">
             <path d={folderPath} />
           </Icon>
@@ -32,7 +32,7 @@ export default function DirectoryField({
             value={value}
             readOnly
             spellCheck={false}
-            className="w-full cursor-default truncate bg-transparent py-3 text-lg outline-none"
+            className="w-full min-w-0 cursor-default truncate bg-transparent py-3 text-lg outline-none"
           />
         </div>
         <Button

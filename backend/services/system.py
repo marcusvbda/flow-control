@@ -1,6 +1,7 @@
 """Things that only the operating system knows: standard folders and native dialogs."""
 
 import os
+import shlex
 import shutil
 import subprocess
 import sys
@@ -254,56 +255,114 @@ def alias_definition(alias: str) -> str:
     return result.stdout if result is not None and result.returncode == 0 else ""
 
 
-# Terminal emulators of Linux and how each one is told to run a command.
+# Terminal emulators of Linux, in the order they are tried, and what comes before the command that
+# each one runs. The first is the default of Debian and Ubuntu, and the system can change it.
 LINUX_TERMINALS = [
     ("x-terminal-emulator", ["-e"]),
     ("gnome-terminal", ["--"]),
+    ("kgx", ["-e"]),
     ("konsole", ["-e"]),
     ("xfce4-terminal", ["-x"]),
+    ("mate-terminal", ["-x"]),
+    ("lxterminal", ["-e"]),
+    ("tilix", ["-e"]),
+    ("terminator", ["-x"]),
+    ("kitty", []),
+    ("alacritty", ["-e"]),
+    ("wezterm", ["start", "--"]),
+    ("foot", []),
     ("xterm", ["-e"]),
 ]
 
 
-def open_terminal(alias: str) -> None:
-    """Open a new terminal window that runs the alias. Raises TerminalUnavailable if it cannot.
+def _shell_line(alias: str | None, folder: str | None) -> str:
+    """What the shell runs when the terminal opens: go to the folder, then run the alias."""
+    parts = []
+    if folder:
+        parts.append(f"cd -- {shlex.quote(folder)}")
+    if alias:
+        parts.append(alias)
+    return " && ".join(parts)
 
-    The alias must already be validated: it only has letters, numbers, "-", "_" and ".".
+
+def _windows_command(alias: str | None, folder: str | None, which=shutil.which) -> list[str]:
+    """Windows Terminal if it is installed, and the PowerShell window of the system if not."""
+    shell = ["powershell", "-NoExit"] + (["-Command", alias] if alias else [])
+    if which("wt"):
+        return ["wt"] + (["-d", folder] if folder else []) + shell
+    return shell
+
+
+def _linux_command(
+    alias: str | None, folder: str | None, shell: str, which=shutil.which
+) -> list[str] | None:
+    """The command that opens the first terminal that is installed. None if there is none.
+
+    The "cd" is part of what the shell runs, so that it works with any terminal, whatever it
+    does with the folder where it was started.
+    """
+    line = _shell_line(alias, folder)
+    # Runs the line, then stays in the shell so that the window does not close.
+    run = [shell, "-i", "-c", f"{line}; exec {shlex.quote(shell)}"] if line else [shell, "-i"]
+    for name, flags in LINUX_TERMINALS:
+        if terminal := which(name):
+            return [terminal, *flags, *run]
+    return None
+
+
+def open_terminal(alias: str | None = None, folder: str | None = None) -> None:
+    """Open a new terminal window, in "folder", that runs the alias (with no alias, it only opens
+    the shell). Raises TerminalUnavailable if it cannot. Works on macOS, Windows and Linux.
+
+    The alias must already be validated: it only has letters, numbers, "-", "_" and ".". The
+    folder is one that the user saved, never one that came with a request.
     """
     if sys.platform == "darwin":
-        # The values go in as arguments, never inside the script text. Terminal starts the login
-        # shell of the user, so aliases of .zshrc work.
-        script = [
-            "on run argv",
-            'tell application "Terminal"',
-            "activate",
-            "do script (item 1 of argv)",
-            "end tell",
-            "end run",
-        ]
-        command = ["osascript"]
-        for line in script:
-            command += ["-e", line]
-        command.append(alias)
-        try:
-            result = subprocess.run(command, capture_output=True, check=False, timeout=30)
-        except subprocess.TimeoutExpired as error:
-            # macOS waits for the user to allow the app to control Terminal (Automation).
-            raise TerminalUnavailable(
-                "macOS is waiting for your permission to control the Terminal."
-            ) from error
-        if result.returncode != 0:
-            raise TerminalUnavailable("The terminal could not be opened.")
+        _open_macos_terminal(_shell_line(alias, folder))
     elif sys.platform == "win32":
-        subprocess.Popen(
-            ["powershell", "-NoExit", "-Command", alias],
-            creationflags=subprocess.CREATE_NEW_CONSOLE,
-        )
+        command = _windows_command(alias, folder)
+        try:
+            # "wt" is a window of its own. The PowerShell needs a console to be created.
+            flags = 0 if command[0] == "wt" else subprocess.CREATE_NEW_CONSOLE
+            subprocess.Popen(command, cwd=folder, creationflags=flags)
+        except OSError as error:
+            raise TerminalUnavailable("The terminal could not be opened.") from error
     else:
-        shell = os.environ.get("SHELL") or "/bin/bash"
-        # Runs the alias, then stays in the shell so that the window does not close.
-        run = [shell, "-i", "-c", f'{alias}; exec "$0"', shell]
-        for name, flags in LINUX_TERMINALS:
-            if terminal := shutil.which(name):
-                subprocess.Popen([terminal, *flags, *run], start_new_session=True)
-                return
-        raise TerminalUnavailable("No terminal was found to open.")
+        command = _linux_command(alias, folder, os.environ.get("SHELL") or "/bin/bash")
+        if command is None:
+            raise TerminalUnavailable("No terminal was found to open.")
+        try:
+            subprocess.Popen(command, cwd=folder, start_new_session=True)
+        except OSError as error:
+            raise TerminalUnavailable("The terminal could not be opened.") from error
+
+
+def _open_macos_terminal(line: str) -> None:
+    # The values go in as arguments, never inside the script text. Terminal starts the login
+    # shell of the user, so aliases of .zshrc work.
+    script = [
+        "on run argv",
+        'tell application "Terminal"',
+        "activate",
+        "if (count of argv) > 0 then",
+        "do script (item 1 of argv)",
+        "else",
+        "do script",
+        "end if",
+        "end tell",
+        "end run",
+    ]
+    command = ["osascript"]
+    for text in script:
+        command += ["-e", text]
+    if line:
+        command.append(line)
+    try:
+        result = subprocess.run(command, capture_output=True, check=False, timeout=30)
+    except subprocess.TimeoutExpired as error:
+        # macOS waits for the user to allow the app to control Terminal (Automation).
+        raise TerminalUnavailable(
+            "macOS is waiting for your permission to control the Terminal."
+        ) from error
+    if result.returncode != 0:
+        raise TerminalUnavailable("The terminal could not be opened.")

@@ -15,9 +15,9 @@ export default function PageHeader({
 }) {
   return (
     <header className="flex flex-wrap items-center justify-between gap-x-8 gap-y-4">
-      <div className="flex items-center gap-4">
+      <div className="flex min-w-0 items-center gap-4">
         <Icon className="size-12 text-brand">{icon}</Icon>
-        <div>
+        <div className="min-w-0">
           <h1 className="text-3xl font-bold tracking-tight">{title}</h1>
           <p className="mt-1 text-muted">{subtitle}</p>
         </div>

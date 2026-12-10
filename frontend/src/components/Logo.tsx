@@ -4,7 +4,7 @@ export default function Logo() {
   return (
     <div className="flex items-center gap-3 text-xl font-semibold">
       <Icon className="size-8 text-brand">{layersShapes}</Icon>
-      <span>
+      <span className="hidden sm:inline">
         Flow<span className="text-brand">Control</span>
       </span>
     </div>

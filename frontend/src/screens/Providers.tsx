@@ -121,9 +121,10 @@ export default function Providers() {
           <p className="font-semibold">No providers yet</p>
         </div>
       ) : (
-        <div className="scroll-minimal overflow-x-auto rounded-xl border border-line bg-surface/60">
-          <table className="w-full min-w-2xl text-left">
-            <thead>
+        <div className="rounded-xl border border-line bg-surface/60">
+          {/* On a narrow screen each provider is a card, so that nothing scrolls sideways. */}
+          <table className="block w-full text-left lg:table">
+            <thead className="hidden lg:table-header-group">
               <tr className="border-b border-line text-white/90">
                 <th
                   scope="col"
@@ -155,7 +156,7 @@ export default function Providers() {
                 </th>
               </tr>
             </thead>
-            <tbody>
+            <tbody className="block lg:table-row-group">
               {sorted.map((provider) => (
                 <ProviderRowView
                   key={provider.id}

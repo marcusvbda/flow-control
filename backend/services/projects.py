@@ -47,6 +47,33 @@ def _project_folder(path: str) -> str:
     return str(folder)
 
 
+def _project_folder_in_workspace(project_id: str) -> Path:
+    if not any(project.get("id") == project_id for project in _saved_projects()):
+        raise ProjectNotFound(project_id)
+    workspace = load_settings().get("workspaceDir")
+    if not workspace:
+        raise InvalidSettings("Choose a workspace folder first.")
+    return Path(workspace) / "projects" / project_id
+
+
+def project_flows_folder(project_id: str) -> Path:
+    """The folder where the flows of the project are kept."""
+    return _project_folder_in_workspace(project_id) / "flows"
+
+
+def project_context_folder(project_id: str) -> Path:
+    """The folder where the context base of the project is kept."""
+    return _project_folder_in_workspace(project_id) / "context"
+
+
+def project_code_folder(project_id: str) -> str:
+    """The folder with the code of the project, as saved by the user."""
+    for project in _saved_projects():
+        if project.get("id") == project_id:
+            return _project_folder(project.get("path", ""))
+    raise ProjectNotFound(project_id)
+
+
 def _new_id(name: str, taken: set[str]) -> str:
     """A name that is safe to use as the name of a folder: "E-commerce Agents" -> "e-commerce-agents".
     Gets a number if it is already used."""

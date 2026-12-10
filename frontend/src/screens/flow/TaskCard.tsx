@@ -1,5 +1,5 @@
 import { useId } from 'react'
-import type { Task } from './mock'
+import type { Task } from '../../services/flows'
 
 const styles = {
   todo: 'border-line bg-surface/60',

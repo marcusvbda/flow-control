@@ -30,7 +30,7 @@ export default function ProjectCard({
         <ProjectInfo project={project} workspaceDir={workspaceDir} />
       </div>
 
-      <div className="flex items-center gap-3">
+      <div className="flex flex-wrap items-center gap-3">
         <Button variant="secondary" onClick={open} className="px-5 py-2">
           Open
           <Icon className="size-4">

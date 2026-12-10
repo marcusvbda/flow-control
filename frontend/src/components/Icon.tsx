@@ -140,3 +140,17 @@ export const progressCircleShapes = (
     <path d="M12 3a9 9 0 0 1 9 9" />
   </>
 )
+
+export const databaseShapes = (
+  <>
+    <ellipse cx="12" cy="5" rx="8" ry="3" />
+    <path d="M4 5v6c0 1.7 3.6 3 8 3s8-1.3 8-3V5M4 11v6c0 1.7 3.6 3 8 3s8-1.3 8-3v-6" />
+  </>
+)
+
+export const documentShapes = (
+  <>
+    <path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8Z" />
+    <path d="M14 3v5h5M9 13h6M9 17h6" />
+  </>
+)

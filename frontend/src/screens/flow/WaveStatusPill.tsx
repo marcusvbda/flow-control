@@ -1,5 +1,5 @@
 import Icon, { circleShapes, progressCircleShapes } from '../../components/Icon'
-import type { WaveStatus } from './mock'
+import type { WaveStatus } from './progress'
 
 const styles: Record<WaveStatus, { label: string; className: string }> = {
   completed: {

@@ -1,6 +1,6 @@
 import IconButton from '../../components/IconButton'
 import Icon, { circleShapes, plusPath, progressCircleShapes } from '../../components/Icon'
-import type { Task, TaskStatus } from './mock'
+import type { Task, TaskStatus } from '../../services/flows'
 import TaskCard from './TaskCard'
 
 const columns = {

@@ -16,7 +16,7 @@ export default function Layout() {
   return (
     <div className="flex h-dvh text-white">
       <Sidebar />
-      <main ref={main} className="scroll-minimal min-w-0 flex-1 overflow-y-auto">
+      <main ref={main} className="scroll-minimal min-w-0 flex-1 overflow-x-hidden overflow-y-auto">
         <motion.div
           key={pathname}
           initial={{ opacity: 0, y: 10 }}

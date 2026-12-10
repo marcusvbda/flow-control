@@ -8,12 +8,15 @@ export default function Modal({
   open,
   title,
   pending = false,
+  wide = false,
   onClose,
   children,
 }: {
   open: boolean
   title: string
   pending?: boolean
+  // For a form with a lot of text.
+  wide?: boolean
   onClose: () => void
   children: ReactNode
 }) {
@@ -22,7 +25,11 @@ export default function Modal({
   useEffect(() => {
     const dialog = ref.current
     if (!dialog) return
-    if (open && !dialog.open) dialog.showModal()
+    if (open && !dialog.open) {
+      dialog.showModal()
+      // The browser focuses the first button ("Close"): the first field is where to type.
+      dialog.querySelector<HTMLElement>('input, textarea')?.focus()
+    }
     if (!open && dialog.open) dialog.close()
   }, [open])
 
@@ -37,7 +44,7 @@ export default function Modal({
       onClick={(event) => {
         if (event.target === event.currentTarget && !pending) onClose()
       }}
-      className="m-auto w-full max-w-lg rounded-xl border border-brand/50 bg-surface p-6 text-white backdrop:bg-black/60"
+      className={`m-auto w-[calc(100%-2rem)] ${wide ? 'max-w-2xl' : 'max-w-lg'} rounded-xl border border-brand/50 bg-surface p-6 text-white backdrop:bg-black/60`}
     >
       <div className="flex items-center justify-between gap-4">
         <h2 id="modal-title" className="text-xl font-semibold">

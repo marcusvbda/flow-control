@@ -1,0 +1,65 @@
+import type { ComponentProps } from 'react'
+import ReactMarkdown from 'react-markdown'
+import remarkGfm from 'remark-gfm'
+
+const elements: ComponentProps<typeof ReactMarkdown>['components'] = {
+  h1: (props) => <h1 className="mt-5 mb-2 text-2xl font-bold first:mt-0" {...props} />,
+  h2: (props) => <h2 className="mt-5 mb-2 text-xl font-semibold first:mt-0" {...props} />,
+  h3: (props) => <h3 className="mt-4 mb-2 text-lg font-semibold first:mt-0" {...props} />,
+  h4: (props) => <h4 className="mt-4 mb-1 font-semibold first:mt-0" {...props} />,
+  p: (props) => <p className="my-2 leading-relaxed first:mt-0 last:mb-0" {...props} />,
+  ul: (props) => <ul className="my-2 list-disc space-y-1 pl-6" {...props} />,
+  ol: (props) => <ol className="my-2 list-decimal space-y-1 pl-6" {...props} />,
+  blockquote: (props) => (
+    <blockquote className="my-3 border-l-4 border-brand/60 pl-4 text-white/80" {...props} />
+  ),
+  a: (props) => (
+    <a
+      className="text-brand underline-offset-2 hover:underline"
+      target="_blank"
+      rel="noreferrer"
+      {...props}
+    />
+  ),
+  hr: () => <hr className="my-4 border-line" />,
+  pre: (props) => (
+    <pre
+      className="my-3 overflow-x-auto rounded-lg border border-line bg-canvas p-3 text-sm"
+      {...props}
+    />
+  ),
+  // Inside a block of code ("pre") it keeps the look of the block.
+  code: ({ className, ...props }) => (
+    <code
+      className={
+        className ? `font-mono ${className}` : 'rounded bg-canvas px-1.5 py-0.5 font-mono text-sm'
+      }
+      {...props}
+    />
+  ),
+  table: (props) => (
+    <div className="my-3 overflow-x-auto">
+      <table className="w-full border-collapse text-left" {...props} />
+    </div>
+  ),
+  th: (props) => <th className="border border-line px-3 py-1.5 font-semibold" {...props} />,
+  td: (props) => <td className="border border-line px-3 py-1.5" {...props} />,
+  input: (props) => <input className="mr-2 accent-brand" {...props} />,
+}
+
+// Shows markdown. It never runs HTML that is inside the text.
+export default function Markdown({
+  children,
+  className = '',
+}: {
+  children: string
+  className?: string
+}) {
+  return (
+    <div className={`min-w-0 wrap-break-word ${className}`}>
+      <ReactMarkdown remarkPlugins={[remarkGfm]} components={elements}>
+        {children}
+      </ReactMarkdown>
+    </div>
+  )
+}

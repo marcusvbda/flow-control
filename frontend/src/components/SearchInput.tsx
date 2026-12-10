@@ -28,7 +28,7 @@ export default function SearchInput({
         value={value}
         onChange={(event) => onChange(event.target.value)}
         placeholder={placeholder}
-        className="w-full bg-transparent py-3 text-lg outline-none placeholder:text-muted"
+        className="w-full min-w-0 bg-transparent py-3 text-lg outline-none placeholder:text-muted"
       />
     </div>
   )
