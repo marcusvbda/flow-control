@@ -2,7 +2,7 @@ import { useEffect, useRef } from 'react'
 import Button from './Button'
 
 // Asks the user to confirm before an action; a destructive one (the default) is shown in red. It is the native <dialog>, so that the
-// focus stays inside it and Esc closes it. While "pending" it cannot be closed.
+// focus stays inside it. Only its buttons close it. While "pending" it cannot be closed.
 export default function ConfirmDialog({
   open,
   title,
@@ -43,13 +43,10 @@ export default function ConfirmDialog({
       ref={ref}
       aria-labelledby="confirm-title"
       aria-describedby="confirm-description"
-      // Esc: the browser closes the dialog, unless we are busy.
-      onCancel={(event) => pending && event.preventDefault()}
+      // Only the buttons close it: not Esc, and not a click outside.
+      onKeyDown={(event) => event.key === 'Escape' && event.preventDefault()}
+      onCancel={(event) => event.preventDefault()}
       onClose={onCancel}
-      // Click on the dark area around the dialog.
-      onClick={(event) => {
-        if (event.target === event.currentTarget && !pending) onCancel()
-      }}
       className={`m-auto w-[calc(100%-2rem)] max-w-md rounded-xl border ${tone === 'danger' ? 'border-red-400/50' : 'border-brand/50'} bg-surface p-6 text-white backdrop:bg-black/60`}
     >
       <h2 id="confirm-title" className="text-xl font-semibold">

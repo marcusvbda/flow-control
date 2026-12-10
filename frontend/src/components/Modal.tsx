@@ -1,9 +1,9 @@
 import { useEffect, useId, useRef, type ReactNode } from 'react'
 import Icon from './Icon'
 
-// A window on top of the screen. It is the native <dialog>, so that the focus stays inside it and
-// Esc closes it. The content only exists while it is open, so that a form starts empty each time.
-// While "pending" it cannot be closed.
+// A window on top of the screen. It is the native <dialog>, so that the focus stays inside it. Only
+// its buttons close it, so that nothing is lost by accident. The content only exists while it is
+// open, so that a form starts empty each time. While "pending" it cannot be closed.
 export default function Modal({
   open,
   title,
@@ -50,14 +50,11 @@ export default function Modal({
       ref={ref}
       aria-labelledby={titleId}
       tabIndex={-1}
-      // Esc: the browser closes the dialog, unless we are busy.
-      onCancel={(event) => pending && event.preventDefault()}
+      // Only the buttons close it: not Esc, and not a click outside.
+      onKeyDown={(event) => event.key === 'Escape' && event.preventDefault()}
+      onCancel={(event) => event.preventDefault()}
       // React lets "close" bubble: a window opened on top of this one must not close it too.
       onClose={(event) => event.target === event.currentTarget && onClose()}
-      // Click on the dark area around the dialog.
-      onClick={(event) => {
-        if (event.target === event.currentTarget && !pending) onClose()
-      }}
       // The window never scrolls: only what is under the title does, so there is one scrollbar.
       className={`flex-col overflow-hidden outline-none open:flex ${
         fullscreen
