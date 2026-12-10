@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from 'react'
-import CollapsibleMarkdown from '../../components/CollapsibleMarkdown'
+import Collapsible from '../../components/Collapsible'
 import Icon from '../../components/Icon'
 import Markdown from '../../components/Markdown'
 import Modal from '../../components/Modal'
@@ -27,58 +27,58 @@ function Details({ task }: { task: Task }) {
     // Only the text scrolls, so the title, the close button and the run stay in view.
     <div
       tabIndex={0}
-      className="relative flex min-h-24 min-w-0 flex-col gap-6 overflow-x-hidden overflow-y-auto overscroll-contain pr-3 leading-7 text-white/85 outline-none focus-visible:ring-1 focus-visible:ring-brand/60"
+      className="relative min-h-24 min-w-0 overflow-x-hidden overflow-y-auto overscroll-contain pr-3 leading-7 text-white/85 outline-none focus-visible:ring-1 focus-visible:ring-brand/60"
     >
-      {task.guidance && (
-        <Section title="Guidance">
-          <CollapsibleMarkdown
-            collapsedHeight={168}
-            fadeClassName="from-surface"
-            markdownClassName="[&_li]:pl-1 [&_li]:leading-7 [&_li]:marker:text-brand [&_p]:leading-7 [&_ul]:space-y-3 [&_ul]:pl-5"
-          >
-            {readableGuidance(task.guidance)}
-          </CollapsibleMarkdown>
-        </Section>
-      )}
-      {task.steps.length > 0 && (
-        <Section title="Steps">
-          <ul className="flex flex-col gap-2">
-            {task.steps.map((step) => (
-              <li
-                key={step.text}
-                className="flex gap-3 rounded-lg border border-line bg-canvas/50 px-3 py-2"
-              >
-                <span
-                  aria-hidden="true"
-                  className={`mt-1 flex size-5 shrink-0 items-center justify-center rounded border ${step.done ? 'border-emerald-400 bg-emerald-400/15 text-emerald-300' : 'border-muted/60'}`}
-                >
-                  {step.done && (
-                    <Icon className="size-3.5">
-                      <path d="M5 12.5 10 17.5 19 7" />
-                    </Icon>
-                  )}
-                </span>
-                <span className="sr-only">{step.done ? 'Done:' : 'To do:'}</span>
-                <Markdown>{step.text}</Markdown>
-              </li>
-            ))}
-          </ul>
-        </Section>
-      )}
-      {task.doneWhen.length > 0 && (
-        <Section title="Done when">
-          <ul className="flex list-disc flex-col gap-2 pl-5 marker:text-emerald-400">
-            {task.doneWhen.map((condition) => (
-              <li key={condition} className="pl-1">
-                <Markdown>{condition}</Markdown>
-              </li>
-            ))}
-          </ul>
-        </Section>
-      )}
-      {!task.guidance && task.steps.length === 0 && task.doneWhen.length === 0 && (
-        <p className="text-muted">The plan has no details for this task.</p>
-      )}
+      <Collapsible collapsedHeight={288} fadeClassName="from-surface">
+        <div className="flex flex-col gap-6">
+          {task.guidance && (
+            <Section title="Guidance">
+              <Markdown className="[&_li]:pl-1 [&_li]:leading-7 [&_li]:marker:text-brand [&_p]:leading-7 [&_ul]:space-y-3 [&_ul]:pl-5">
+                {readableGuidance(task.guidance)}
+              </Markdown>
+            </Section>
+          )}
+          {task.steps.length > 0 && (
+            <Section title="Steps">
+              <ul className="flex flex-col gap-2">
+                {task.steps.map((step) => (
+                  <li
+                    key={step.text}
+                    className="flex gap-3 rounded-lg border border-line bg-canvas/50 px-3 py-2"
+                  >
+                    <span
+                      aria-hidden="true"
+                      className={`mt-1 flex size-5 shrink-0 items-center justify-center rounded border ${step.done ? 'border-emerald-400 bg-emerald-400/15 text-emerald-300' : 'border-muted/60'}`}
+                    >
+                      {step.done && (
+                        <Icon className="size-3.5">
+                          <path d="M5 12.5 10 17.5 19 7" />
+                        </Icon>
+                      )}
+                    </span>
+                    <span className="sr-only">{step.done ? 'Done:' : 'To do:'}</span>
+                    <Markdown>{step.text}</Markdown>
+                  </li>
+                ))}
+              </ul>
+            </Section>
+          )}
+          {task.doneWhen.length > 0 && (
+            <Section title="Done when">
+              <ul className="flex list-disc flex-col gap-2 pl-5 marker:text-emerald-400">
+                {task.doneWhen.map((condition) => (
+                  <li key={condition} className="pl-1">
+                    <Markdown>{condition}</Markdown>
+                  </li>
+                ))}
+              </ul>
+            </Section>
+          )}
+          {!task.guidance && task.steps.length === 0 && task.doneWhen.length === 0 && (
+            <p className="text-muted">The plan has no details for this task.</p>
+          )}
+        </div>
+      </Collapsible>
     </div>
   )
 }
