@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import Collapsible from '../../components/Collapsible'
 import Icon, { collapsePath, expandPath } from '../../components/Icon'
 import Markdown from '../../components/Markdown'
 import Modal from '../../components/Modal'
@@ -52,9 +53,11 @@ export default function PlanReader({
             Could not read the plan: {error.message}
           </p>
         ) : data ? (
-          <Markdown className="[&_h2]:mt-8 [&_h2]:border-t [&_h2]:border-line [&_h2]:pt-6 [&_h3]:mt-6">
-            {data.markdown}
-          </Markdown>
+          <Collapsible collapsedHeight={360} fadeClassName="from-surface">
+            <Markdown className="[&_h2]:mt-8 [&_h2]:border-t [&_h2]:border-line [&_h2]:pt-6 [&_h3]:mt-6">
+              {data.markdown}
+            </Markdown>
+          </Collapsible>
         ) : (
           <div role="status" className="flex items-center gap-3">
             <Spinner className="size-5" />

@@ -115,6 +115,13 @@ def task_prompt(project_id: str, flow_id: str, task_id: str) -> str:
     )
 
 
+def changes_prompt(project_id: str, flow_id: str, request: str, done_file: Path) -> str:
+    """The prompt that asks the AI to change what a flow did, as the user asked after reviewing
+    the code. "done_file" is what it writes when it ends."""
+    values = _common_values(project_id, flow_id)
+    return _render("changes", {**values, "request": request, "done_file": str(done_file)})
+
+
 def plan_prompt(project_id: str, flow_id: str, feedback: str = "") -> str:
     """The prompt that asks the AI to split a flow into waves of tasks and to write the plan. With
     "feedback", it asks to change the plan that is there, as the user says."""

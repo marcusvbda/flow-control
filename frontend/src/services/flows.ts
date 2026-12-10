@@ -42,6 +42,8 @@ export interface Flow {
   // Which plan this is, and whether the user approved it. Nothing runs before that.
   planVersion: string | null
   planApproved: boolean
+  // The user approved the code that the flow changed: only then it is completed.
+  approved: boolean
   createdAt: string
   updatedAt: string
 }

@@ -1,5 +1,5 @@
 """Running the AI provider: on a flow, to plan it (it writes plan.md) or to do the tasks of a
-wave, or one task, of the plan; or on a project, to carry out an action. The app follows each run
+wave, of one task, or of all the waves of the plan; or on a project, to carry out an action. The app follows each run
 until it ends.
 
 Each task has a session of its own, with a prompt of its own. A wave is a queue of its tasks: the
@@ -21,7 +21,9 @@ workspace. An action has no plan to tell when it ends, so the provider writes .r
 """
 
 import json
+import os
 import re
+import shlex
 import shutil
 import threading
 import time
@@ -35,7 +37,7 @@ from typing import Literal
 from pydantic import BaseModel, ConfigDict, Field
 from pydantic.alias_generators import to_camel
 
-from . import actions, flows, projects, prompts, settings, system, terminals
+from . import actions, flows, projects, prompts, review, settings, system, terminals
 from .plan import Task, Wave, mark_task, parse_plan
 from .settings import InvalidSettings, Provider, find_provider
 
@@ -51,7 +53,8 @@ ACTION_QUIET_SECONDS = 5
 # What each provider is told to type to leave. It is typed only when the work is done.
 EXIT_COMMANDS = {"claude": "/exit", "codex": "/quit"}
 
-Kind = Literal["plan", "wave", "task", "action"]
+# "changes": what the user asked to change after reviewing the code of a flow.
+Kind = Literal["plan", "all", "wave", "task", "action", "changes"]
 
 
 class RunRequest(BaseModel):
@@ -65,7 +68,7 @@ class RunRequest(BaseModel):
     provider_id: str = Field(alias="providerId", min_length=1, max_length=100)
     model: str = Field(default="", max_length=100, pattern=CHOICE_PATTERN)
     effort: str = Field(default="", max_length=100, pattern=CHOICE_PATTERN)
-    # What is wrong with the plan, to plan again.
+    # What is wrong with the plan, to plan again, or with the code, to change it.
     feedback: str = Field(default="", max_length=20_000)
 
 
@@ -145,8 +148,13 @@ class _Run:
 
     @property
     def done_file(self) -> Path | None:
-        """What an action writes when it ends."""
-        return self.run_folder / "done" if self.request.kind == "action" else None
+        """What an action, or a request of changes, writes when it ends."""
+        return self.run_folder / "done" if self.request.kind in ("action", "changes") else None
+
+    @property
+    def changes_code(self) -> bool:
+        """Whether what it changes is part of the code review of its flow."""
+        return self.request.kind in ("all", "wave", "task", "changes")
 
     @property
     def stopped(self) -> bool:
@@ -243,6 +251,8 @@ def _end_session(key: str) -> None:
 
 def _forget(flow_folder: Path, run_id: str) -> None:
     _end_session(f"{flow_folder}#{run_id}")
+    _asking_file(run_id).unlink(missing_ok=True)
+    _asking_file(run_id).with_suffix(".json").unlink(missing_ok=True)
     shutil.rmtree(flow_folder / RUN_FOLDER / run_id, ignore_errors=True)
 
 
@@ -252,15 +262,60 @@ def cancel(project_id: str, flow_id: str, run_id: str) -> list[RunStatus]:
     folder = flows.flow_folder(project_id, flow_id)
     with _lock:
         if found := next((run for run in _runs_in(folder) if run.id == run_id), None):
-            _live.pop(run_id, None)
+            run = _live.pop(run_id, None)
             session = terminals.get(f"{folder}#{run_id}")
             _forget(folder, run_id)
             # The provider is waited for, so that it does not write in the plan after this.
             if session:
                 terminals.wait_for_exit(session, 5)
+            if run and run.changes_code:
+                review.stop_tracking(project_id, folder, run_id)
             if found.task and found.task not in _taken(folder):
                 _mark_todo(folder / flows.PLAN_FILE, found.task)
     return _runs_in(folder)
+
+
+def as_it_runs(project_id: str, flow: flows.Flow) -> flows.Flow:
+    """The flow as the screens show it. The provider marks a task as done before its session ends,
+    and can go on working: while it does, the task is still being done, so neither its wave nor
+    the flow is completed."""
+    folder = flows.flow_folder(project_id, flow.id)
+    busy = {run.state.get("task") for run in list(_live.values()) if run.folder == folder}
+    for wave in flow.waves:
+        for task in wave.tasks:
+            if task.id in busy and task.status == "done":
+                task.status = "doing"
+                task.progress = min(task.progress, 99)
+                flow.approved = False
+    return flow
+
+
+def _live_in(folder: Path) -> set[str]:
+    """The runs of the flow that are going on."""
+    return {run.id for run in list(_live.values()) if run.folder == folder}
+
+
+def review_changes(project_id: str, flow_id: str) -> review.Review:
+    folder = flows.flow_folder(project_id, flow_id)
+    return review.view(project_id, folder, _live_in(folder))
+
+
+def review_file(project_id: str, flow_id: str, path: str) -> review.FileDiff:
+    folder = flows.flow_folder(project_id, flow_id)
+    return review.file_diff(project_id, folder, _live_in(folder), path)
+
+
+def mark_reviewed(project_id: str, flow_id: str, data: review.ReviewMark) -> review.Review:
+    folder = flows.flow_folder(project_id, flow_id)
+    return review.mark(project_id, folder, _live_in(folder), data)
+
+
+def approve_changes(project_id: str, flow_id: str) -> review.Review:
+    folder = flows.flow_folder(project_id, flow_id)
+    with _lock:
+        if _live_in(folder):
+            raise InvalidSettings("Something is running in this flow. Wait or stop it first.")
+        return review.approve(project_id, flow_id, folder)
 
 
 def list_action_runs(project_id: str) -> list[RunStatus]:
@@ -384,9 +439,16 @@ def _plan_waves(plan_file: Path) -> list[Wave]:
 
 
 def _tasks_to_do(waves: list[Wave], kind: Kind, target: str, taken: set[str]) -> list[Task]:
-    """The tasks of the wave, or the task, that are left to do and no run has."""
+    """The tasks of all the waves, of one wave, or the task, that are left to do and no run has."""
     if not waves:
         raise InvalidSettings("This flow has no plan to run. Plan it first.")
+    if kind == "all":
+        left = [task for wave in waves for task in wave.tasks if task.status != "done"]
+        if not left:
+            raise InvalidSettings("All the tasks are already done.")
+        if free := [task for task in left if task.id not in taken]:
+            return free
+        raise InvalidSettings("The tasks that are left are already running.")
     for wave in waves:
         if kind == "wave" and wave.id == target:
             left = [task for task in wave.tasks if task.status != "done"]
@@ -432,17 +494,52 @@ def _read_and_edit_settings(folder: Path) -> str:
     return json.dumps({"permissions": {"allow": rules}})
 
 
-def _claude_settings_file(project_id: str) -> Path:
+def _asking_file(run_id: str) -> Path:
+    """The file that Claude makes while it asks the user something."""
+    return settings.config_dir() / "claude" / f"{run_id}.waiting"
+
+
+def _claude_hooks(asking: Path) -> dict:
+    """Hooks that make the file when Claude asks the user something, and remove it when Claude
+    goes on. They print nothing and decide nothing: the question is still the user's."""
+    if os.name == "nt":
+        quoted = "'" + str(asking).replace("'", "''") + "'"
+        make = f"New-Item -ItemType File -Force -Path {quoted} | Out-Null"
+        remove = (
+            f"if (Test-Path -LiteralPath {quoted}) {{ Remove-Item -Force -LiteralPath {quoted} }}"
+        )
+        shell = "powershell"
+    else:
+        quoted = shlex.quote(str(asking))
+        make, remove, shell = f"touch {quoted}", f"rm -f {quoted}", "bash"
+
+    def run(command: str, matcher: str = "") -> list[dict]:
+        hook = {"type": "command", "command": command, "shell": shell}
+        return [{**({"matcher": matcher} if matcher else {}), "hooks": [hook]}]
+
+    return {
+        # When the question appears, and again if it waits behind another one.
+        "PermissionRequest": run(make),
+        "Notification": run(make, "permission_prompt|elicitation_dialog"),
+        # It ended its turn with the work not done: it is the user who has to say something.
+        "Stop": run(make),
+        "PostToolUse": run(remove),
+        "PostToolUseFailure": run(remove),
+        "UserPromptSubmit": run(remove),
+    }
+
+
+def _claude_settings_file(project_id: str, run_id: str) -> Path:
     """Write the settings that Claude is started with, and give the file.
 
     A file, because the PowerShell of Windows would break the quotes of a JSON text. It is kept
     outside of the folders that the provider may edit, so that it cannot change what it may do.
     """
-    file = settings.config_dir() / "claude" / f"{project_id}.json"
+    file = settings.config_dir() / "claude" / f"{run_id}.json"
     file.parent.mkdir(parents=True, exist_ok=True)
-    file.write_text(
-        _read_and_edit_settings(projects.project_workspace_folder(project_id)), encoding="utf-8"
-    )
+    allowed = _read_and_edit_settings(projects.project_workspace_folder(project_id))
+    content = {**json.loads(allowed), "hooks": _claude_hooks(_asking_file(run_id))}
+    file.write_text(json.dumps(content), encoding="utf-8")
     return file
 
 
@@ -452,6 +549,7 @@ def _provider_arguments(
     effort: str,
     flow_folder: Path,
     project_id: str,
+    run_id: str,
     instruction: str,
 ) -> list[str]:
     """The arguments of the provider. The "instruction" is the first thing it is told."""
@@ -460,7 +558,7 @@ def _provider_arguments(
         # is allowed to read and edit there. Editing the code is allowed too, so that it can do
         # the work. It still asks before it runs commands.
         arguments = ["--permission-mode", "acceptEdits"]
-        arguments += ["--settings", str(_claude_settings_file(project_id))]
+        arguments += ["--settings", str(_claude_settings_file(project_id, run_id))]
         if model:
             arguments += ["--model", model]
         if effort:
@@ -492,11 +590,14 @@ def start(project_id: str, flow_id: str, request: RunRequest) -> RunStatus:
             raise InvalidSettings("This flow is being planned. Wait or stop it first.")
         if request.kind == "plan" and any(run.folder == folder for run in _live.values()):
             raise InvalidSettings("This flow has tasks running. Wait or stop them first.")
-        if request.kind != "plan" and not flows.get_flow(project_id, flow_id).plan_approved:
+        flow = flows.get_flow(project_id, flow_id)
+        if request.kind != "plan" and not flow.plan_approved:
             raise InvalidSettings("Approve the plan before running it.")
+        if request.kind == "changes":
+            _check_changes(folder, flow, request)
         tasks = (
             []
-            if request.kind == "plan"
+            if request.kind in ("plan", "changes")
             else _tasks_to_do(
                 _plan_waves(folder / flows.PLAN_FILE), request.kind, request.target, _taken(folder)
             )
@@ -508,7 +609,10 @@ def start(project_id: str, flow_id: str, request: RunRequest) -> RunStatus:
         # What ended is not needed anymore, unless it still says where something stopped.
         for old in _runs_in(folder):
             if old.status != "running" and (
-                old.status == "done" or old.kind == "plan" or old.task in queue
+                old.status == "done"
+                or old.kind == "plan"
+                or old.task in queue
+                or old.kind == request.kind == "changes"
             ):
                 _forget(folder, old.id)
 
@@ -532,6 +636,19 @@ def start(project_id: str, flow_id: str, request: RunRequest) -> RunStatus:
         return _begin(run, first, rest)
 
 
+def _check_changes(folder: Path, flow: flows.Flow, request: RunRequest) -> None:
+    """Changes are asked for at the end, when all the tasks are done and nothing is running."""
+    tasks = [task for wave in flow.waves for task in wave.tasks]
+    if not tasks or any(task.status != "done" for task in tasks):
+        raise InvalidSettings("Finish all the tasks before asking for changes.")
+    if flow.approved:
+        raise InvalidSettings("This flow is already approved.")
+    if any(run.folder == folder for run in _live.values()):
+        raise InvalidSettings("Something is running in this flow. Wait or stop it first.")
+    if not request.feedback.strip():
+        raise InvalidSettings("Write what should change.")
+
+
 def _begin(run: _Run, task_id: str, rest: list[str]) -> RunStatus:
     """Start the first session of the run, and follow it. The lock must be held."""
     try:
@@ -540,9 +657,14 @@ def _begin(run: _Run, task_id: str, rest: list[str]) -> RunStatus:
         raise InvalidSettings(f"The run cannot be started: {error.strerror}.") from error
     _live[run.id] = run
     try:
+        # The picture of the code is taken before the provider can touch it.
+        if run.changes_code:
+            review.start_tracking(run.project_id, run.folder, run.id)
         wait = _launch(run, task_id)
     except Exception:
         _live.pop(run.id, None)
+        if run.changes_code:
+            review.stop_tracking(run.project_id, run.folder, run.id)
         _forget(run.folder, run.id)
         raise
     threading.Thread(target=_follow, args=(run, task_id, wait, rest), daemon=True).start()
@@ -560,21 +682,23 @@ def _launch(run: _Run, task_id: str) -> Callable[[], int]:
         run.request.effort,
         run.folder,
         run.project_id,
+        run.id,
         f"Read the file {prompt_file} and do what it says, exactly. It is your whole task.",
     )
 
     if task_id:
         _mark_doing(plan_file, task_id)
+    feedback = run.request.feedback.strip()
+    if run.prompt:
+        prompt = run.prompt
+    elif task_id:
+        prompt = prompts.task_prompt(run.project_id, run.flow_id, task_id)
+    elif run.request.kind == "changes":
+        prompt = prompts.changes_prompt(run.project_id, run.flow_id, feedback, run.done_file)
+    else:
+        prompt = prompts.plan_prompt(run.project_id, run.flow_id, feedback)
     try:
-        prompt_file.write_text(
-            run.prompt
-            or (
-                prompts.task_prompt(run.project_id, run.flow_id, task_id)
-                if task_id
-                else prompts.plan_prompt(run.project_id, run.flow_id, run.request.feedback.strip())
-            ),
-            encoding="utf-8",
-        )
+        prompt_file.write_text(prompt, encoding="utf-8")
     except OSError as error:
         raise InvalidSettings(f"The run cannot be started: {error.strerror}.") from error
 
@@ -612,6 +736,8 @@ def _follow(run: _Run, task_id: str, wait: Callable[[], int], rest: list[str]) -
     finally:
         with _lock:
             if not run.stopped:
+                if run.changes_code:
+                    review.stop_tracking(run.project_id, run.folder, run.id)
                 _write_exit_code(run.run_folder / "exit", code)
                 _live.pop(run.id, None)
 
@@ -633,6 +759,10 @@ def _start_in_app(run: _Run, arguments: list[str], task_id: str) -> Callable[[],
         session = terminals.start(run.key, command, run.code_folder, lambda *_: None)
     except OSError as error:
         raise InvalidSettings(f"The provider cannot be started: {error.strerror}.") from error
+    if run.provider.icon == "claude":
+        # What the task before was asking is not asked anymore.
+        _asking_file(run.id).unlink(missing_ok=True)
+        session.asking = _asking_file(run.id)
     threading.Thread(
         target=_end_when_done,
         args=(

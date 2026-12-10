@@ -45,9 +45,17 @@ export const plusPath = 'M12 5v14M5 12h14'
 
 export const arrowRightPath = 'M5 12h14m-6-6 6 6-6 6'
 
+export const arrowLeftPath = 'M19 12H5m6-6-6 6 6 6'
+
 export const chevronRightPath = 'm9 6 6 6-6 6'
 
 export const terminalPath = 'm4 7 5 5-5 5M12 18h8'
+
+export const codePath = 'm8 8-4 4 4 4m8-8 4 4-4 4M14 5l-4 14'
+
+export const messagePath = 'M21 12a8 8 0 0 1-8 8H4l2.2-3A8 8 0 1 1 21 12Z'
+
+export const checkPath = 'M5 12.5 10 17.5 19 7'
 
 export const ellipsisShapes = (
   <>

@@ -28,7 +28,7 @@ export interface RunOrder {
   // The id of the wave or of the task. Empty to plan.
   target: string
   choice: RunChoice
-  // What to change in the plan, to plan again.
+  // What to change in the plan, to plan again, or in the code, after its review.
   feedback?: string
 }
 
@@ -37,13 +37,17 @@ export function useStartRun(projectId: string, flowId: string) {
   const showToast = useToastStore((state) => state.show)
   return useMutation({
     mutationFn: ({ kind, target, choice, feedback }: RunOrder) =>
-      kind === 'wave'
-        ? actions.runWave(projectId, flowId, target, choice)
-        : kind === 'task'
-          ? actions.runTask(projectId, flowId, target, choice)
-          : feedback
-            ? actions.replan(projectId, flowId, choice, feedback)
-            : actions.plan(projectId, flowId, choice),
+      kind === 'all'
+        ? actions.runAll(projectId, flowId, choice)
+        : kind === 'changes'
+          ? actions.requestChanges(projectId, flowId, choice, feedback ?? '')
+          : kind === 'wave'
+            ? actions.runWave(projectId, flowId, target, choice)
+            : kind === 'task'
+              ? actions.runTask(projectId, flowId, target, choice)
+              : feedback
+                ? actions.replan(projectId, flowId, choice, feedback)
+                : actions.plan(projectId, flowId, choice),
     // The older runs that ended may be gone: the whole list is asked again.
     onSuccess: () => queryClient.invalidateQueries({ queryKey: runsKey(projectId, flowId) }),
     onError: (error) =>

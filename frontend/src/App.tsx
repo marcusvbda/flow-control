@@ -6,6 +6,7 @@ import Actions from './screens/Actions'
 import Home from './screens/Home'
 import Flow from './screens/Flow'
 import Project from './screens/Project'
+import Review from './screens/Review'
 import Providers from './screens/Providers'
 import Settings from './screens/Settings'
 import Onboarding from './screens/onboarding'
@@ -75,6 +76,7 @@ export default function App() {
                 <Route index element={<Home />} />
                 <Route path="projects/:projectId" element={<Project />} />
                 <Route path="projects/:projectId/flows/:flowId" element={<Flow />} />
+                <Route path="projects/:projectId/flows/:flowId/review" element={<Review />} />
                 <Route path="actions" element={<Actions />} />
                 <Route path="providers" element={<Providers />} />
                 <Route path="settings" element={<Settings />} />

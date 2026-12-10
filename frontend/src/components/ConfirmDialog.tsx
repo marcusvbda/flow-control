@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react'
+import { useEffect, useId, useRef } from 'react'
 import Button from './Button'
 
 // Asks the user to confirm before an action; a destructive one (the default) is shown in red. It is the native <dialog>, so that the
@@ -30,6 +30,8 @@ export default function ConfirmDialog({
   onCancel: () => void
 }) {
   const ref = useRef<HTMLDialogElement>(null)
+  // A screen can have more than one of these.
+  const id = useId()
 
   useEffect(() => {
     const dialog = ref.current
@@ -41,18 +43,18 @@ export default function ConfirmDialog({
   return (
     <dialog
       ref={ref}
-      aria-labelledby="confirm-title"
-      aria-describedby="confirm-description"
+      aria-labelledby={`${id}title`}
+      aria-describedby={`${id}description`}
       // Only the buttons close it: not Esc, and not a click outside.
       onKeyDown={(event) => event.key === 'Escape' && event.preventDefault()}
       onCancel={(event) => event.preventDefault()}
       onClose={onCancel}
       className={`m-auto w-[calc(100%-2rem)] max-w-md rounded-xl border ${tone === 'danger' ? 'border-red-400/50' : 'border-brand/50'} bg-surface p-6 text-white backdrop:bg-black/60`}
     >
-      <h2 id="confirm-title" className="text-xl font-semibold">
+      <h2 id={`${id}title`} className="text-xl font-semibold">
         {title}
       </h2>
-      <p id="confirm-description" className="mt-2 leading-relaxed text-white/85">
+      <p id={`${id}description`} className="mt-2 leading-relaxed text-white/85">
         {description}
       </p>
       {warning && (

@@ -25,6 +25,8 @@ FLOW_FILE = "flow.json"
 DESCRIPTION_FILE = "description.md"
 # The plan that the AI writes for the flow: its waves and tasks.
 PLAN_FILE = "plan.md"
+# What the runs of the flow changed in the code, and whether the user approved it (see review.py).
+REVIEW_FILE = "review.json"
 
 
 class FlowInput(BaseModel):
@@ -50,6 +52,9 @@ class Flow(BaseModel):
     # Which plan is in plan.md, and whether the user approved it. Nothing runs before that.
     plan_version: str | None = None
     plan_approved: bool = False
+    # The user reviewed and approved what the flow changed. With all the tasks done, only this
+    # makes it completed.
+    approved: bool = False
     created_at: str
     updated_at: str
 
@@ -101,6 +106,12 @@ def _read(folder: Path) -> Flow:
             plan_updated_at = modified.isoformat(timespec="milliseconds")
     except OSError:
         pass  # There is no plan yet.
+    tasks = [task for wave in waves for task in wave.tasks]
+    approved = (
+        bool(tasks)
+        and all(task.status == "done" for task in tasks)
+        and _approved_plan(folder) == plan_version(waves)
+    )
     return Flow(
         id=folder.name,
         name=name,
@@ -109,9 +120,19 @@ def _read(folder: Path) -> Flow:
         plan_updated_at=plan_updated_at,
         plan_version=version,
         plan_approved=version is not None and meta.get("approvedPlan") == version,
+        approved=approved,
         created_at=created_at,
         updated_at=updated_at,
     )
+
+
+def _approved_plan(folder: Path) -> str | None:
+    """The plan whose changes the user approved."""
+    try:
+        review = json.loads((folder / REVIEW_FILE).read_text(encoding="utf-8"))
+        return review["approved"]["plan"]
+    except (OSError, ValueError, KeyError, TypeError):
+        return None
 
 
 def _write(

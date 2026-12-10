@@ -16,6 +16,7 @@ import threading
 import time
 from collections.abc import Callable
 from dataclasses import dataclass, field
+from pathlib import Path
 
 if os.name == "nt":
     from winpty import PtyProcess
@@ -32,6 +33,14 @@ PRIVATE_VARIABLES = ("VIBEFLOW_TOKEN",)
 # A provider that works prints all the time (Claude Code redraws its progress several times a
 # second). This long without a word means that it waits for the user.
 ATTENTION_QUIET_SECONDS = 6
+
+
+def _answers(data: bytes) -> bool:
+    """Whether what was typed can answer a question: Enter, Esc, a number of a list, or the keys
+    that accept at once (Shift+Tab). Moving through the choices does not."""
+    if data in (b"\x1b", b"\x1b[Z"):
+        return True
+    return not data.startswith(b"\x1b") and (b"\r" in data or data in b"123456789")
 
 
 @dataclass
@@ -168,6 +177,9 @@ class Session:
     finished_well: bool = False
     # The work is done and the app is about to end the terminal: it does not wait for the user.
     work_done: bool = False
+    # A file that the provider makes when it asks something (see runs.py). It can go on drawing
+    # the screen while it waits, so silence alone does not tell.
+    asking: Path | None = None
     # When it printed the last time. None while it printed nothing.
     printed_at: float | None = None
     exit_code: int | None = None
@@ -197,11 +209,14 @@ class Session:
 
     @property
     def waiting(self) -> bool:
-        """Whether the provider seems to wait for the user: it stopped printing."""
+        """Whether the provider waits for the user: it said that it asks something, or it stopped
+        printing."""
+        if self.finished.is_set() or self.work_done:
+            return False
+        if self.asking is not None and self.asking.is_file():
+            return True
         return (
-            not self.finished.is_set()
-            and not self.work_done
-            and self.printed_at is not None
+            self.printed_at is not None
             and time.monotonic() - self.printed_at >= ATTENTION_QUIET_SECONDS
         )
 
@@ -221,6 +236,9 @@ class Session:
 
     def write(self, data: bytes) -> None:
         if not self.finished.is_set():
+            if self.asking is not None and _answers(data):
+                with contextlib.suppress(OSError):
+                    self.asking.unlink(missing_ok=True)
             self.terminal.write(data)
 
     def resize(self, rows: int, cols: int) -> None:

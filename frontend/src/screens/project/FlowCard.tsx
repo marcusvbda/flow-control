@@ -22,18 +22,19 @@ import { timeAgo } from '../../services/time'
 import { flowStats } from '../flow/progress'
 import { summary } from './summary'
 
-// Whether the flow can run: nothing of a plan runs before the user approves it.
+// Where the flow is: waiting for its plan to be approved, to run, or for its code to be reviewed.
 function PlanStatus({ flow }: { flow: Flow }) {
-  const [label, className, shapes] =
-    flow.waves.length === 0
-      ? ['No plan yet', 'border-muted/40 bg-canvas/60 text-white/85', circleShapes]
-      : flow.planApproved
-        ? [
-            'Plan approved',
-            'border-emerald-400/40 bg-emerald-400/10 text-emerald-300',
-            <path d={checkCirclePath} />,
-          ]
-        : ['Needs approval', 'border-amber-400/50 bg-amber-400/10 text-amber-300', warningShapes]
+  const approved = 'border-emerald-400/40 bg-emerald-400/10 text-emerald-300'
+  const waiting = 'border-amber-400/50 bg-amber-400/10 text-amber-300'
+  const [label, className, shapes] = flow.approved
+    ? ['Changes approved', approved, <path d={checkCirclePath} />]
+    : flowStats(flow.waves).finished
+      ? ['Awaiting review', waiting, clockShapes]
+      : flow.waves.length === 0
+        ? ['No plan yet', 'border-muted/40 bg-canvas/60 text-white/85', circleShapes]
+        : flow.planApproved
+          ? ['Plan approved', approved, <path d={checkCirclePath} />]
+          : ['Needs approval', waiting, warningShapes]
 
   return (
     <span
@@ -62,7 +63,7 @@ export default function FlowCard({
   return (
     <MotionItem
       className={`flex flex-wrap items-center gap-x-8 gap-y-4 rounded-xl border p-4 ${
-        stats.finished ? 'border-emerald-400/50 bg-emerald-400/10' : 'border-line bg-surface/60'
+        flow.approved ? 'border-emerald-400/50 bg-emerald-400/10' : 'border-line bg-surface/60'
       }`}
     >
       <div className="flex min-w-0 flex-1 basis-80 items-center gap-4">

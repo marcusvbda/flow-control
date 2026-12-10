@@ -18,7 +18,6 @@ import ContextBase from './project/ContextBase'
 import DeleteFlowDialog from './project/DeleteFlowDialog'
 import FlowCard from './project/FlowCard'
 import FlowDialog from './project/FlowDialog'
-import { flowStats } from './flow/progress'
 import RunAction from './project/RunAction'
 
 // The two tabs of the list of flows, and what each one says when it has none.
@@ -40,10 +39,11 @@ function ProjectView({ project, workspaceDir }: { project: SavedProject; workspa
   const found = (data ?? []).filter((flow) =>
     `${flow.name} ${flow.description}`.toLowerCase().includes(query),
   )
-  // A flow is completed when it is at 100%. The search applies to both tabs.
+  // A flow is completed when the user approved what it changed, with all its tasks done. The
+  // search applies to both tabs.
   const byTab = {
-    open: found.filter((flow) => !flowStats(flow.waves).finished),
-    completed: found.filter((flow) => flowStats(flow.waves).finished),
+    open: found.filter((flow) => !flow.approved),
+    completed: found.filter((flow) => flow.approved),
   }
   const flows = byTab[tab]
 

@@ -1,7 +1,7 @@
 from fastapi import APIRouter, Response
 from pydantic import BaseModel
 
-from ..services import flows, runs
+from ..services import flows, review, runs
 from ..services.flows import Flow, FlowInput
 
 router = APIRouter(prefix="/projects/{project_id}/flows", tags=["flows"])
@@ -16,7 +16,7 @@ def active() -> list[runs.ActiveRun]:
 
 @router.get("")
 def list_all(project_id: str) -> list[Flow]:
-    return flows.list_flows(project_id)
+    return [runs.as_it_runs(project_id, flow) for flow in flows.list_flows(project_id)]
 
 
 @router.post("")
@@ -26,7 +26,7 @@ def create(project_id: str, data: FlowInput) -> Flow:
 
 @router.get("/{flow_id}")
 def read(project_id: str, flow_id: str) -> Flow:
-    return flows.get_flow(project_id, flow_id)
+    return runs.as_it_runs(project_id, flows.get_flow(project_id, flow_id))
 
 
 @router.get("/{flow_id}/runs")
@@ -63,9 +63,29 @@ def approve_plan(project_id: str, flow_id: str, data: PlanApproval) -> Flow:
     return flows.approve_plan(project_id, flow_id, data.version)
 
 
+@router.get("/{flow_id}/review")
+def read_review(project_id: str, flow_id: str) -> review.Review:
+    return runs.review_changes(project_id, flow_id)
+
+
+@router.get("/{flow_id}/review/file")
+def read_review_file(project_id: str, flow_id: str, path: str) -> review.FileDiff:
+    return runs.review_file(project_id, flow_id, path)
+
+
+@router.put("/{flow_id}/review/file")
+def mark_review_file(project_id: str, flow_id: str, data: review.ReviewMark) -> review.Review:
+    return runs.mark_reviewed(project_id, flow_id, data)
+
+
+@router.post("/{flow_id}/review/approval")
+def approve_changes(project_id: str, flow_id: str) -> review.Review:
+    return runs.approve_changes(project_id, flow_id)
+
+
 @router.put("/{flow_id}")
 def update(project_id: str, flow_id: str, data: FlowInput) -> Flow:
-    return flows.update_flow(project_id, flow_id, data)
+    return runs.as_it_runs(project_id, flows.update_flow(project_id, flow_id, data))
 
 
 @router.delete("/{flow_id}", status_code=204)

@@ -125,6 +125,14 @@ frontend/src/stores/      backend.ts: backend address and token (Zustand)
 frontend/vite.config.ts   dev server and /api proxy
 ```
 
+## Code review
+
+A flow with all its tasks done is only completed after the user approves its code. The app takes a
+picture of the project folder before and after each run of the flow, in a git repository of its
+own (`<workspace>/projects/<id>/.snapshots`), and the Code Review screen shows the difference. The
+repository of the project is never written to, and a project does not need to have one. Git has to
+be installed. Two flows that run at the same time on one project can each list files of the other.
+
 ## How the two parts communicate
 
 The page calls relative URLs under `/api/` (with React Query). In development the Vite server on

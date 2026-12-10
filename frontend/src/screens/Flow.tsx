@@ -9,7 +9,7 @@ import Breadcrumb from '../components/Breadcrumb'
 import { folderPath, nodesShapes } from '../components/Icon'
 import IconTile from '../components/IconTile'
 import Button from '../components/Button'
-import Icon, { pencilPath, playPath, trashPath, warningShapes } from '../components/Icon'
+import Icon, { codePath, pencilPath, playPath, trashPath, warningShapes } from '../components/Icon'
 import Loading from '../components/Loading'
 import CollapsibleMarkdown from '../components/CollapsibleMarkdown'
 import ConfirmDialog from '../components/ConfirmDialog'
@@ -68,6 +68,7 @@ function FlowView({ project, flow }: { project: SavedProject; flow: Flow }) {
   const taskRunChoice = useRunChoice(taskPicks[dialog.taskId] ?? run, working)
 
   const percent = progressOf(tasks).percent
+  const reviewPath = `/projects/${project.id}/flows/${encodeURIComponent(flow.id)}/review`
   const name = flow.name
 
   // The provider works in a terminal. While it works the screen listens: the flow is loaded
@@ -182,6 +183,26 @@ function FlowView({ project, flow }: { project: SavedProject; flow: Flow }) {
     })
   }
 
+  // What a run of all the waves would do now: not what is done, running or waiting its turn.
+  const leftToRun = tasks.filter(
+    (task) => task.status !== 'done' && !['running', 'queued'].includes(runOf(task.id) ?? ''),
+  )
+  // The run of all the waves that is going on.
+  const allRun = taskRuns.find((item) => item.status === 'running' && item.kind === 'all')
+
+  function askAll() {
+    const { provider, setup } = withLabels(run, options)
+    const count = leftToRun.length
+    void ask({
+      kind: 'all',
+      target: '',
+      choice: run,
+      title: 'Run all waves?',
+      description: `${provider} will do ${count === 1 ? 'the task that is left' : `the ${count} tasks that are left, one at a time, in the order of the plan`}, changing the code of your project. It stops at the first task that is not finished, and may ask for permission in the terminal of each task. ${setup}`,
+      confirmLabel: 'Run all waves',
+    })
+  }
+
   function askWave(waveId: string, index: number) {
     const left = waves[index].tasks.filter(
       (task) => task.status !== 'done' && !['running', 'queued'].includes(runOf(task.id) ?? ''),
@@ -228,6 +249,10 @@ function FlowView({ project, flow }: { project: SavedProject; flow: Flow }) {
     setAsking(null)
     setRejecting(false)
     if (kind === 'wave') setOpenIds(new Set([...openIds, target]))
+    // The wave where it starts is opened, so that it is seen working.
+    const first =
+      kind === 'all' && waves.find((wave) => wave.tasks.some((task) => leftToRun.includes(task)))
+    if (first) setOpenIds(new Set([...openIds, first.id]))
     startRun.mutate({ kind, target, choice, feedback: changes })
   }
 
@@ -327,6 +352,18 @@ function FlowView({ project, flow }: { project: SavedProject; flow: Flow }) {
             ]}
           />
           <ProjectActions projectId={project.id}>
+            {waves.length > 0 && (
+              <Button
+                variant="secondary"
+                onClick={() => navigate(reviewPath)}
+                className="px-5 py-2.5"
+              >
+                <Icon className="size-4">
+                  <path d={codePath} />
+                </Icon>
+                Code Review
+              </Button>
+            )}
             <Button variant="secondary" onClick={() => setEditing(true)} className="px-5 py-2.5">
               <Icon className="size-4">
                 <path d={pencilPath} />
@@ -362,7 +399,7 @@ function FlowView({ project, flow }: { project: SavedProject; flow: Flow }) {
       </header>
 
       {/* Below the description: it is usually long, and it needs the whole width. */}
-      <div className="flex min-w-0 flex-wrap pt-2">
+      <div className="flex min-w-0 flex-wrap items-center justify-between gap-3 pt-2">
         {checking ? (
           <Loading className="h-14 w-72 max-w-full" />
         ) : working.length === 0 ? (
@@ -375,6 +412,32 @@ function FlowView({ project, flow }: { project: SavedProject; flow: Flow }) {
             loading={loadingOptions}
             onChange={chooseRun}
           />
+        )}
+        {allRun ? (
+          <Button
+            variant="secondary"
+            onClick={() => stopRun.mutate(allRun.id)}
+            disabled={stopRun.isPending}
+            className="ml-auto px-5 py-2.5"
+          >
+            <Spinner />
+            Stop all waves
+          </Button>
+        ) : (
+          percent < 100 &&
+          waves.length > 0 && (
+            <Button
+              onClick={askAll}
+              disabled={runBlockedBy !== undefined || leftToRun.length === 0 || startRun.isPending}
+              title={runBlockedBy}
+              className="ml-auto px-5 py-2.5"
+            >
+              <Icon className="size-4">
+                <path d={playPath} />
+              </Icon>
+              Run All Waves
+            </Button>
+          )
         )}
       </div>
 
@@ -390,6 +453,23 @@ function FlowView({ project, flow }: { project: SavedProject; flow: Flow }) {
       )}
 
       {waves.length > 0 && <ProgressBar value={percent} className="w-full" />}
+
+      {/* With all the tasks done, the flow is completed only when its code is approved. */}
+      {percent === 100 &&
+        (flow.approved ? (
+          <p role="status" className="text-emerald-300">
+            Changes approved. This flow is completed.
+          </p>
+        ) : (
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-400/50 bg-amber-400/10 px-4 py-3">
+            <p role="status" className="min-w-0 text-amber-200">
+              All tasks are done. Review the changes to complete this flow.
+            </p>
+            <Button onClick={() => navigate(reviewPath)} className="ml-auto px-5 py-2.5">
+              Review changes
+            </Button>
+          </div>
+        ))}
 
       {waves.length === 0 ? (
         planning ? (
