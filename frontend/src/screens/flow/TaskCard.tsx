@@ -1,3 +1,4 @@
+import Icon, { warningShapes } from '../../components/Icon'
 import ProgressBar from '../../components/ProgressBar'
 import Spinner from '../../components/Spinner'
 import type { Task } from '../../services/flows'
@@ -14,17 +15,20 @@ const styles = {
 export default function TaskCard({
   task,
   run,
+  waiting,
   onOpen,
 }: {
   task: Task
   run: TaskRun
+  // The provider is waiting for the user, in the terminal of the task.
+  waiting: boolean
   onOpen: () => void
 }) {
   const done = task.status === 'done'
 
   return (
     <li
-      className={`relative rounded-lg border p-3 transition hover:-translate-y-0.5 hover:shadow-lg hover:shadow-black/30 has-[button:focus-visible]:outline-2 has-[button:focus-visible]:outline-brand ${run === 'running' ? 'border-brand bg-brand/10 shadow-lg shadow-brand/20' : styles[task.status]}`}
+      className={`relative rounded-lg border p-3 transition hover:-translate-y-0.5 hover:shadow-lg hover:shadow-black/30 has-[button:focus-visible]:outline-2 has-[button:focus-visible]:outline-brand ${waiting ? 'border-amber-400 bg-amber-400/10 shadow-lg shadow-amber-400/10' : run === 'running' ? 'border-brand bg-brand/10 shadow-lg shadow-brand/20' : styles[task.status]}`}
     >
       <div className="min-w-0">
         {/* Its "after" covers the whole card, so a click anywhere on it opens the details. */}
@@ -38,7 +42,13 @@ export default function TaskCard({
           {task.title}
         </button>
         <ProgressBar value={task.progress} className="mt-2" />
-        {run === 'running' && (
+        {waiting && (
+          <p role="status" className="mt-2 flex items-center gap-2 text-sm text-amber-300">
+            <Icon className="size-4">{warningShapes}</Icon>
+            Needs your attention · open to answer
+          </p>
+        )}
+        {run === 'running' && !waiting && (
           <p role="status" className="mt-2 flex items-center gap-2 text-sm text-violet-200">
             <Spinner />
             Running · open to see the terminal

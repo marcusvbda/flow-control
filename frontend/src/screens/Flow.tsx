@@ -9,7 +9,7 @@ import Breadcrumb from '../components/Breadcrumb'
 import { folderPath, nodesShapes } from '../components/Icon'
 import IconTile from '../components/IconTile'
 import Button from '../components/Button'
-import Icon, { pencilPath, playPath, trashPath } from '../components/Icon'
+import Icon, { pencilPath, playPath, trashPath, warningShapes } from '../components/Icon'
 import Loading from '../components/Loading'
 import CollapsibleMarkdown from '../components/CollapsibleMarkdown'
 import ConfirmDialog from '../components/ConfirmDialog'
@@ -126,6 +126,9 @@ function FlowView({ project, flow }: { project: SavedProject; flow: Flow }) {
       : run.providerId === ''
         ? 'No working provider'
         : undefined
+
+  // Whether the provider of the task is waiting for the user.
+  const waitingOf = (taskId: string) => runningRun(taskId)?.waiting ?? false
 
   // What the runs are doing to each task.
   function runOf(taskId: string): TaskRun {
@@ -256,10 +259,17 @@ function FlowView({ project, flow }: { project: SavedProject; flow: Flow }) {
     if (state === 'running') {
       return (
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <p role="status" className="flex items-center gap-2 text-violet-200">
-            <Spinner />
-            Running
-          </p>
+          {waitingOf(taskId) ? (
+            <p role="status" className="flex items-center gap-2 text-amber-300">
+              <Icon className="size-4">{warningShapes}</Icon>
+              Waiting for you: answer in the terminal.
+            </p>
+          ) : (
+            <p role="status" className="flex items-center gap-2 text-violet-200">
+              <Spinner />
+              Running
+            </p>
+          )}
           <Button variant="secondary" onClick={() => stopTask(taskId)} className="px-5 py-2.5">
             Stop
           </Button>
@@ -402,6 +412,7 @@ function FlowView({ project, flow }: { project: SavedProject; flow: Flow }) {
               onToggleOpen={() => toggleOpen(wave.id)}
               onOpenTask={(taskId) => setDialog({ taskId, open: true })}
               runOf={runOf}
+              waitingOf={waitingOf}
               blockedBy={runBlockedBy}
               onRun={() => askWave(wave.id, index)}
               onStop={stopTask}
@@ -420,6 +431,7 @@ function FlowView({ project, flow }: { project: SavedProject; flow: Flow }) {
             flowId={flow.id}
             runId={planRun.id}
             running={planning}
+            waiting={planRun.waiting}
             replanning={waves.length > 0}
             onStop={() => stopRun.mutate(planRun.id)}
           />

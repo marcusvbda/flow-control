@@ -162,8 +162,8 @@ def parse_plan(text: str) -> list[Wave]:
     return waves
 
 
-def mark_task_doing(text: str, task_id: str) -> str | None:
-    """The plan with one task marked as being done. None if it has no such task."""
+def mark_task(text: str, task_id: str, status: Literal["todo", "doing"]) -> str | None:
+    """The plan with the status of one task changed. None if it has no such task."""
     lines = text.split("\n")
     start, end = None, len(lines)
     fields: dict[str, int] = {}
@@ -184,7 +184,7 @@ def mark_task_doing(text: str, task_id: str) -> str | None:
             fields.setdefault(match.group(1).lower(), index)
     if start is None:
         return None
-    written = "- **Status:** doing"
+    written = f"- **Status:** {status}"
     if "status" in fields and fields["status"] < end:
         lines[fields["status"]] = written
     else:

@@ -3,7 +3,6 @@ import Icon, { chevronRightPath, layersOutlineShapes, playPath } from '../../com
 import { AnimatePresence, motion } from 'motion/react'
 import { MotionItem } from '../../components/motion'
 import ProgressBar from '../../components/ProgressBar'
-import Spinner from '../../components/Spinner'
 import type { TaskStatus, Wave } from '../../services/flows'
 import { progressOf, type TaskRun } from './progress'
 import TaskColumn from './TaskColumn'
@@ -25,6 +24,7 @@ export default function WaveSection({
   onToggleOpen,
   onOpenTask,
   runOf,
+  waitingOf,
   blockedBy,
   onRun,
   onStop,
@@ -36,6 +36,8 @@ export default function WaveSection({
   onToggleOpen: () => void
   onOpenTask: (taskId: string) => void
   runOf: (taskId: string) => TaskRun
+  // Whether the provider of the task is waiting for the user.
+  waitingOf: (taskId: string) => boolean
   // Why the wave cannot be run now.
   blockedBy: string | undefined
   onRun: () => void
@@ -80,44 +82,46 @@ export default function WaveSection({
           <h2 className="min-w-0 text-lg font-semibold wrap-anywhere">{name}</h2>
         </button>
 
-        <WaveStatusPill status={status} />
+        <WaveStatusPill
+          status={status}
+          running={running.map((task) => task.id)}
+          waiting={running.some((task) => waitingOf(task.id))}
+        />
 
-        {/* Anchored to the right, with the button always taking its place: the bars of all the waves
-            line up, whatever the length of their titles and what each one is doing. */}
-        <div className="ml-auto flex max-w-full min-w-0 flex-wrap items-center justify-end gap-x-5 gap-y-3">
-          {running.map((task) => (
-            <div key={task.id} className="flex flex-wrap items-center justify-end gap-2">
-              <span role="status" className="flex items-center gap-2 text-sm text-violet-200">
-                <Spinner />
-                Running {task.id}
-              </span>
-              <Button
-                variant="secondary"
-                onClick={() => onStop(task.id)}
-                aria-label={`Stop task ${task.id}`}
-                className="px-4 py-1.5 text-sm max-sm:px-3"
-              >
-                Stop
-              </Button>
-            </div>
-          ))}
-          <span className="tabular-nums">
-            {done} / {total} tasks
-          </span>
-          <ProgressBar value={percent} className="w-64 max-w-full" />
-          <Button
-            variant="secondary"
-            onClick={onRun}
-            disabled={blockedBy !== undefined}
-            aria-label={`Run ${name}`}
-            title={blockedBy}
-            className={`px-4 py-1.5 text-sm max-sm:px-3 ${runnable ? '' : 'invisible max-sm:hidden'}`}
-          >
-            <Icon className="size-4">
-              <path d={playPath} />
-            </Icon>
-            Run Wave
-          </Button>
+        {/* The progress is always the last thing, at the right edge, so that the bars of all the
+            waves line up. The buttons come before it. */}
+        <div className="ml-auto flex min-h-10 max-w-full min-w-0 flex-wrap items-center justify-end gap-x-5 gap-y-3">
+          {running.length > 0 && (
+            <Button
+              variant="secondary"
+              onClick={() => running.forEach((task) => onStop(task.id))}
+              aria-label={`Stop ${name}`}
+              className="px-4! py-1.5! text-sm max-sm:px-3!"
+            >
+              Stop
+            </Button>
+          )}
+          {runnable && (
+            <Button
+              variant="secondary"
+              onClick={onRun}
+              disabled={blockedBy !== undefined}
+              aria-label={`Run ${name}`}
+              title={blockedBy}
+              className="px-4! py-1.5! text-sm max-sm:px-3!"
+            >
+              <Icon className="size-4">
+                <path d={playPath} />
+              </Icon>
+              Run Wave
+            </Button>
+          )}
+          <div className="flex max-w-full min-w-0 flex-wrap items-center justify-end gap-x-5 gap-y-2">
+            <span className="min-w-24 text-right tabular-nums">
+              {done} / {total} tasks
+            </span>
+            <ProgressBar value={percent} className="w-64 max-w-full" />
+          </div>
         </div>
         {stopped && (
           <div className="flex w-full flex-wrap items-center justify-end gap-3 text-sm">
@@ -153,6 +157,7 @@ export default function WaveSection({
                   status={taskStatus}
                   tasks={wave.tasks.filter((task) => task.status === taskStatus)}
                   runOf={runOf}
+                  waitingOf={waitingOf}
                   onOpen={onOpenTask}
                 />
               ))}

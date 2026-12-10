@@ -29,11 +29,13 @@ export default function TaskColumn({
   status,
   tasks,
   runOf,
+  waitingOf,
   onOpen,
 }: {
   status: TaskStatus
   tasks: Task[]
   runOf: (taskId: string) => TaskRun
+  waitingOf: (taskId: string) => boolean
   onOpen: (taskId: string) => void
 }) {
   const column = columns[status]
@@ -50,7 +52,13 @@ export default function TaskColumn({
       </header>
       <ul className="flex flex-col gap-3">
         {tasks.map((task) => (
-          <TaskCard key={task.id} task={task} run={runOf(task.id)} onOpen={() => onOpen(task.id)} />
+          <TaskCard
+            key={task.id}
+            task={task}
+            run={runOf(task.id)}
+            waiting={waitingOf(task.id)}
+            onOpen={() => onOpen(task.id)}
+          />
         ))}
       </ul>
     </section>

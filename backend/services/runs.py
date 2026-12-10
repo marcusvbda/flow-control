@@ -36,7 +36,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from pydantic.alias_generators import to_camel
 
 from . import actions, flows, projects, prompts, settings, system, terminals
-from .plan import Task, Wave, mark_task_doing, parse_plan
+from .plan import Task, Wave, mark_task, parse_plan
 from .settings import InvalidSettings, Provider, find_provider
 
 RUN_FOLDER = ".run"
@@ -102,6 +102,8 @@ class RunStatus(Camel):
     started_at: str
     # There is a terminal inside the app to show (its output is still kept).
     terminal: bool = False
+    # The provider waits for the user: to answer a question, or to allow something.
+    waiting: bool = False
 
 
 class ActiveRun(Camel):
@@ -114,6 +116,7 @@ class ActiveRun(Camel):
     task: str
     # The name of the action.
     title: str = ""
+    waiting: bool = False
 
 
 @dataclass
@@ -182,6 +185,7 @@ def _status(flow_folder: Path, run_folder: Path) -> RunStatus | None:
         return None
     if code is None and not live:
         code = 1
+    session = terminals.get(f"{flow_folder}#{run_folder.name}")
     return RunStatus(
         id=run_folder.name,
         status="running" if code is None else "done" if code == 0 else "failed",
@@ -192,7 +196,8 @@ def _status(flow_folder: Path, run_folder: Path) -> RunStatus | None:
         queue=state.get("queue", []),
         exit_code=code,
         started_at=state.get("startedAt", ""),
-        terminal=terminals.get(f"{flow_folder}#{run_folder.name}") is not None,
+        terminal=session is not None,
+        waiting=live and session is not None and session.waiting,
     )
 
 
@@ -219,6 +224,7 @@ def active_runs() -> list[ActiveRun]:
             kind=run.request.kind,
             task=run.state.get("task", ""),
             title=run.state.get("title", ""),
+            waiting=bool((session := terminals.get(run.key)) and session.waiting),
         )
         for run in list(_live.values())
     ]
@@ -241,12 +247,19 @@ def _forget(flow_folder: Path, run_id: str) -> None:
 
 
 def cancel(project_id: str, flow_id: str, run_id: str) -> list[RunStatus]:
-    """Stop a run, or forget how it ended. A terminal that is working is ended."""
+    """Stop a run, or forget how it ended. A terminal that is working is ended, and the task
+    that it left unfinished goes back to "todo"."""
     folder = flows.flow_folder(project_id, flow_id)
     with _lock:
-        if any(run.id == run_id for run in _runs_in(folder)):
+        if found := next((run for run in _runs_in(folder) if run.id == run_id), None):
             _live.pop(run_id, None)
+            session = terminals.get(f"{folder}#{run_id}")
             _forget(folder, run_id)
+            # The provider is waited for, so that it does not write in the plan after this.
+            if session:
+                terminals.wait_for_exit(session, 5)
+            if found.task and found.task not in _taken(folder):
+                _mark_todo(folder / flows.PLAN_FILE, found.task)
     return _runs_in(folder)
 
 
@@ -337,12 +350,30 @@ def _is_planning(flow_folder: Path) -> bool:
 def _mark_doing(plan_file: Path, task_id: str) -> None:
     """Write in the plan that the task is being done. The rest of its status is of the provider."""
     try:
-        text = mark_task_doing(plan_file.read_text(encoding="utf-8"), task_id)
+        text = mark_task(plan_file.read_text(encoding="utf-8"), task_id, "doing")
         if text is None:
             raise InvalidSettings("That task is not in the plan anymore.")
         plan_file.write_text(text, encoding="utf-8")
     except OSError as error:
         raise InvalidSettings(f"The plan cannot be changed: {error.strerror}.") from error
+
+
+def _mark_todo(plan_file: Path, task_id: str) -> None:
+    """Nobody is doing the task anymore. Its progress and ticked steps stay: that work is done.
+    A task that the provider already marked as done is left as it is."""
+    doing = any(
+        task.id == task_id and task.status == "doing"
+        for wave in _plan_waves(plan_file)
+        for task in wave.tasks
+    )
+    if not doing:
+        return
+    try:
+        text = mark_task(plan_file.read_text(encoding="utf-8"), task_id, "todo")
+        if text is not None:
+            plan_file.write_text(text, encoding="utf-8")
+    except OSError:
+        pass  # The run is stopped all the same.
 
 
 def _plan_waves(plan_file: Path) -> list[Wave]:
@@ -654,6 +685,7 @@ def _end_when_done(
             ready = modified > started and bool(_plan_waves(plan_file))
             if modified != last_seen:
                 last_seen, since = modified, None
+        session.work_done = ready
         if not ready:
             since = None
             continue

@@ -1,6 +1,7 @@
 import { motion } from 'motion/react'
 import { useEffect, useRef } from 'react'
 import { Outlet, useLocation } from 'react-router'
+import AttentionNotice from './components/AttentionNotice'
 import Sidebar from './components/Sidebar'
 
 // Shared by all screens: the sidebar stays fixed and only the current screen, in <Outlet />,
@@ -26,6 +27,7 @@ export default function Layout() {
           <Outlet />
         </motion.div>
       </main>
+      <AttentionNotice />
     </div>
   )
 }

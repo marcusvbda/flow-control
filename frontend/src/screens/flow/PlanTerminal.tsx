@@ -7,6 +7,7 @@ export default function PlanTerminal({
   flowId,
   runId,
   running,
+  waiting,
   replanning,
   onStop,
 }: {
@@ -15,6 +16,8 @@ export default function PlanTerminal({
   runId: string
   // False when the provider failed: the output stays, to be read.
   running: boolean
+  // The provider is waiting for the user.
+  waiting: boolean
   // There already was a plan.
   replanning: boolean
   onStop: () => void
@@ -24,11 +27,13 @@ export default function PlanTerminal({
       title={
         !running
           ? 'The provider stopped with an error'
-          : replanning
-            ? 'Replanning in progress'
-            : 'Planning in progress'
+          : waiting
+            ? 'Waiting for you: answer in the terminal'
+            : replanning
+              ? 'Replanning in progress'
+              : 'Planning in progress'
       }
-      status={running ? 'ok' : 'error'}
+      status={!running ? 'error' : waiting ? 'attention' : 'ok'}
       projectId={projectId}
       flowId={flowId}
       runId={runId}

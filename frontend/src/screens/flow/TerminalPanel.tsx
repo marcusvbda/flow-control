@@ -1,7 +1,7 @@
 import { motion } from 'motion/react'
 import { useState } from 'react'
 import Icon, { chevronDownPath } from '../../components/Icon'
-import StatusDot, { type Status } from '../../components/StatusDot'
+import StatusDot, { type DotStatus } from '../../components/StatusDot'
 import TerminalView from './TerminalView'
 
 const PANEL_HEIGHT = 352
@@ -18,7 +18,7 @@ export default function TerminalPanel({
   onStop,
 }: {
   title: string
-  status: Status
+  status: DotStatus
   projectId: string
   // None for a run of an action.
   flowId?: string

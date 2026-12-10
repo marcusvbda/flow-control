@@ -20,6 +20,8 @@ export interface RunStatus {
   startedAt: string
   // The provider works in a terminal inside the app, which can be shown.
   terminal: boolean
+  // The terminal is waiting for the user: to answer a question, or to allow something.
+  waiting: boolean
 }
 
 // A run that is going on now, in any flow or project.
@@ -30,6 +32,7 @@ export interface ActiveRun {
   kind: RunKind
   task: string
   title: string
+  waiting: boolean
 }
 
 // A saved action, or a text written only for this time.

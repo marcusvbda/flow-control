@@ -29,6 +29,9 @@ KEEP_BYTES = 512 * 1024
 START_ROWS, START_COLS = 30, 110
 # What the provider must not see: it is the key of this app, not of the provider.
 PRIVATE_VARIABLES = ("VIBEFLOW_TOKEN",)
+# A provider that works prints all the time (Claude Code redraws its progress several times a
+# second). This long without a word means that it waits for the user.
+ATTENTION_QUIET_SECONDS = 6
 
 
 @dataclass
@@ -163,6 +166,10 @@ class Session:
     on_exit: Callable[["Session", int], None]
     # The end that the app wanted (the plan is ready), so that it is not taken for a failure.
     finished_well: bool = False
+    # The work is done and the app is about to end the terminal: it does not wait for the user.
+    work_done: bool = False
+    # When it printed the last time. None while it printed nothing.
+    printed_at: float | None = None
     exit_code: int | None = None
     finished: threading.Event = field(default_factory=threading.Event)
     _buffer: bytearray = field(default_factory=bytearray)
@@ -176,6 +183,7 @@ class Session:
 
     def _read_loop(self) -> None:
         while data := self.terminal.read():
+            self.printed_at = time.monotonic()
             with self._lock:
                 self._buffer += data
                 del self._buffer[:-KEEP_BYTES]
@@ -186,6 +194,16 @@ class Session:
             self.finished.set()
             self._publish(Event(exit_code=code))
         self.on_exit(self, code)
+
+    @property
+    def waiting(self) -> bool:
+        """Whether the provider seems to wait for the user: it stopped printing."""
+        return (
+            not self.finished.is_set()
+            and not self.work_done
+            and self.printed_at is not None
+            and time.monotonic() - self.printed_at >= ATTENTION_QUIET_SECONDS
+        )
 
     def subscribe(self, loop: asyncio.AbstractEventLoop) -> tuple[Subscriber, bytes]:
         """Start to receive the output. Returns what was printed so far, to show first, and ends

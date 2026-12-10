@@ -3,7 +3,7 @@ import { Link } from 'react-router'
 import Button from '../../components/Button'
 import CollapsibleMarkdown from '../../components/CollapsibleMarkdown'
 import ConfirmDialog from '../../components/ConfirmDialog'
-import Icon, { boltPath, chevronDownPath, playPath } from '../../components/Icon'
+import Icon, { boltPath, chevronDownPath, playPath, warningShapes } from '../../components/Icon'
 import Loading from '../../components/Loading'
 import MarkdownEditor from '../../components/MarkdownEditor'
 import Modal from '../../components/Modal'
@@ -181,8 +181,8 @@ function ActionRunner({
         run.terminal ? (
           <TerminalPanel
             key={run.id}
-            title={`${run.title} · ${outcomes[run.status].label}`}
-            status={outcomes[run.status].dot}
+            title={`${run.title} · ${run.waiting ? 'Waiting for you' : outcomes[run.status].label}`}
+            status={run.waiting ? 'attention' : outcomes[run.status].dot}
             projectId={project.id}
             runId={run.id}
             running={run.status === 'running'}
@@ -228,6 +228,7 @@ export default function RunAction({ project }: { project: SavedProject }) {
   const [draft, setDraft] = useState<Draft>({ selected: null, text: '' })
   const { data: runs = [] } = useActionRuns(project.id)
   const running = runs.filter((run) => run.status === 'running')
+  const waiting = running.some((run) => run.waiting)
 
   return (
     <>
@@ -235,9 +236,11 @@ export default function RunAction({ project }: { project: SavedProject }) {
         variant="secondary"
         onClick={() => setOpen(true)}
         aria-haspopup="dialog"
-        className="ml-auto max-w-full min-w-0 border-brand/60 px-5 py-3 max-sm:px-3"
+        className={`ml-auto max-w-full min-w-0 px-5 py-3 max-sm:px-3 ${waiting ? 'border-amber-400! bg-amber-400/10 text-amber-300' : 'border-brand/60'}`}
       >
-        {running.length > 0 ? (
+        {waiting ? (
+          <Icon className="size-5 shrink-0">{warningShapes}</Icon>
+        ) : running.length > 0 ? (
           <Spinner className="size-5 shrink-0" />
         ) : (
           <Icon className="size-5 shrink-0 text-brand">
@@ -245,11 +248,13 @@ export default function RunAction({ project }: { project: SavedProject }) {
           </Icon>
         )}
         <span className="min-w-0 truncate">
-          {running.length === 0
-            ? 'Run Action'
-            : running.length === 1
-              ? `Running: ${running[0].title}`
-              : `Running ${running.length} actions`}
+          {waiting
+            ? 'Action needs your attention'
+            : running.length === 0
+              ? 'Run Action'
+              : running.length === 1
+                ? `Running: ${running[0].title}`
+                : `Running ${running.length} actions`}
         </span>
       </Button>
 

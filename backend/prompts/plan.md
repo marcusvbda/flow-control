@@ -42,6 +42,16 @@ references and guidelines: follow them. They are also files in {{context_folder}
    questions must be there.
 5. Do not invent requirements. If something in the description is unclear, choose the simplest
    reading, and say what you assumed in the Summary.
+6. Always end the plan with a review wave, however small the plan is. It is the last wave, it has
+   nothing but one task, and that task checks that what was asked for was delivered:
+   - it reads the description of the flow again and verifies each request, point by point, in the
+     code and by running the project's tests and checks, without trusting the status of the
+     other tasks;
+   - whatever is missing, partial or wrong, it does or fixes in the same task, and verifies again;
+   - tasks of earlier waves that are still to do are not its work: it says so and stays
+     unfinished.
+   Its guidance says all of this, with how to verify each request, and its "Done when" has one
+   condition for each thing that the description asks for.
 
 ## Where to write the plan
 
