@@ -25,6 +25,8 @@ def build_backend(target):
          "--workpath", str(BUILD / "pyinstaller"),
          "--specpath", str(BUILD / "pyinstaller"),
          "--paths", str(ROOT),
+         # The prompts are text files that the backend reads at run time.
+         "--add-data", f"{ROOT / 'backend' / 'prompts'}{os.pathsep}backend/prompts",
          str(ROOT / "backend" / "server.py")],
         cwd=ROOT,
         check=True,

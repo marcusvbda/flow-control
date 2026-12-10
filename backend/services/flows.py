@@ -22,6 +22,8 @@ from .settings import InvalidSettings
 
 FLOW_FILE = "flow.json"
 DESCRIPTION_FILE = "description.md"
+# The plan that the AI writes for the flow: its waves and tasks.
+PLAN_FILE = "plan.md"
 
 
 class FlowInput(BaseModel):
@@ -143,6 +145,14 @@ def list_flows(project_id: str) -> list[Flow]:
         except FlowNotFound:
             continue  # Not a flow: a folder that the user made, or one that is half written.
     return sorted(found, key=lambda flow: flow.updated_at, reverse=True)
+
+
+def flow_folder(project_id: str, flow_id: str) -> Path:
+    """The folder of the flow, where its files are kept (it must exist)."""
+    folder = _folder(project_flows_folder(project_id), flow_id)
+    if not folder.is_dir():
+        raise FlowNotFound(flow_id)
+    return folder
 
 
 def get_flow(project_id: str, flow_id: str) -> Flow:

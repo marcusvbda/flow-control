@@ -13,6 +13,7 @@ import Icon, { pencilPath } from '../components/Icon'
 import Loading from '../components/Loading'
 import Markdown from '../components/Markdown'
 import ProgressBar from '../components/ProgressBar'
+import { actions } from '../services/actions'
 import { aliasCheckOptions } from '../services/aliasCheck'
 import { useRunOptions, useSaveRunChoice, type RunChoice } from '../services/runOptions'
 import { useBootstrap, type SavedProject } from '../services/bootstrap'
@@ -68,6 +69,11 @@ function FlowView({ project, flow }: { project: SavedProject; flow: Flow }) {
 
   const percent = progressOf(waves.flatMap((wave) => wave.tasks)).percent
   const name = flow.name
+
+  // For now planning only copies its prompt to the clipboard.
+  function planFlow() {
+    void actions.plan(project.id, flow.id)
+  }
 
   function toggleOpen(id: string) {
     const next = new Set(openIds)
@@ -135,8 +141,7 @@ function FlowView({ project, flow }: { project: SavedProject; flow: Flow }) {
       {waves.length > 0 && <ProgressBar value={percent} className="w-full" />}
 
       {waves.length === 0 ? (
-        // Planning is not built yet: the button is only on the screen.
-        <EmptyWaves onPlan={() => {}} />
+        <EmptyWaves onPlan={planFlow} />
       ) : (
         <MotionList className="flex flex-col gap-4">
           {waves.map((wave, index) => (

@@ -66,6 +66,14 @@ def project_context_folder(project_id: str) -> Path:
     return _project_folder_in_workspace(project_id) / "context"
 
 
+def get_project(project_id: str) -> dict:
+    """The saved project with this id (name, description, path...)."""
+    for project in _saved_projects():
+        if project.get("id") == project_id:
+            return project
+    raise ProjectNotFound(project_id)
+
+
 def project_code_folder(project_id: str) -> str:
     """The folder with the code of the project, as saved by the user."""
     for project in _saved_projects():
