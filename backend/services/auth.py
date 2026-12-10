@@ -1,5 +1,6 @@
 import os
 import secrets
+from typing import Annotated
 
 from fastapi import Depends, HTTPException
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
@@ -11,7 +12,7 @@ bearer = HTTPBearer(auto_error=False)
 
 
 def require_token(
-    credentials: HTTPAuthorizationCredentials | None = Depends(bearer),
+    credentials: Annotated[HTTPAuthorizationCredentials | None, Depends(bearer)],
 ) -> None:
     # With no token configured, every request is rejected.
     if (
