@@ -90,5 +90,5 @@ def update(project_id: str, flow_id: str, data: FlowInput) -> Flow:
 
 @router.delete("/{flow_id}", status_code=204)
 def delete(project_id: str, flow_id: str) -> Response:
-    flows.delete_flow(project_id, flow_id)
+    runs.delete_flow(project_id, flow_id)
     return Response(status_code=204)

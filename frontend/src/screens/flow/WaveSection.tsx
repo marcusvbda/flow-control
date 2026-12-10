@@ -61,30 +61,37 @@ export default function WaveSection({
 
   return (
     <MotionItem className={`rounded-xl border ${borders[status]}`}>
-      <div className="flex flex-wrap items-center gap-x-5 gap-y-3 px-4 py-3">
+      {/* A click anywhere in the header opens and closes the wave, except on its buttons. The
+          keyboard does it with the button of the title. */}
+      <div
+        onClick={(event) => {
+          if (!(event.target as Element).closest('button')) onToggleOpen()
+        }}
+        className={`flex cursor-pointer flex-wrap items-center gap-x-5 gap-y-3 px-4 py-3 transition-colors hover:bg-white/3 ${open ? 'rounded-t-xl' : 'rounded-xl'}`}
+      >
         <button
           type="button"
           aria-expanded={open}
           aria-controls={bodyId}
           onClick={onToggleOpen}
-          className="flex cursor-pointer items-center gap-4 rounded-md text-left focus-visible:outline-2 focus-visible:outline-brand"
+          className="flex max-w-full min-w-0 cursor-pointer items-center gap-4 rounded-md text-left max-sm:gap-2 focus-visible:outline-2 focus-visible:outline-brand"
         >
-          <Icon className={`size-6 transition-transform duration-200 ${open ? 'rotate-90' : ''}`}>
+          <Icon
+            className={`size-6 shrink-0 transition-transform duration-200 ${open ? 'rotate-90' : ''}`}
+          >
             <path d={chevronRightPath} />
           </Icon>
-          <Icon className="size-8 text-brand">{layersOutlineShapes}</Icon>
-          <h2 className="text-lg font-semibold">{name}</h2>
+          <Icon className="size-8 shrink-0 text-brand max-sm:hidden">{layersOutlineShapes}</Icon>
+          <h2 className="min-w-0 text-lg font-semibold wrap-anywhere">{name}</h2>
         </button>
 
         <WaveStatusPill status={status} />
 
-        <span className="ml-auto">
-          {done} / {total} tasks
-        </span>
-        <ProgressBar value={percent} className="w-64 max-w-full" />
-        <div className="ml-auto flex flex-wrap items-center justify-end gap-3">
+        {/* Anchored to the right, with the button always taking its place: the bars of all the waves
+            line up, whatever the length of their titles and what each one is doing. */}
+        <div className="ml-auto flex max-w-full min-w-0 flex-wrap items-center justify-end gap-x-5 gap-y-3">
           {running.map((task) => (
-            <div key={task.id} className="flex items-center gap-2">
+            <div key={task.id} className="flex flex-wrap items-center justify-end gap-2">
               <span role="status" className="flex items-center gap-2 text-sm text-violet-200">
                 <Spinner />
                 Running {task.id}
@@ -93,27 +100,29 @@ export default function WaveSection({
                 variant="secondary"
                 onClick={() => onStop(task.id)}
                 aria-label={`Stop task ${task.id}`}
-                className="px-4 py-1.5 text-sm"
+                className="px-4 py-1.5 text-sm max-sm:px-3"
               >
                 Stop
               </Button>
             </div>
           ))}
-          {runnable && (
-            <Button
-              variant="secondary"
-              onClick={onRun}
-              disabled={blockedBy !== undefined}
-              aria-label={`Run ${name}`}
-              title={blockedBy}
-              className="px-4 py-1.5 text-sm"
-            >
-              <Icon className="size-4">
-                <path d={playPath} />
-              </Icon>
-              Run Wave
-            </Button>
-          )}
+          <span className="tabular-nums">
+            {done} / {total} tasks
+          </span>
+          <ProgressBar value={percent} className="w-64 max-w-full" />
+          <Button
+            variant="secondary"
+            onClick={onRun}
+            disabled={blockedBy !== undefined}
+            aria-label={`Run ${name}`}
+            title={blockedBy}
+            className={`px-4 py-1.5 text-sm max-sm:px-3 ${runnable ? '' : 'invisible max-sm:hidden'}`}
+          >
+            <Icon className="size-4">
+              <path d={playPath} />
+            </Icon>
+            Run Wave
+          </Button>
         </div>
         {stopped && (
           <div className="flex w-full flex-wrap items-center justify-end gap-3 text-sm">

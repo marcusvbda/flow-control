@@ -1,4 +1,4 @@
-"""The terminal of a run, over a WebSocket: the screen receives what the provider prints and
+"""The terminal of a run (of a flow, or of an action), over a WebSocket: the screen receives what the provider prints and
 sends what the user types.
 
 Messages from the server: binary frames with the output, and one text frame with
@@ -16,6 +16,7 @@ from fastapi import APIRouter, WebSocket, WebSocketDisconnect
 from ..services import auth, runs, terminals
 from ..services.flows import FlowNotFound
 from ..services.projects import ProjectNotFound
+from ..services.settings import InvalidSettings
 
 router = APIRouter(tags=["terminal"])
 
@@ -40,6 +41,24 @@ async def run_terminal(
         session = runs.session_for(project_id, flow_id, run_id)
     except (ProjectNotFound, FlowNotFound):
         session = None
+    await _serve(websocket, session)
+
+
+@router.websocket("/api/projects/{project_id}/runs/{run_id}/terminal")
+async def action_terminal(
+    websocket: WebSocket, project_id: str, run_id: str, token: str = ""
+) -> None:
+    if not _allowed(token):
+        await websocket.close(code=UNAUTHORIZED)
+        return
+    try:
+        session = runs.action_session_for(project_id, run_id)
+    except (ProjectNotFound, InvalidSettings):
+        session = None
+    await _serve(websocket, session)
+
+
+async def _serve(websocket: WebSocket, session: terminals.Session | None) -> None:
     if session is None:
         await websocket.close(code=NOT_FOUND)
         return

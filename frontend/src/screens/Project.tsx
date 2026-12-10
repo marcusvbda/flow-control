@@ -3,7 +3,6 @@ import { useParams } from 'react-router'
 import { MotionList } from '../components/motion'
 import NotFound from '../components/NotFound'
 import PageShell from '../components/PageShell'
-import ConfirmDialog from '../components/ConfirmDialog'
 import Loading from '../components/Loading'
 import ProjectActions from '../components/ProjectActions'
 import Breadcrumb from '../components/Breadcrumb'
@@ -14,11 +13,12 @@ import ProjectInfo from '../components/ProjectInfo'
 import SearchInput from '../components/SearchInput'
 import { useDebouncedValue } from '../hooks/useDebouncedValue'
 import { useBootstrap, type SavedProject } from '../services/bootstrap'
-import { useDeleteFlow, useFlows, type Flow } from '../services/flows'
-import { useToastStore } from '../stores/toast'
+import { useFlows, type Flow } from '../services/flows'
 import ContextBase from './project/ContextBase'
+import DeleteFlowDialog from './project/DeleteFlowDialog'
 import FlowCard from './project/FlowCard'
 import FlowDialog from './project/FlowDialog'
+import RunAction from './project/RunAction'
 
 function ProjectView({ project, workspaceDir }: { project: SavedProject; workspaceDir: string }) {
   const [search, setSearch] = useState('')
@@ -27,23 +27,11 @@ function ProjectView({ project, workspaceDir }: { project: SavedProject; workspa
   const [dialog, setDialog] = useState<{ flow: Flow | null } | null>(null)
   const [deleting, setDeleting] = useState<Flow | null>(null)
   const { data, isPending, error } = useFlows(project.id)
-  const remove = useDeleteFlow(project.id)
-  const showToast = useToastStore((state) => state.show)
 
   const query = useDebouncedValue(search).trim().toLowerCase()
   const flows = (data ?? []).filter((flow) =>
     `${flow.name} ${flow.description}`.toLowerCase().includes(query),
   )
-
-  function confirmDelete() {
-    if (!deleting) return
-    remove.mutate(deleting.id, {
-      onSuccess: () => {
-        showToast({ title: 'Flow deleted', description: `${deleting.name} was removed.` })
-        setDeleting(null)
-      },
-    })
-  }
 
   return (
     <PageShell
@@ -71,6 +59,7 @@ function ProjectView({ project, workspaceDir }: { project: SavedProject; workspa
             titleClassName="text-3xl font-bold tracking-tight"
           />
         </div>
+        <RunAction project={project} />
       </header>
 
       <ContextBase projectId={project.id} />
@@ -106,10 +95,7 @@ function ProjectView({ project, workspaceDir }: { project: SavedProject; workspa
               projectId={project.id}
               flow={flow}
               onEdit={() => setDialog({ flow })}
-              onDelete={() => {
-                remove.reset()
-                setDeleting(flow)
-              }}
+              onDelete={() => setDeleting(flow)}
             />
           ))}
         </MotionList>
@@ -121,17 +107,7 @@ function ProjectView({ project, workspaceDir }: { project: SavedProject; workspa
         flow={dialog?.flow ?? null}
         onClose={() => setDialog(null)}
       />
-      <ConfirmDialog
-        open={deleting !== null}
-        title="Delete flow?"
-        description={`${deleting?.name ?? 'This flow'} and its folder will be deleted from the workspace. This cannot be undone.`}
-        confirmLabel="Delete"
-        pendingLabel="Deleting..."
-        pending={remove.isPending}
-        error={remove.error?.message}
-        onConfirm={confirmDelete}
-        onCancel={() => setDeleting(null)}
-      />
+      <DeleteFlowDialog projectId={project.id} flow={deleting} onClose={() => setDeleting(null)} />
     </PageShell>
   )
 }

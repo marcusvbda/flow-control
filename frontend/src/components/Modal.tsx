@@ -52,7 +52,8 @@ export default function Modal({
       tabIndex={-1}
       // Esc: the browser closes the dialog, unless we are busy.
       onCancel={(event) => pending && event.preventDefault()}
-      onClose={onClose}
+      // React lets "close" bubble: a window opened on top of this one must not close it too.
+      onClose={(event) => event.target === event.currentTarget && onClose()}
       // Click on the dark area around the dialog.
       onClick={(event) => {
         if (event.target === event.currentTarget && !pending) onClose()

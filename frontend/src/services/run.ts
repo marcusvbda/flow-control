@@ -1,6 +1,13 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useToastStore } from '../stores/toast'
-import { actions, fetchRuns, type RunKind, type RunStatus } from './actions'
+import {
+  actions,
+  fetchActionRuns,
+  fetchRuns,
+  type ActionToRun,
+  type RunKind,
+  type RunStatus,
+} from './actions'
 import type { RunChoice } from './runOptions'
 
 const runsKey = (projectId: string, flowId: string) => ['runs', projectId, flowId] as const
@@ -50,5 +57,37 @@ export function useStopRun(projectId: string, flowId: string) {
   return useMutation({
     mutationFn: (runId: string) => actions.stop(projectId, flowId, runId),
     onSuccess: (runs: RunStatus[]) => queryClient.setQueryData(runsKey(projectId, flowId), runs),
+  })
+}
+
+const actionRunsKey = (projectId: string) => ['action-runs', projectId] as const
+
+// How the actions that were run on the project are going.
+export function useActionRuns(projectId: string) {
+  return useQuery({
+    queryKey: actionRunsKey(projectId),
+    queryFn: () => fetchActionRuns(projectId),
+    refetchInterval: (query) =>
+      query.state.data?.some((run) => run.status === 'running') ? 2000 : false,
+  })
+}
+
+export function useStartAction(projectId: string) {
+  const queryClient = useQueryClient()
+  const showToast = useToastStore((state) => state.show)
+  return useMutation({
+    mutationFn: ({ what, choice }: { what: ActionToRun; choice: RunChoice }) =>
+      actions.runAction(projectId, what, choice),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: actionRunsKey(projectId) }),
+    onError: (error) =>
+      showToast({ tone: 'error', title: 'Could not start', description: error.message }),
+  })
+}
+
+export function useStopActionRun(projectId: string) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (runId: string) => actions.stopAction(projectId, runId),
+    onSuccess: (runs: RunStatus[]) => queryClient.setQueryData(actionRunsKey(projectId), runs),
   })
 }

@@ -1,4 +1,4 @@
-import { useQueries, useQueryClient } from '@tanstack/react-query'
+import { useQueryClient } from '@tanstack/react-query'
 import { useEffect, useRef, useState } from 'react'
 import { useNavigate, useParams } from 'react-router'
 import { MotionList } from '../components/motion'
@@ -9,14 +9,13 @@ import Breadcrumb from '../components/Breadcrumb'
 import { folderPath, nodesShapes } from '../components/Icon'
 import IconTile from '../components/IconTile'
 import Button from '../components/Button'
-import Icon, { pencilPath, playPath } from '../components/Icon'
+import Icon, { pencilPath, playPath, trashPath } from '../components/Icon'
 import Loading from '../components/Loading'
 import CollapsibleMarkdown from '../components/CollapsibleMarkdown'
 import ConfirmDialog from '../components/ConfirmDialog'
 import ProgressBar from '../components/ProgressBar'
 import Spinner from '../components/Spinner'
-import { aliasCheckOptions } from '../services/aliasCheck'
-import { fetchActiveRuns } from '../services/actions'
+import { activeRunsWarning, fetchActiveRuns } from '../services/actions'
 import { useRuns, useStartRun, useStopRun, type RunOrder } from '../services/run'
 import { useSaveRunChoice, type RunChoice, type RunOptions } from '../services/runOptions'
 import { useBootstrap, type SavedProject } from '../services/bootstrap'
@@ -33,29 +32,20 @@ import RunSettings from './flow/RunSettings'
 import TaskDialog from './flow/TaskDialog'
 import TerminalView from './flow/TerminalView'
 import { useRunChoice } from './flow/useRunChoice'
+import { useWorkingProviders } from './flow/useWorkingProviders'
 import WaveSection from './flow/WaveSection'
+import DeleteFlowDialog from './project/DeleteFlowDialog'
 import FlowDialog from './project/FlowDialog'
 
 function FlowView({ project, flow }: { project: SavedProject; flow: Flow }) {
   const [editing, setEditing] = useState(false)
   const navigate = useNavigate()
-  const { data: settings } = useBootstrap()
-  const providers = settings?.providers ?? []
-  // Only the providers whose command works (the green dot) can run a flow.
-  const checks = useQueries({
-    queries: providers.map((provider) => aliasCheckOptions(provider.alias)),
-  })
-  const working = providers.filter((_, index) => checks[index].data === true)
-  const checking = checks.some((check) => check.isFetching) && working.length === 0
+  const { providers, working, checking, lastRun } = useWorkingProviders()
 
   // The last choice is kept in the settings. It is what plans the flow and runs a wave.
   const [picked, setPicked] = useState<RunChoice | null>(null)
   const saveRunChoice = useSaveRunChoice()
-  const {
-    choice: run,
-    options,
-    loading: loadingOptions,
-  } = useRunChoice(picked ?? settings?.lastRun, working)
+  const { choice: run, options, loading: loadingOptions } = useRunChoice(picked ?? lastRun, working)
 
   function chooseRun(choice: RunChoice) {
     setPicked(choice)
@@ -124,6 +114,7 @@ function FlowView({ project, flow }: { project: SavedProject; flow: Flow }) {
   const approvePlan = useApprovePlan(project.id, flow.id)
   const [rejecting, setRejecting] = useState(false)
   const [reading, setReading] = useState(false)
+  const [deleting, setDeleting] = useState(false)
   const [notes, setNotes] = useState({ version: '', text: '' })
   const feedback = notes.version === flow.planVersion ? notes.text : ''
   const [replanPick, setReplanPick] = useState<RunChoice | null>(null)
@@ -164,16 +155,8 @@ function FlowView({ project, flow }: { project: SavedProject; flow: Flow }) {
   // Says what is already running, in this flow or in another one, before one more starts.
   async function ask(order: NonNullable<typeof asking>) {
     // If it cannot be known, the question is asked all the same.
-    const active = await fetchActiveRuns().catch(() => [])
-    if (active.length === 0) return setAsking(order)
-    const listed = active
-      .map((item) => `${item.task ? `task ${item.task}` : 'planning'} of ${item.flowId}`)
-      .join(', ')
-    setAsking({
-      ...order,
-      warning: `Already running in the background: ${listed}. Providers that work at the same time can change the same files and undo each other's work.`,
-      confirmLabel: 'Run anyway',
-    })
+    const warning = activeRunsWarning(await fetchActiveRuns().catch(() => []))
+    setAsking(warning ? { ...order, warning, confirmLabel: 'Run anyway' } : order)
   }
 
   function withLabels(choice: RunChoice, from: RunOptions | undefined) {
@@ -341,6 +324,16 @@ function FlowView({ project, flow }: { project: SavedProject; flow: Flow }) {
               </Icon>
               Edit
             </Button>
+            <Button
+              variant="dangerOutline"
+              onClick={() => setDeleting(true)}
+              className="px-5 py-2.5"
+            >
+              <Icon className="size-4">
+                <path d={trashPath} />
+              </Icon>
+              Delete
+            </Button>
           </ProjectActions>
         </div>
       }
@@ -488,6 +481,13 @@ function FlowView({ project, flow }: { project: SavedProject; flow: Flow }) {
         confirmLabel={asking?.confirmLabel ?? ''}
         onConfirm={confirmRun}
         onCancel={() => setAsking(null)}
+      />
+
+      <DeleteFlowDialog
+        projectId={project.id}
+        flow={deleting ? flow : null}
+        onClose={() => setDeleting(false)}
+        onDeleted={() => navigate(`/projects/${project.id}`, { replace: true })}
       />
 
       <FlowDialog

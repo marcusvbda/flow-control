@@ -8,11 +8,14 @@ export default function MarkdownEditor({
   onChange,
   placeholder,
   label,
+  previewClassName,
 }: {
   value: string
   onChange: (value: string) => void
   placeholder?: string
   label: string
+  // Styles of the preview, to look as where the text is read.
+  previewClassName?: string
 }) {
   const [preview, setPreview] = useState(false)
   const id = useId()
@@ -52,7 +55,7 @@ export default function MarkdownEditor({
         {preview ? (
           <div className="h-[clamp(6rem,calc(100dvh-24rem),14rem)] overflow-y-auto px-3 py-2">
             {value.trim() ? (
-              <Markdown>{value}</Markdown>
+              <Markdown className={previewClassName}>{value}</Markdown>
             ) : (
               <p className="text-muted/70">Nothing to preview.</p>
             )}

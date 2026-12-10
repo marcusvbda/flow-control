@@ -1,12 +1,13 @@
 import type { ReactNode } from 'react'
 import { NavLink, useLocation } from 'react-router'
-import Icon, { folderPath, gearShapes, terminalPath } from './Icon'
+import Icon, { boltPath, folderPath, gearShapes, terminalPath } from './Icon'
 import InfoTip from './InfoTip'
 import Logo from './Logo'
 
 // "also": other routes that belong to the item (a project is inside Projects).
 const items: { to: string; label: string; icon: ReactNode; end?: boolean; also?: string }[] = [
   { to: '/', label: 'Projects', icon: <path d={folderPath} />, end: true, also: '/projects' },
+  { to: '/actions', label: 'Actions', icon: <path d={boltPath} /> },
   { to: '/providers', label: 'AI Providers', icon: <path d={terminalPath} /> },
   { to: '/settings', label: 'Settings', icon: gearShapes },
 ]

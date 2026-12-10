@@ -5,10 +5,12 @@ import { useEffect, useRef } from 'react'
 import { useBackendStore } from '../../stores/backend'
 
 // What a terminal sends: the server sends bytes of output and, at the end, {"type": "exit"}.
-function terminalUrl(projectId: string, flowId: string, runId: string) {
+function terminalUrl(projectId: string, flowId: string | undefined, runId: string) {
   const { url, token } = useBackendStore.getState()
   const base = (url || window.location.origin).replace(/^http/, 'ws')
-  const path = `/api/projects/${encodeURIComponent(projectId)}/flows/${encodeURIComponent(flowId)}/runs/${runId}/terminal`
+  // A run of an action is not of a flow.
+  const flow = flowId ? `/flows/${encodeURIComponent(flowId)}` : ''
+  const path = `/api/projects/${encodeURIComponent(projectId)}${flow}/runs/${runId}/terminal`
   return `${base}${path}?token=${encodeURIComponent(token ?? '')}`
 }
 
@@ -22,7 +24,7 @@ export default function TerminalView({
   className = '',
 }: {
   projectId: string
-  flowId: string
+  flowId?: string
   runId: string
   className?: string
 }) {

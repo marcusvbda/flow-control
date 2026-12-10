@@ -1,15 +1,18 @@
 import { api, apiJson } from './backend'
 import type { RunChoice } from './runOptions'
 
-export type RunKind = 'plan' | 'wave' | 'task'
+export type RunKind = 'plan' | 'wave' | 'task' | 'action'
 
-// A run of a flow: the planning, or the tasks of a wave (or one task). There can be several.
+// A run of a flow (the planning, or the tasks of a wave, or one task), or of an action on a
+// project. There can be several.
 export interface RunStatus {
   id: string
   status: 'running' | 'done' | 'failed'
   kind: RunKind
   // The wave or the task that was asked to run.
   target: string
+  // The name of the action.
+  title: string
   // The task that is being done (or where the run stopped), and all the tasks of the run.
   task: string
   queue: string[]
@@ -19,13 +22,20 @@ export interface RunStatus {
   terminal: boolean
 }
 
-// A run that is going on now, in any flow.
+// A run that is going on now, in any flow or project.
 export interface ActiveRun {
   projectId: string
+  // Empty for an action.
   flowId: string
   kind: RunKind
   task: string
+  title: string
 }
+
+// A saved action, or a text written only for this time.
+export type ActionToRun = { actionId: string } | { content: string }
+
+const actionRunsUrl = (projectId: string) => `/api/projects/${encodeURIComponent(projectId)}/runs`
 
 const runsUrl = (projectId: string, flowId: string) =>
   `/api/projects/${encodeURIComponent(projectId)}/flows/${encodeURIComponent(flowId)}/runs`
@@ -58,6 +68,13 @@ export const actions = {
   runTask: (projectId: string, flowId: string, taskId: string, choice: RunChoice) =>
     run(projectId, flowId, 'task', taskId, choice),
 
+  // Carries out an action that the user wrote, on the project.
+  runAction: (projectId: string, what: ActionToRun, choice: RunChoice) =>
+    apiJson<RunStatus>(actionRunsUrl(projectId), 'POST', { ...what, ...choice }),
+
+  stopAction: (projectId: string, runId: string) =>
+    api<RunStatus[]>(`${actionRunsUrl(projectId)}/${runId}`, { method: 'DELETE' }),
+
   // Stops a run, or forgets how it ended.
   stop: (projectId: string, flowId: string, runId: string) =>
     api<RunStatus[]>(`${runsUrl(projectId, flowId)}/${runId}`, { method: 'DELETE' }),
@@ -65,6 +82,23 @@ export const actions = {
 
 export function fetchRuns(projectId: string, flowId: string) {
   return api<RunStatus[]>(runsUrl(projectId, flowId))
+}
+
+export function fetchActionRuns(projectId: string) {
+  return api<RunStatus[]>(actionRunsUrl(projectId))
+}
+
+// What to tell before one more provider starts, while others are working.
+export function activeRunsWarning(active: ActiveRun[]) {
+  if (active.length === 0) return undefined
+  const listed = active
+    .map((item) =>
+      item.kind === 'action'
+        ? `action ${item.title}`
+        : `${item.task ? `task ${item.task}` : 'planning'} of ${item.flowId}`,
+    )
+    .join(', ')
+  return `Already running in the background: ${listed}. Providers that work at the same time can change the same files and undo each other's work.`
 }
 
 export function fetchActiveRuns() {

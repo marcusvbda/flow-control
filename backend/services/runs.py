@@ -1,5 +1,6 @@
-"""Running the AI provider on a flow: to plan it (it writes plan.md), or to do the tasks of a
-wave, or one task, of the plan. The app follows each run until it ends.
+"""Running the AI provider: on a flow, to plan it (it writes plan.md) or to do the tasks of a
+wave, or one task, of the plan; or on a project, to carry out an action. The app follows each run
+until it ends.
 
 Each task has a session of its own, with a prompt of its own. A wave is a queue of its tasks: the
 next one starts when plan.md says that the one before it is done, and the queue stops at the first
@@ -15,9 +16,13 @@ Each run leaves its files in a hidden folder inside the folder of the flow:
     .run/<id>/prompt.md   the prompt of the session that is going on
     .run/<id>/run.json    the run (what it runs, the task that is being done)
     .run/<id>/exit        the exit code, written when the whole run ends
+
+The runs of actions are not of a flow: they are kept in the .run folder of the project in the
+workspace. An action has no plan to tell when it ends, so the provider writes .run/<id>/done.
 """
 
 import json
+import re
 import shutil
 import sys
 import threading
@@ -32,7 +37,7 @@ from typing import Literal
 from pydantic import BaseModel, ConfigDict, Field
 from pydantic.alias_generators import to_camel
 
-from . import flows, projects, prompts, system, terminals
+from . import actions, flows, projects, prompts, system, terminals
 from .plan import Task, Wave, parse_plan, set_task_status
 from .settings import InvalidSettings, Provider, find_provider
 
@@ -44,10 +49,11 @@ PLAN_QUIET_SECONDS = 8
 # A plan that is being changed may be written in more than one go.
 REPLAN_QUIET_SECONDS = 15
 TASK_QUIET_SECONDS = 10
+ACTION_QUIET_SECONDS = 5
 # What each provider is told to type to leave. It is typed only when the work is done.
 EXIT_COMMANDS = {"claude": "/exit", "codex": "/quit"}
 
-Kind = Literal["plan", "wave", "task"]
+Kind = Literal["plan", "wave", "task", "action"]
 
 
 class RunRequest(BaseModel):
@@ -65,6 +71,20 @@ class RunRequest(BaseModel):
     feedback: str = Field(default="", max_length=20_000)
 
 
+class ActionRequest(BaseModel):
+    """What to run on a project, and with what: a saved action, or a text that was written only
+    for this time."""
+
+    model_config = ConfigDict(populate_by_name=True)
+
+    action_id: str = Field(default="", alias="actionId", max_length=80)
+    # The text of a "Custom" run. Markdown.
+    content: str = Field(default="", max_length=200_000)
+    provider_id: str = Field(alias="providerId", min_length=1, max_length=100)
+    model: str = Field(default="", max_length=100, pattern=CHOICE_PATTERN)
+    effort: str = Field(default="", max_length=100, pattern=CHOICE_PATTERN)
+
+
 class Camel(BaseModel):
     model_config = ConfigDict(alias_generator=to_camel, populate_by_name=True)
 
@@ -75,6 +95,8 @@ class RunStatus(Camel):
     status: Literal["running", "done", "failed"]
     kind: Kind
     target: str = ""
+    # The name of the action that is being run.
+    title: str = ""
     # The task that is being done (or where the run stopped), and all the tasks of the run.
     task: str = ""
     queue: list[str] = []
@@ -85,12 +107,15 @@ class RunStatus(Camel):
 
 
 class ActiveRun(Camel):
-    """A run that is going on now, in any flow."""
+    """A run that is going on now, in any flow or project."""
 
     project_id: str
+    # Empty for an action, which is not of a flow.
     flow_id: str
     kind: Kind
     task: str
+    # The name of the action.
+    title: str = ""
 
 
 @dataclass
@@ -105,6 +130,8 @@ class _Run:
     state: dict = field(default_factory=dict)
     # The tasks that are being done or waiting for their turn.
     pending: list[str] = field(default_factory=list)
+    # The prompt of an action. Those of a flow are written when each session starts.
+    prompt: str = ""
 
     @property
     def key(self) -> str:
@@ -114,6 +141,11 @@ class _Run:
     @property
     def run_folder(self) -> Path:
         return self.folder / RUN_FOLDER / self.id
+
+    @property
+    def done_file(self) -> Path | None:
+        """What an action writes when it ends."""
+        return self.run_folder / "done" if self.request.kind == "action" else None
 
     @property
     def stopped(self) -> bool:
@@ -157,6 +189,7 @@ def _status(flow_folder: Path, run_folder: Path) -> RunStatus | None:
         status="running" if code is None else "done" if code == 0 else "failed",
         kind=state["kind"],
         target=state.get("target", ""),
+        title=state.get("title", ""),
         task=state.get("task", ""),
         queue=state.get("queue", []),
         exit_code=code,
@@ -187,6 +220,7 @@ def active_runs() -> list[ActiveRun]:
             flow_id=run.flow_id,
             kind=run.request.kind,
             task=run.state.get("task", ""),
+            title=run.state.get("title", ""),
         )
         for run in list(_live.values())
     ]
@@ -216,6 +250,81 @@ def cancel(project_id: str, flow_id: str, run_id: str) -> list[RunStatus]:
             _live.pop(run_id, None)
             _forget(folder, run_id)
     return _runs_in(folder)
+
+
+def list_action_runs(project_id: str) -> list[RunStatus]:
+    """The runs of actions on the project that are going on, and the last ones that ended."""
+    return _runs_in(projects.project_workspace_folder(project_id))
+
+
+def action_session_for(project_id: str, run_id: str) -> terminals.Session | None:
+    """The terminal of the run of an action, if it has one."""
+    return terminals.get(f"{projects.project_workspace_folder(project_id)}#{run_id}")
+
+
+def cancel_action(project_id: str, run_id: str) -> list[RunStatus]:
+    """Stop the run of an action, or forget how it ended."""
+    folder = projects.project_workspace_folder(project_id)
+    with _lock:
+        if any(run.id == run_id for run in _runs_in(folder)):
+            _live.pop(run_id, None)
+            _forget(folder, run_id)
+    return _runs_in(folder)
+
+
+def start_action(project_id: str, request: ActionRequest) -> RunStatus:
+    provider = find_provider(request.provider_id)
+    if provider is None:
+        raise InvalidSettings("That provider does not exist anymore.")
+    if content := request.content.strip():
+        name = "Custom"
+    elif request.action_id:
+        action = actions.get_action(request.action_id)
+        name, content = action.name, action.content
+    else:
+        raise InvalidSettings("Write what the action should do.")
+    code_folder = projects.project_code_folder(project_id)
+    folder = projects.project_workspace_folder(project_id)
+    with _lock:
+        # What ended is not needed anymore.
+        for old in _runs_in(folder):
+            if old.status != "running":
+                _forget(folder, old.id)
+
+        run = _Run(
+            id=uuid.uuid4().hex,
+            project_id=project_id,
+            flow_id="",
+            folder=folder,
+            code_folder=code_folder,
+            provider=provider,
+            request=RunRequest(
+                kind="action",
+                provider_id=request.provider_id,
+                model=request.model,
+                effort=request.effort,
+            ),
+        )
+        run.prompt = prompts.action_prompt(project_id, name, content, run.done_file)
+        run.state = {
+            "kind": "action",
+            "title": name,
+            "startedAt": datetime.now(UTC).isoformat(timespec="milliseconds"),
+        }
+        return _begin(run, "", [])
+
+
+def delete_flow(project_id: str, flow_id: str) -> None:
+    """Delete the flow, ending first what is running in it: a provider that goes on working would
+    change the project with nothing on the screen to show it or to stop it."""
+    folder = flows.flow_folder(project_id, flow_id)
+    with _lock:
+        for run in [run for run in _live.values() if run.folder == folder]:
+            _live.pop(run.id, None)
+        # The terminals of the runs that ended are closed too.
+        for run_folder in (folder / RUN_FOLDER).glob("*"):
+            _end_session(f"{folder}#{run_folder.name}")
+        flows.delete_flow(project_id, flow_id)
 
 
 def _taken(flow_folder: Path) -> set[str]:
@@ -288,6 +397,25 @@ def _is_done(plan_file: Path, task_id: str) -> bool:
     )
 
 
+def _read_and_edit_settings(folder: Path) -> str:
+    """Claude settings that let it read and edit what is in the folder, without asking.
+
+    Not "--add-dir": with it, Claude stops at every start to ask whether to trust the folder.
+    Permission rules give the same access to the files, and nothing in the folder is run.
+    """
+    rules = []
+    # The folder as it was saved, and where it really is if a link leads to it.
+    for path in dict.fromkeys([folder, folder.resolve()]):
+        posix = path.as_posix()
+        if path.drive:  # Windows: "C:/Users" is written "/c/Users".
+            posix = f"/{path.drive[0].lower()}{posix[len(path.drive) :]}"
+        # Escaped: they are patterns, and a folder can have these in its name.
+        pattern = re.sub(r"([*?\[\]])", r"\\\1", posix)
+        # The second "/" says that the path starts at the root of the system.
+        rules += [f"Read(/{pattern}/**)", f"Edit(/{pattern}/**)"]
+    return json.dumps({"permissions": {"allow": rules}})
+
+
 def _provider_arguments(
     provider: Provider,
     model: str,
@@ -300,17 +428,17 @@ def _provider_arguments(
     can see (it is the first thing it is told). Without, it answers once and ends, reading the
     prompt from its standard input."""
     if provider.icon == "claude":
-        # The flows and the context base are in the workspace, outside of the code folder, so
-        # their folder is added (one folder, because Claude asks to trust each one that is added).
-        # Editing is allowed, so that it can write the plan and the code. It still asks before
-        # it runs commands.
+        # The flows and the context base are in the workspace, outside of the code folder, so it
+        # is allowed to read and edit there. Editing the code is allowed too, so that it can do
+        # the work. It still asks before it runs commands.
         arguments = [] if instruction else ["-p"]
-        arguments += ["--permission-mode", "acceptEdits", "--add-dir", str(project_folder)]
+        arguments += ["--permission-mode", "acceptEdits"]
+        arguments += ["--settings", _read_and_edit_settings(project_folder)]
         if model:
             arguments += ["--model", model]
         if effort:
             arguments += ["--effort", effort]
-        # "--": "--add-dir" takes many values, and the instruction must not be one of them.
+        # "--": the instruction is not the value of an option.
         return [*arguments, "--", instruction] if instruction else arguments
     if provider.icon == "codex":
         arguments = [] if instruction else ["exec", "--skip-git-repo-check"]
@@ -330,6 +458,8 @@ def start(project_id: str, flow_id: str, request: RunRequest) -> RunStatus:
     provider = find_provider(request.provider_id)
     if provider is None:
         raise InvalidSettings("That provider does not exist anymore.")
+    if request.kind == "action":
+        raise InvalidSettings("An action is run on a project, not on a flow.")
     folder = flows.flow_folder(project_id, flow_id)
     with _lock:
         if _is_planning(folder):
@@ -372,25 +502,30 @@ def start(project_id: str, flow_id: str, request: RunRequest) -> RunStatus:
             "queue": queue,
             "startedAt": datetime.now(UTC).isoformat(timespec="milliseconds"),
         }
-        try:
-            run.run_folder.mkdir(parents=True)
-        except OSError as error:
-            raise InvalidSettings(f"The run cannot be started: {error.strerror}.") from error
-        _live[run.id] = run
         first, *rest = queue or [""]
-        try:
-            wait = _launch(run, first)
-        except Exception:
-            _live.pop(run.id, None)
-            _forget(folder, run.id)
-            raise
-        threading.Thread(target=_follow, args=(run, first, wait, rest), daemon=True).start()
-        return _status(folder, run.run_folder)
+        return _begin(run, first, rest)
+
+
+def _begin(run: _Run, task_id: str, rest: list[str]) -> RunStatus:
+    """Start the first session of the run, and follow it. The lock must be held."""
+    try:
+        run.run_folder.mkdir(parents=True)
+    except OSError as error:
+        raise InvalidSettings(f"The run cannot be started: {error.strerror}.") from error
+    _live[run.id] = run
+    try:
+        wait = _launch(run, task_id)
+    except Exception:
+        _live.pop(run.id, None)
+        _forget(run.folder, run.id)
+        raise
+    threading.Thread(target=_follow, args=(run, task_id, wait, rest), daemon=True).start()
+    return _status(run.folder, run.run_folder)
 
 
 def _launch(run: _Run, task_id: str) -> Callable[[], int]:
-    """Start the provider on one task (on the plan, with an empty "task_id"). Returns a function
-    that waits for it to end and gives its exit code. The lock must be held."""
+    """Start the provider on one task (with an empty "task_id", on the plan or on an action).
+    Returns a function that waits for it to end and gives its exit code. The lock must be held."""
     plan_file = run.folder / flows.PLAN_FILE
     prompt_file = run.run_folder / "prompt.md"
     embedded = sys.platform != "win32"
@@ -412,9 +547,12 @@ def _launch(run: _Run, task_id: str) -> Callable[[], int]:
         _mark(plan_file, task_id, "doing")
     try:
         prompt_file.write_text(
-            prompts.task_prompt(run.project_id, run.flow_id, task_id)
-            if task_id
-            else prompts.plan_prompt(run.project_id, run.flow_id, run.request.feedback.strip()),
+            run.prompt
+            or (
+                prompts.task_prompt(run.project_id, run.flow_id, task_id)
+                if task_id
+                else prompts.plan_prompt(run.project_id, run.flow_id, run.request.feedback.strip())
+            ),
             encoding="utf-8",
         )
     except OSError as error:
@@ -423,7 +561,7 @@ def _launch(run: _Run, task_id: str) -> Callable[[], int]:
     if embedded:
         wait = _start_in_app(run, arguments, task_id)
     else:
-        name = flows.get_flow(run.project_id, run.flow_id).name
+        name = run.state.get("title") or flows.get_flow(run.project_id, run.flow_id).name
         exit_file = run.run_folder / f"exit-{task_id or 'plan'}"
         _start_in_window(run.provider, arguments, name, run.code_folder, prompt_file, exit_file)
         wait = _waiting_for_file(run, exit_file)
@@ -490,6 +628,7 @@ def _start_in_app(run: _Run, arguments: list[str], task_id: str) -> Callable[[],
             REPLAN_QUIET_SECONDS if run.request.feedback else PLAN_QUIET_SECONDS,
             EXIT_COMMANDS[run.provider.icon],
             time.time(),
+            run.done_file,
         ),
         daemon=True,
     ).start()
@@ -524,14 +663,17 @@ def _end_when_done(
     plan_quiet: int,
     exit_command: str,
     started: float,
+    done_file: Path | None = None,
 ) -> None:
     """An interactive provider does not end by itself: when plan.md says that the work is done
-    (it has the waves of a new plan, or the task is done) for a moment, it is told to leave, and
-    ended if it does not."""
+    (it has the waves of a new plan, or the task is done), or an action wrote "done_file", for a
+    moment, it is told to leave, and ended if it does not."""
     since: float | None = None
     last_seen = None
     while not session.finished.wait(1):
-        if task_id:
+        if done_file:
+            ready = done_file.is_file()
+        elif task_id:
             # Other runs write in the plan too, so only what it says about the task counts.
             ready = _is_done(plan_file, task_id)
         else:
@@ -548,7 +690,9 @@ def _end_when_done(
             continue
         if since is None:
             since = time.monotonic()
-        elif time.monotonic() - since >= (TASK_QUIET_SECONDS if task_id else plan_quiet):
+        elif time.monotonic() - since >= (
+            ACTION_QUIET_SECONDS if done_file else TASK_QUIET_SECONDS if task_id else plan_quiet
+        ):
             session.finished_well = True
             session.write(f"{exit_command}\r".encode())
             if not terminals.wait_for_exit(session, 10):

@@ -35,20 +35,27 @@ def _context_base(project_id: str) -> str:
     )
 
 
-def _common_values(project_id: str, flow_id: str) -> dict[str, str]:
-    """What every prompt says: the project, the flow and the context base."""
+def _project_values(project_id: str) -> dict[str, str]:
+    """What every prompt says: the project and its context base."""
     project = projects.get_project(project_id)
-    flow = flows.get_flow(project_id, flow_id)
-    folder = flows.flow_folder(project_id, flow_id)
     return {
         "project_name": project["name"],
         "project_folder": projects.project_code_folder(project_id),
         "project_description": project.get("description", "").strip(),
+        "context_folder": str(projects.project_context_folder(project_id)),
+        "context_base": _context_base(project_id),
+    }
+
+
+def _common_values(project_id: str, flow_id: str) -> dict[str, str]:
+    """What the prompts of a flow say: the project, the flow and the context base."""
+    flow = flows.get_flow(project_id, flow_id)
+    folder = flows.flow_folder(project_id, flow_id)
+    return {
+        **_project_values(project_id),
         "flow_name": flow.name,
         "flow_folder": str(folder),
         "flow_description": flow.description.strip(),
-        "context_folder": str(projects.project_context_folder(project_id)),
-        "context_base": _context_base(project_id),
         "plan_file": str(folder / flows.PLAN_FILE),
     }
 
@@ -80,6 +87,21 @@ def _task_text(task: Task) -> str:
         conditions = "\n".join(f"- {condition}" for condition in task.done_when)
         parts.append(f"**Done when**\n\n{conditions}")
     return "\n\n".join(parts)
+
+
+def action_prompt(project_id: str, name: str, content: str, done_file: Path) -> str:
+    """The prompt that asks the AI to carry out an action on the project. "done_file" is what it
+    writes when it ends, so that the app knows."""
+    values = _project_values(project_id)
+    return _render(
+        "action",
+        {
+            **values,
+            "action_name": name,
+            "action": content,
+            "done_file": str(done_file),
+        },
+    )
 
 
 def task_prompt(project_id: str, flow_id: str, task_id: str) -> str:

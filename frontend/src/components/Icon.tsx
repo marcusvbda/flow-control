@@ -141,6 +141,8 @@ export const progressCircleShapes = (
   </>
 )
 
+export const boltPath = 'M13 2 4 14h7l-1 8 9-12h-7z'
+
 export const databaseShapes = (
   <>
     <ellipse cx="12" cy="5" rx="8" ry="3" />

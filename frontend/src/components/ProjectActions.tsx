@@ -15,7 +15,8 @@ export default function ProjectActions({
   const openTerminal = useOpenProjectTerminal(projectId)
 
   return (
-    <div className="flex flex-wrap items-center gap-3">
+    // "ml-auto": at the right, also when a long breadcrumb sends the buttons to a line of their own.
+    <div className="ml-auto flex max-w-full flex-wrap items-center justify-end gap-3">
       {children}
       <Button
         variant="secondary"
