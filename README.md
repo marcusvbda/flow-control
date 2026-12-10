@@ -1,10 +1,12 @@
 # VibeFlow
 
-Hello World boilerplate: a FastAPI backend and a React + TypeScript + Vite frontend.
+Plan and run work on your projects with AI tools (Claude Code, Codex) on your machine: a FastAPI
+backend and a React + TypeScript + Vite frontend, also packaged as a desktop app. Works on macOS,
+Windows and Linux.
 
 ## Requirements
 
-- Python 3.10 or newer
+- Python 3.11 or newer
 - Node.js 20.19+ or 22.12+, with npm
 
 ## Install
@@ -58,6 +60,8 @@ The backend is what talks to the operating system, so that the browser setup
 
 - `GET /api/system/default-workspace-dir`: where the workspace goes by default,
   the folder `VibeFlow` inside the Documents folder of the user.
+- `GET /api/system/permissions`: on macOS, the folders that the user has to allow before the app
+  is used (Documents, Desktop and Downloads). Empty on Windows and Linux, which do not ask.
 - `POST /api/system/reset-settings`: erases `settings.json`, so that the app
   shows the onboarding again.
 - `POST /api/system/pick-directory`: opens the native folder picker and
@@ -99,12 +103,14 @@ npm run format --prefix frontend
 
 ```text
 dev.py              development launcher (the only code that opens a browser)
-requirements.txt    Python dependencies
-backend/main.py     FastAPI app: wires up the routes
-backend/services/   auth.py: token check (require_token)
-backend/routes/     health.py (public), hello.py (protected)
-backend/server.py   backend entry point inside the desktop app
 prod.py             builds the desktop app
+requirements.txt    Python dependencies
+scripts/            check_terminal.py: checks the terminal of the app on this system
+backend/main.py     FastAPI app: wires up the routes
+backend/server.py   backend entry point inside the desktop app
+backend/routes/     the endpoints
+backend/services/   what they do: flows, runs, terminals, settings, the operating system
+backend/prompts/    the texts that are given to the AI tools
 build/src-tauri/    Tauri (desktop) project (sources are versioned)
 package.json        Tauri CLI
 build/dist/         installers created by prod.py
@@ -121,15 +127,16 @@ frontend/vite.config.ts   dev server and /api proxy
 
 ## How the two parts communicate
 
-The page calls the relative URL `/api/hello` (with React Query). In development the Vite server on
-port 5173 proxies `/api/*` to Uvicorn on port 8000, so the browser sees a single
-origin and no CORS configuration is needed.
+The page calls relative URLs under `/api/` (with React Query). In development the Vite server on
+port 5173 proxies them to Uvicorn on port 8000, so the browser sees a single origin and no CORS
+configuration is needed. The terminal of a run is a WebSocket under the same path.
 
 ## Desktop app (Tauri)
 
 ### One-time setup
 
-1. Apple command line tools (macOS): `xcode-select --install`
+1. Apple command line tools (macOS): `xcode-select --install`. On Windows, the Microsoft C++
+   Build Tools and WebView2 (see <https://tauri.app/start/prerequisites/>)
 2. Rust, using the official installer from <https://rustup.rs>:
 
    ```sh
@@ -176,6 +183,9 @@ leave a disk image mounted; eject it before trying again.
 
 ### Other platforms and distribution
 
+- Without a Windows machine: run the "Desktop app" workflow in the Actions tab of GitHub. It builds
+  the installers for Windows and macOS
+  ([.github/workflows/desktop.yml](.github/workflows/desktop.yml)).
 - Each system must be built on that system (Windows on Windows, Linux on Linux),
   because PyInstaller cannot cross-compile. A CI matrix can do this. See
   <https://tauri.app/start/prerequisites/> for each system's requirements.

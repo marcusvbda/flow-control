@@ -7,9 +7,8 @@ next one starts when plan.md says that the one before it is done, and the queue 
 one that is not. Any wave or task can be run, in whatever order the user wants, and more than one
 run can go at the same time (the screen warns about it first): only the same task cannot be in two.
 
-On macOS and Linux the provider works in a terminal inside the app (see terminals.py): the user
-sees it work, can answer what it asks, and the app closes the terminal by itself when the work is
-done. On Windows, where that terminal does not exist yet, it runs in a window of the system.
+The provider works in a terminal inside the app (see terminals.py): the user sees it work, can
+answer what it asks, and the app closes the terminal by itself when the work is done.
 
 Each run leaves its files in a hidden folder inside the folder of the flow:
 
@@ -24,7 +23,6 @@ workspace. An action has no plan to tell when it ends, so the provider writes .r
 import json
 import re
 import shutil
-import sys
 import threading
 import time
 import uuid
@@ -37,8 +35,8 @@ from typing import Literal
 from pydantic import BaseModel, ConfigDict, Field
 from pydantic.alias_generators import to_camel
 
-from . import actions, flows, projects, prompts, system, terminals
-from .plan import Task, Wave, parse_plan, set_task_status
+from . import actions, flows, projects, prompts, settings, system, terminals
+from .plan import Task, Wave, mark_task_doing, parse_plan
 from .settings import InvalidSettings, Provider, find_provider
 
 RUN_FOLDER = ".run"
@@ -336,23 +334,10 @@ def _is_planning(flow_folder: Path) -> bool:
     return any(run.folder == flow_folder and run.request.kind == "plan" for run in _live.values())
 
 
-def change_task_status(
-    project_id: str, flow_id: str, task_id: str, status: Literal["todo", "done"]
-) -> flows.Flow:
-    """What the user marks by hand, written in plan.md."""
-    folder = flows.flow_folder(project_id, flow_id)
-    with _lock:
-        if _is_planning(folder):
-            raise InvalidSettings("The plan is being written. Wait or stop it first.")
-        if task_id in _taken(folder):
-            raise InvalidSettings("The provider is working on this task. Wait or stop it first.")
-        _mark(folder / flows.PLAN_FILE, task_id, status)
-    return flows.get_flow(project_id, flow_id)
-
-
-def _mark(plan_file: Path, task_id: str, status: Literal["todo", "doing", "done"]) -> None:
+def _mark_doing(plan_file: Path, task_id: str) -> None:
+    """Write in the plan that the task is being done. The rest of its status is of the provider."""
     try:
-        text = set_task_status(plan_file.read_text(encoding="utf-8"), task_id, status)
+        text = mark_task_doing(plan_file.read_text(encoding="utf-8"), task_id)
         if text is None:
             raise InvalidSettings("That task is not in the plan anymore.")
         plan_file.write_text(text, encoding="utf-8")
@@ -416,39 +401,49 @@ def _read_and_edit_settings(folder: Path) -> str:
     return json.dumps({"permissions": {"allow": rules}})
 
 
+def _claude_settings_file(project_id: str) -> Path:
+    """Write the settings that Claude is started with, and give the file.
+
+    A file, because the PowerShell of Windows would break the quotes of a JSON text. It is kept
+    outside of the folders that the provider may edit, so that it cannot change what it may do.
+    """
+    file = settings.config_dir() / "claude" / f"{project_id}.json"
+    file.parent.mkdir(parents=True, exist_ok=True)
+    file.write_text(
+        _read_and_edit_settings(projects.project_workspace_folder(project_id)), encoding="utf-8"
+    )
+    return file
+
+
 def _provider_arguments(
     provider: Provider,
     model: str,
     effort: str,
     flow_folder: Path,
-    project_folder: Path,
-    instruction: str | None,
+    project_id: str,
+    instruction: str,
 ) -> list[str]:
-    """The arguments of the provider. With an "instruction" it works in a terminal that the user
-    can see (it is the first thing it is told). Without, it answers once and ends, reading the
-    prompt from its standard input."""
+    """The arguments of the provider. The "instruction" is the first thing it is told."""
     if provider.icon == "claude":
         # The flows and the context base are in the workspace, outside of the code folder, so it
         # is allowed to read and edit there. Editing the code is allowed too, so that it can do
         # the work. It still asks before it runs commands.
-        arguments = [] if instruction else ["-p"]
-        arguments += ["--permission-mode", "acceptEdits"]
-        arguments += ["--settings", _read_and_edit_settings(project_folder)]
+        arguments = ["--permission-mode", "acceptEdits"]
+        arguments += ["--settings", str(_claude_settings_file(project_id))]
         if model:
             arguments += ["--model", model]
         if effort:
             arguments += ["--effort", effort]
         # "--": the instruction is not the value of an option.
-        return [*arguments, "--", instruction] if instruction else arguments
+        return [*arguments, "--", instruction]
     if provider.icon == "codex":
-        arguments = [] if instruction else ["exec", "--skip-git-repo-check"]
-        arguments += ["--sandbox", "workspace-write", "--add-dir", str(flow_folder)]
+        arguments = ["--sandbox", "workspace-write", "--add-dir", str(flow_folder)]
         if model:
             arguments += ["--model", model]
         if effort:
-            arguments += ["-c", f'model_reasoning_effort="{effort}"']
-        # "-": the prompt is read from the standard input.
-        return [*arguments, "--", instruction] if instruction else [*arguments, "-"]
+            # No quotes around the value: Codex takes what is not TOML as the text it is.
+            arguments += ["-c", f"model_reasoning_effort={effort}"]
+        return [*arguments, "--", instruction]
     raise InvalidSettings(
         f"{provider.name} cannot run flows yet: only Claude and Codex providers can."
     )
@@ -528,23 +523,17 @@ def _launch(run: _Run, task_id: str) -> Callable[[], int]:
     Returns a function that waits for it to end and gives its exit code. The lock must be held."""
     plan_file = run.folder / flows.PLAN_FILE
     prompt_file = run.run_folder / "prompt.md"
-    embedded = sys.platform != "win32"
-    instruction = (
-        f"Read the file {prompt_file} and do what it says, exactly. It is your whole task."
-        if embedded
-        else None
-    )
     arguments = _provider_arguments(
         run.provider,
         run.request.model,
         run.request.effort,
         run.folder,
-        projects.project_workspace_folder(run.project_id),
-        instruction,
+        run.project_id,
+        f"Read the file {prompt_file} and do what it says, exactly. It is your whole task.",
     )
 
     if task_id:
-        _mark(plan_file, task_id, "doing")
+        _mark_doing(plan_file, task_id)
     try:
         prompt_file.write_text(
             run.prompt
@@ -558,13 +547,7 @@ def _launch(run: _Run, task_id: str) -> Callable[[], int]:
     except OSError as error:
         raise InvalidSettings(f"The run cannot be started: {error.strerror}.") from error
 
-    if embedded:
-        wait = _start_in_app(run, arguments, task_id)
-    else:
-        name = run.state.get("title") or flows.get_flow(run.project_id, run.flow_id).name
-        exit_file = run.run_folder / f"exit-{task_id or 'plan'}"
-        _start_in_window(run.provider, arguments, name, run.code_folder, prompt_file, exit_file)
-        wait = _waiting_for_file(run, exit_file)
+    wait = _start_in_app(run, arguments, task_id)
     run.state["task"] = task_id
     (run.run_folder / "run.json").write_text(json.dumps(run.state), encoding="utf-8")
     return wait
@@ -642,20 +625,6 @@ def _start_in_app(run: _Run, arguments: list[str], task_id: str) -> Callable[[],
     return wait
 
 
-def _waiting_for_file(run: _Run, exit_file: Path) -> Callable[[], int]:
-    """Windows: the window writes the exit code of the provider in a file when it ends."""
-
-    def wait() -> int:
-        while not run.stopped:
-            try:
-                return int(exit_file.read_text(encoding="utf-8").strip())
-            except (OSError, ValueError):
-                time.sleep(1)
-        return 1
-
-    return wait
-
-
 def _end_when_done(
     session: terminals.Session,
     plan_file: Path,
@@ -698,45 +667,3 @@ def _end_when_done(
             if not terminals.wait_for_exit(session, 10):
                 session.stop()
             return
-
-
-def _start_in_window(
-    provider: Provider,
-    arguments: list[str],
-    flow_name: str,
-    code_folder: str,
-    prompt_file: Path,
-    exit_file: Path,
-) -> None:
-    """Windows: run the provider in a window of the system, which closes when it ends well."""
-    details = f"{provider.name} is working on {flow_name}. This window closes when it ends."
-    script = _powershell_script(
-        code_folder, provider.alias, arguments, prompt_file, exit_file, details
-    )
-    system.open_windows_script(code_folder, script)
-
-
-def _powershell_quote(text: str) -> str:
-    return "'" + text.replace("'", "''") + "'"
-
-
-def _powershell_script(
-    code_folder: str, alias: str, arguments: list[str], prompt: Path, exit_file: Path, title: str
-) -> str:
-    quote = _powershell_quote
-    call = " ".join(["&", quote(alias), *(quote(argument) for argument in arguments)])
-    temporary = quote(f"{exit_file}.tmp")
-    return "; ".join(
-        [
-            # Without this, PowerShell would send the prompt to the provider in ASCII.
-            "$OutputEncoding = [System.Text.UTF8Encoding]::new($false)",
-            f"Set-Location -LiteralPath {quote(code_folder)}",
-            f"Write-Host {quote(title)}; Write-Host ''",
-            f"Get-Content -Raw -Encoding UTF8 -LiteralPath {quote(str(prompt))} | {call}",
-            "$code = if ($null -eq $LASTEXITCODE) { 1 } else { $LASTEXITCODE }",
-            f"Set-Content -LiteralPath {temporary} -Value $code",
-            f"Move-Item -Force -LiteralPath {temporary} -Destination {quote(str(exit_file))}",
-            "if ($code -ne 0) { Read-Host 'The provider stopped. Press Enter to close' | Out-Null }",
-            "exit $code",
-        ]
-    )

@@ -1,0 +1,33 @@
+# Builds the installers on each system (PyInstaller cannot cross-compile). Started by hand, in the
+# "Actions" tab of GitHub.
+name: Desktop app
+
+on:
+  workflow_dispatch:
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: dtolnay/rust-toolchain@stable
+      - run: python -m pip install -r requirements-desktop.txt
+      - run: npm ci
+      - run: npm ci --prefix frontend
+      - name: Check the terminal of the app
+        run: python scripts/check_terminal.py
+      - run: python prod.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: installer-${{ matrix.os }}
+          path: build/dist/*

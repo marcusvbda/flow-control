@@ -1,4 +1,5 @@
 import { AnimatePresence, MotionConfig, motion } from 'motion/react'
+import { useState } from 'react'
 import { Route, Routes } from 'react-router'
 import Layout from './Layout'
 import Actions from './screens/Actions'
@@ -8,20 +9,40 @@ import Project from './screens/Project'
 import Providers from './screens/Providers'
 import Settings from './screens/Settings'
 import Onboarding from './screens/onboarding'
+import Permissions from './screens/Permissions'
 import { useBootstrap } from './services/bootstrap'
+import { usePermissions } from './services/permissions'
 import Loading from './components/Loading'
 import BackendError from './components/BackendError'
 import Toaster from './components/Toaster'
 
 export default function App() {
   const { isPending, isFetching, error, data, refetch } = useBootstrap()
+  const permissions = usePermissions()
+
+  // The permissions screen opens while something is not allowed, and stays until the user leaves
+  // it with "Continue".
+  const [asking, setAsking] = useState(false)
+  if (!asking && permissions.data?.some((permission) => permission.status !== 'granted')) {
+    setAsking(true)
+  }
 
   const showOnboarding = Boolean(!data?.workspaceDir)
 
   // Not being able to read the settings is not the same as not having them.
-  const failed = error !== null && data === undefined
+  const readError =
+    data === undefined && error ? error : permissions.data === undefined ? permissions.error : null
 
-  const phase = isPending ? 'loading' : failed ? 'error' : showOnboarding ? 'onboarding' : 'app'
+  const phase =
+    isPending || permissions.isPending
+      ? 'loading'
+      : readError
+        ? 'error'
+        : asking
+          ? 'permissions'
+          : showOnboarding
+            ? 'onboarding'
+            : 'app'
 
   return (
     <MotionConfig reducedMotion="user">
@@ -37,10 +58,15 @@ export default function App() {
             <Loading className="h-dvh" />
           ) : phase === 'error' ? (
             <BackendError
-              message={error?.message ?? ''}
-              retrying={isFetching}
-              onRetry={() => void refetch()}
+              message={readError?.message ?? ''}
+              retrying={isFetching || permissions.isFetching}
+              onRetry={() => {
+                void refetch()
+                void permissions.refetch()
+              }}
             />
+          ) : phase === 'permissions' ? (
+            <Permissions permissions={permissions.data ?? []} onContinue={() => setAsking(false)} />
           ) : phase === 'onboarding' ? (
             <Onboarding />
           ) : (

@@ -138,6 +138,11 @@ def find_provider(provider_id: str) -> Provider | None:
     return None
 
 
+def remember_asked_permissions(asked: list[str]) -> None:
+    """Keep which permissions the user was already asked for (see permissions.py)."""
+    set_json(settings_path(), {"askedPermissions": asked})
+
+
 def reset_settings() -> JsonData:
     """Erase all the settings, so that the app shows the onboarding again."""
     return clear_json(settings_path())

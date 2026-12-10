@@ -7,6 +7,10 @@ from .settings import InvalidSettings
 # What such a name cannot have: the characters that no system accepts in a file name (the
 # slashes, among them, would leave the folder) and the control ones.
 INVALID_NAME = re.compile(r'[<>:"/\\|?*\x00-\x1f]')
+# The names of devices of Windows, which cannot be files there, with any extension.
+DEVICE_NAMES = {"CON", "PRN", "AUX", "NUL"} | {
+    f"{port}{n}" for port in ("COM", "LPT") for n in "123456789"
+}
 
 
 def is_file_name(name: str) -> bool:
@@ -16,6 +20,7 @@ def is_file_name(name: str) -> bool:
         and not name.startswith(".")
         and not name.endswith(".")
         and name == name.strip()
+        and name.split(".")[0].upper() not in DEVICE_NAMES
     )
 
 

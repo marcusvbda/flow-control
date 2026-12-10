@@ -2,3 +2,7 @@ fastapi==0.165.2
 uvicorn==0.56.0
 # WebSocket support of uvicorn: the terminal that shows a provider at work.
 websockets==17.4
+# The terminal inside the app on Windows (macOS and Linux have it in the standard library).
+pywinpty==3.1.2; sys_platform == "win32"
+# The time zones, which Windows does not have.
+tzdata; sys_platform == "win32"

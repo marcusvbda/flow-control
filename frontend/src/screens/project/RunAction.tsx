@@ -195,7 +195,6 @@ function ActionRunner({
           >
             <p className="min-w-0 wrap-anywhere">
               {run.title} · {outcomes[run.status].label}
-              {run.status === 'running' ? ' in a window of your system' : ''}
             </p>
             <Button
               variant="secondary"

@@ -29,16 +29,12 @@ export default function TaskColumn({
   status,
   tasks,
   runOf,
-  frozen,
   onOpen,
-  onToggle,
 }: {
   status: TaskStatus
   tasks: Task[]
   runOf: (taskId: string) => TaskRun
-  frozen: boolean
   onOpen: (taskId: string) => void
-  onToggle: (taskId: string, done: boolean) => void
 }) {
   const column = columns[status]
 
@@ -54,15 +50,7 @@ export default function TaskColumn({
       </header>
       <ul className="flex flex-col gap-3">
         {tasks.map((task) => (
-          <TaskCard
-            key={task.id}
-            task={task}
-            run={runOf(task.id)}
-            // While a run has the task, the plan is its to write.
-            locked={frozen || ['running', 'queued'].includes(runOf(task.id) ?? '')}
-            onOpen={() => onOpen(task.id)}
-            onToggle={(done) => onToggle(task.id, done)}
-          />
+          <TaskCard key={task.id} task={task} run={runOf(task.id)} onOpen={() => onOpen(task.id)} />
         ))}
       </ul>
     </section>

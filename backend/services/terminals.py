@@ -2,11 +2,13 @@
 owns, and the screen shows what it prints, as a terminal does, and sends back what is typed.
 
 The output is kept (the last part of it) so that a screen that opens later, or opens again, sees
-what happened. macOS and Linux only: Windows has no PTY in the standard library.
+what happened. The PTY is the one of the system on macOS and Linux, and a ConPTY (with pywinpty)
+on Windows.
 """
 
 import asyncio
 import contextlib
+import errno
 import os
 import signal
 import subprocess
@@ -15,7 +17,9 @@ import time
 from collections.abc import Callable
 from dataclasses import dataclass, field
 
-if os.name != "nt":
+if os.name == "nt":
+    from winpty import PtyProcess
+else:
     import fcntl
     import pty
     import struct
@@ -41,10 +45,120 @@ class Subscriber:
     queue: asyncio.Queue[Event]
 
 
+class _UnixPty:
+    """The PTY of macOS and Linux, and the program that runs in it."""
+
+    def __init__(self, argv: list[str], cwd: str, env: dict[str, str]) -> None:
+        self._master, slave = pty.openpty()
+        try:
+            fcntl.ioctl(
+                slave, termios.TIOCSWINSZ, struct.pack("HHHH", START_ROWS, START_COLS, 0, 0)
+            )
+            # A session of its own: the terminal that this process has is the one of the PTY.
+            self._process = subprocess.Popen(
+                argv,
+                stdin=slave,
+                stdout=slave,
+                stderr=slave,
+                cwd=cwd,
+                env=env,
+                start_new_session=True,
+                close_fds=True,
+            )
+        except OSError:
+            os.close(self._master)
+            raise
+        finally:
+            os.close(slave)
+
+    def read(self) -> bytes:
+        """What was printed, waiting for it. Empty when there is nothing more."""
+        try:
+            return os.read(self._master, 65536)
+        except OSError:
+            return b""
+
+    def write(self, data: bytes) -> None:
+        with contextlib.suppress(OSError):
+            os.write(self._master, data)
+
+    def resize(self, rows: int, cols: int) -> None:
+        size = struct.pack("HHHH", rows, cols, 0, 0)
+        with contextlib.suppress(OSError):
+            fcntl.ioctl(self._master, termios.TIOCSWINSZ, size)
+
+    def wait(self) -> int:
+        """Wait for the program to end, close the terminal and give the exit code."""
+        code = self._process.wait()
+        with contextlib.suppress(OSError):
+            os.close(self._master)
+        return code
+
+    def stop(self) -> None:
+        # The shell of the terminal is interactive, so it puts the provider in a group of its own
+        # and a signal to the group of the shell would not reach it. The tree is taken first:
+        # once the shell is gone, what it started is not its child anymore.
+        pids = _process_tree(self._process.pid)
+        _send_signal(pids, signal.SIGTERM)
+        threading.Thread(target=self._kill_later, args=(pids,), daemon=True).start()
+
+    def _kill_later(self, pids: list[int]) -> None:
+        # It waits for the terminal to end, but the provider may be left, so it is not enough.
+        time.sleep(3)
+        _send_signal(pids, signal.SIGKILL)
+
+
+class _WindowsPty:
+    """The ConPTY of Windows, and the program that runs in it. Its API speaks text."""
+
+    def __init__(self, argv: list[str], cwd: str, env: dict[str, str]) -> None:
+        try:
+            self._process = PtyProcess.spawn(
+                argv, cwd=cwd, env=env, dimensions=(START_ROWS, START_COLS)
+            )
+        except Exception as error:  # pywinpty has errors of its own.
+            raise OSError(errno.EIO, str(error)) from error
+
+    def read(self) -> bytes:
+        while True:
+            try:
+                text = self._process.read(65536)
+            except (EOFError, OSError):
+                return b""
+            if text:
+                return text.encode("utf-8", "replace")
+            # Nothing yet, which is not the end while the program is alive.
+            if not self._process.isalive():
+                return b""
+            time.sleep(0.01)
+
+    def write(self, data: bytes) -> None:
+        with contextlib.suppress(EOFError, OSError):
+            self._process.write(data.decode("utf-8", "replace"))
+
+    def resize(self, rows: int, cols: int) -> None:
+        with contextlib.suppress(Exception):  # It may have just ended.
+            self._process.setwinsize(rows, cols)
+
+    def wait(self) -> int:
+        code = self._process.wait()
+        with contextlib.suppress(Exception):
+            self._process.close(force=True)
+        return 1 if code is None else code
+
+    def stop(self) -> None:
+        # "/T": with everything that it started. "/F": a console program has no gentler way.
+        subprocess.run(
+            ["taskkill", "/T", "/F", "/PID", str(self._process.pid)],
+            stdin=subprocess.DEVNULL,
+            capture_output=True,
+            check=False,
+        )
+
+
 @dataclass
 class Session:
-    process: subprocess.Popen
-    master: int
+    terminal: "_UnixPty | _WindowsPty"
     # Called, with the session and the exit code, when the provider ends.
     on_exit: Callable[["Session", int], None]
     # The end that the app wanted (the plan is ready), so that it is not taken for a failure.
@@ -61,20 +175,12 @@ class Session:
                 subscriber.loop.call_soon_threadsafe(subscriber.queue.put_nowait, event)
 
     def _read_loop(self) -> None:
-        while True:
-            try:
-                data = os.read(self.master, 65536)
-            except OSError:
-                break
-            if not data:
-                break
+        while data := self.terminal.read():
             with self._lock:
                 self._buffer += data
                 del self._buffer[:-KEEP_BYTES]
                 self._publish(Event(data=data))
-        code = self.process.wait()
-        with contextlib.suppress(OSError):
-            os.close(self.master)
+        code = self.terminal.wait()
         with self._lock:
             self.exit_code = code
             self.finished.set()
@@ -96,33 +202,17 @@ class Session:
             self._subscribers.remove(subscriber)
 
     def write(self, data: bytes) -> None:
-        if self.finished.is_set():
-            return
-        with contextlib.suppress(OSError):
-            os.write(self.master, data)
+        if not self.finished.is_set():
+            self.terminal.write(data)
 
     def resize(self, rows: int, cols: int) -> None:
-        if self.finished.is_set():
-            return
-        size = struct.pack("HHHH", max(rows, 1), max(cols, 1), 0, 0)
-        with contextlib.suppress(OSError):
-            fcntl.ioctl(self.master, termios.TIOCSWINSZ, size)
+        if not self.finished.is_set():
+            self.terminal.resize(max(rows, 1), max(cols, 1))
 
     def stop(self) -> None:
-        """End the provider and everything that it started: ask politely, and then not so."""
-        if self.finished.is_set():
-            return
-        # The shell of the terminal is interactive, so it puts the provider in a group of its own
-        # and a signal to the group of the shell would not reach it. The tree is taken first:
-        # once the shell is gone, what it started is not its child anymore.
-        pids = _process_tree(self.process.pid)
-        _send_signal(pids, signal.SIGTERM)
-        threading.Thread(target=self._kill_later, args=(pids,), daemon=True).start()
-
-    def _kill_later(self, pids: list[int]) -> None:
-        # It waits for the terminal to end, but the provider may be left, so it is not enough.
-        time.sleep(3)
-        _send_signal(pids, signal.SIGKILL)
+        """End the provider and everything that it started."""
+        if not self.finished.is_set():
+            self.terminal.stop()
 
 
 def _process_tree(root: int) -> list[int]:
@@ -175,28 +265,10 @@ def discard(key: str, session: Session) -> None:
 
 def start(key: str, argv: list[str], cwd: str, on_exit: Callable[[Session, int], None]) -> Session:
     """Run "argv" in a new terminal, in "cwd", under "key". Raises OSError if it cannot."""
-    master, slave = pty.openpty()
-    try:
-        fcntl.ioctl(slave, termios.TIOCSWINSZ, struct.pack("HHHH", START_ROWS, START_COLS, 0, 0))
-        env = {k: v for k, v in os.environ.items() if k not in PRIVATE_VARIABLES}
-        env.update(TERM="xterm-256color", COLORTERM="truecolor")
-        # A session of its own: the terminal that this process has is the one of the PTY.
-        process = subprocess.Popen(
-            argv,
-            stdin=slave,
-            stdout=slave,
-            stderr=slave,
-            cwd=cwd,
-            env=env,
-            start_new_session=True,
-            close_fds=True,
-        )
-    except OSError:
-        os.close(master)
-        raise
-    finally:
-        os.close(slave)
-    session = Session(process=process, master=master, on_exit=on_exit)
+    env = {k: v for k, v in os.environ.items() if k not in PRIVATE_VARIABLES}
+    env.update(TERM="xterm-256color", COLORTERM="truecolor")
+    terminal = (_WindowsPty if os.name == "nt" else _UnixPty)(argv, cwd, env)
+    session = Session(terminal=terminal, on_exit=on_exit)
     with _registry_lock:
         _sessions[key] = session
     threading.Thread(target=session._read_loop, daemon=True).start()

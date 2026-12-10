@@ -4,7 +4,7 @@ from typing import Annotated
 from fastapi import APIRouter, HTTPException, Query
 from pydantic import BaseModel
 
-from backend.services import run_options, system, usage
+from backend.services import permissions, run_options, system, usage
 
 from ..services.filesystem import JsonData
 from ..services.settings import (
@@ -36,7 +36,26 @@ class AliasCheckResponse(BaseModel):
 
 
 class OpenTerminalResponse(BaseModel):
+    # Also used when it is a window of the system settings that is opened.
     opened: bool
+
+
+@router.get("/permissions")
+def list_permissions() -> list[permissions.Permission]:
+    return permissions.list_permissions()
+
+
+@router.post("/permissions/open-settings")
+def open_permission_settings() -> OpenTerminalResponse:
+    return OpenTerminalResponse(opened=permissions.open_settings())
+
+
+@router.post("/permissions/{permission_id}/request")
+def request_permission(permission_id: str) -> list[permissions.Permission]:
+    try:
+        return permissions.request_permission(permission_id)
+    except permissions.UnknownPermission as error:
+        raise HTTPException(404, "Permission not found") from error
 
 
 @router.get("/bootstrap")

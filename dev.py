@@ -81,11 +81,21 @@ def main():
     processes = {}
     try:
         processes["Backend"] = subprocess.Popen(
-            [sys.executable, "-m", "uvicorn", "backend.main:app",
-             "--host", HOST, "--port", str(BACKEND_PORT),
-             # Restart the backend when its code changes. The token comes from
-             # the environment, so it stays the same across reloads.
-             "--reload", "--reload-dir", "backend"],
+            [
+                sys.executable,
+                "-m",
+                "uvicorn",
+                "backend.main:app",
+                "--host",
+                HOST,
+                "--port",
+                str(BACKEND_PORT),
+                # Restart the backend when its code changes. The token comes from
+                # the environment, so it stays the same across reloads.
+                "--reload",
+                "--reload-dir",
+                "backend",
+            ],
             cwd=ROOT,
             env={**os.environ, "VIBEFLOW_TOKEN": token},
         )

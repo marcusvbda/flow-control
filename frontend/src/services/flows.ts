@@ -121,26 +121,6 @@ export function useApprovePlan(projectId: string, flowId: string) {
   })
 }
 
-// Marks a task as done, or sends it back to To Do. It is written in the plan of the flow.
-export function useSetTaskStatus(projectId: string, flowId: string) {
-  const queryClient = useQueryClient()
-  const showToast = useToastStore((state) => state.show)
-  return useMutation({
-    mutationFn: ({ taskId, done }: { taskId: string; done: boolean }) =>
-      apiJson<Flow>(
-        `${flowsUrl(projectId)}/${encodeURIComponent(flowId)}/tasks/${encodeURIComponent(taskId)}`,
-        'PATCH',
-        { status: done ? 'done' : 'todo' },
-      ),
-    onSuccess: (flow) => {
-      queryClient.setQueryData(flowKey(projectId, flowId), flow)
-      return queryClient.invalidateQueries({ queryKey: flowsKey(projectId), exact: true })
-    },
-    onError: (error) =>
-      showToast({ tone: 'error', title: 'Could not change the task', description: error.message }),
-  })
-}
-
 // Deletes the flow and its folder.
 export function useDeleteFlow(projectId: string) {
   const queryClient = useQueryClient()

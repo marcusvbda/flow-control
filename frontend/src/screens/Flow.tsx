@@ -1,5 +1,5 @@
 import { useQueryClient } from '@tanstack/react-query'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useNavigate, useParams } from 'react-router'
 import { MotionList } from '../components/motion'
 import NotFound from '../components/NotFound'
@@ -19,7 +19,7 @@ import { activeRunsWarning, fetchActiveRuns } from '../services/actions'
 import { useRuns, useStartRun, useStopRun, type RunOrder } from '../services/run'
 import { useSaveRunChoice, type RunChoice, type RunOptions } from '../services/runOptions'
 import { useBootstrap, type SavedProject } from '../services/bootstrap'
-import { useApprovePlan, useFlow, useSetTaskStatus, type Flow } from '../services/flows'
+import { useApprovePlan, useFlow, type Flow } from '../services/flows'
 import { progressOf, waveCode, type TaskRun } from './flow/progress'
 import EmptyWaves from './flow/EmptyWaves'
 import NoProvider from './flow/NoProvider'
@@ -76,7 +76,6 @@ function FlowView({ project, flow }: { project: SavedProject; flow: Flow }) {
   const { data: runs = [] } = useRuns(project.id, flow.id)
   const startRun = useStartRun(project.id, flow.id)
   const stopRun = useStopRun(project.id, flow.id)
-  const setTaskStatus = useSetTaskStatus(project.id, flow.id)
   const running = runs.some((item) => item.status === 'running')
   useEffect(() => {
     if (!running) return
@@ -259,7 +258,7 @@ function FlowView({ project, flow }: { project: SavedProject; flow: Flow }) {
         <div className="flex flex-wrap items-center justify-between gap-3">
           <p role="status" className="flex items-center gap-2 text-violet-200">
             <Spinner />
-            {runningRun(taskId)?.terminal ? 'Running' : 'Running in a window of your system'}
+            Running
           </p>
           <Button variant="secondary" onClick={() => stopTask(taskId)} className="px-5 py-2.5">
             Stop
@@ -384,11 +383,7 @@ function FlowView({ project, flow }: { project: SavedProject; flow: Flow }) {
 
       {waves.length === 0 ? (
         planning ? (
-          <PlanningWaves
-            inApp={planRun.terminal}
-            onStop={() => stopRun.mutate(planRun.id)}
-            stopping={stopRun.isPending}
-          />
+          <PlanningWaves onStop={() => stopRun.mutate(planRun.id)} stopping={stopRun.isPending} />
         ) : (
           <EmptyWaves
             onPlan={askPlan}
@@ -405,11 +400,9 @@ function FlowView({ project, flow }: { project: SavedProject; flow: Flow }) {
               code={waveCode(index)}
               open={openIds.has(wave.id)}
               onToggleOpen={() => toggleOpen(wave.id)}
-              onToggleTask={(taskId, done) => setTaskStatus.mutate({ taskId, done })}
               onOpenTask={(taskId) => setDialog({ taskId, open: true })}
               runOf={runOf}
               blockedBy={runBlockedBy}
-              frozen={replanning}
               onRun={() => askWave(wave.id, index)}
               onStop={stopTask}
               onDismiss={stopTask}

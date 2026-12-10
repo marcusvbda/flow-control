@@ -18,10 +18,18 @@ import ContextBase from './project/ContextBase'
 import DeleteFlowDialog from './project/DeleteFlowDialog'
 import FlowCard from './project/FlowCard'
 import FlowDialog from './project/FlowDialog'
+import { flowStats } from './flow/progress'
 import RunAction from './project/RunAction'
+
+// The two tabs of the list of flows, and what each one says when it has none.
+const tabs = [
+  { id: 'open', label: 'Open', empty: 'No open flows.' },
+  { id: 'completed', label: 'Completed', empty: 'No completed flows yet.' },
+] as const
 
 function ProjectView({ project, workspaceDir }: { project: SavedProject; workspaceDir: string }) {
   const [search, setSearch] = useState('')
+  const [tab, setTab] = useState<(typeof tabs)[number]['id']>('open')
   // The window to create or edit a flow: closed (null), or open with the flow to edit
   // (flow: null to create a new one).
   const [dialog, setDialog] = useState<{ flow: Flow | null } | null>(null)
@@ -29,9 +37,15 @@ function ProjectView({ project, workspaceDir }: { project: SavedProject; workspa
   const { data, isPending, error } = useFlows(project.id)
 
   const query = useDebouncedValue(search).trim().toLowerCase()
-  const flows = (data ?? []).filter((flow) =>
+  const found = (data ?? []).filter((flow) =>
     `${flow.name} ${flow.description}`.toLowerCase().includes(query),
   )
+  // A flow is completed when it is at 100%. The search applies to both tabs.
+  const byTab = {
+    open: found.filter((flow) => !flowStats(flow.waves).finished),
+    completed: found.filter((flow) => flowStats(flow.waves).finished),
+  }
+  const flows = byTab[tab]
 
   return (
     <PageShell
@@ -71,12 +85,38 @@ function ProjectView({ project, workspaceDir }: { project: SavedProject; workspa
           placeholder="Search flows..."
           className="min-w-0 flex-1 basis-56 sm:max-w-sm"
         />
-        <Button className="ml-auto px-5" onClick={() => setDialog({ flow: null })}>
+        <Button
+          className="ml-auto px-5"
+          onClick={() => {
+            // A new flow is an open one: it is seen there when it is saved.
+            setTab('open')
+            setDialog({ flow: null })
+          }}
+        >
           <Icon>
             <path d={plusPath} />
           </Icon>
           New Flow
         </Button>
+      </div>
+
+      <div role="group" aria-label="Flows shown" className="flex flex-wrap border-b border-line">
+        {tabs.map((item) => (
+          <button
+            key={item.id}
+            type="button"
+            aria-pressed={tab === item.id}
+            onClick={() => setTab(item.id)}
+            className={`-mb-px flex cursor-pointer items-center gap-2 border-b-2 px-4 py-2 font-medium focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-brand ${tab === item.id ? 'border-brand text-white' : 'border-transparent text-muted hover:text-white'}`}
+          >
+            {item.label}
+            {data && (
+              <span className="rounded-full bg-line px-2.5 text-sm tabular-nums">
+                {byTab[item.id].length}
+              </span>
+            )}
+          </button>
+        ))}
       </div>
 
       {isPending ? (
@@ -86,9 +126,12 @@ function ProjectView({ project, workspaceDir }: { project: SavedProject; workspa
           Could not load the flows: {error.message}
         </p>
       ) : flows.length === 0 ? (
-        <p className="py-10 text-center text-muted">No flows found.</p>
+        <p className="py-10 text-center text-muted">
+          {query ? 'No flows found.' : tabs.find((item) => item.id === tab)?.empty}
+        </p>
       ) : (
-        <MotionList className="flex flex-col gap-4">
+        // "key": each tab is a list of its own, which appears again when it is chosen.
+        <MotionList key={tab} className="flex flex-col gap-4">
           {flows.map((flow) => (
             <FlowCard
               key={flow.id}

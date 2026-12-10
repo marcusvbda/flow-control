@@ -1,6 +1,7 @@
 """Things that only the operating system knows: standard folders and native dialogs."""
 
 import os
+import re
 import shlex
 import shutil
 import subprocess
@@ -376,11 +377,18 @@ def _open_macos_terminal(line: str) -> None:
 
 def interactive_shell_command(alias: str, arguments: list[str]) -> list[str]:
     """The command that runs the alias with the arguments in the interactive shell of the user,
-    so that the alias works as it does in their terminal. Not for Windows.
+    so that the alias works as it does in their terminal.
 
-    The arguments go as arguments of the shell, never inside the script text, so that nothing
-    that they hold (spaces, quotes, "$") is ever run or changed.
+    Nothing that the arguments hold (spaces, quotes, "$") is ever run or changed: on macOS and
+    Linux they go as arguments of the shell, never inside the script text, and on Windows each one
+    is a quoted text of PowerShell. On Windows they must not have double quotes, which the
+    PowerShell of the system does not pass on to programs.
     """
+    if sys.platform == "win32":
+        call = " ".join(["&", *(_powershell_quote(part) for part in [alias, *arguments])])
+        # The profile of the user is loaded (no "-NoProfile"): the aliases are there.
+        script = f"{call}; exit $(if ($null -eq $LASTEXITCODE) {{ 1 }} else {{ $LASTEXITCODE }})"
+        return ["powershell", "-NoLogo", "-Command", script]
     shell = os.environ.get("SHELL") or ("/bin/zsh" if sys.platform == "darwin" else "/bin/bash")
     if Path(shell).name == "fish":
         script = "eval $argv[1] (string escape -- $argv[2..-1])"
@@ -389,15 +397,6 @@ def interactive_shell_command(alias: str, arguments: list[str]) -> list[str]:
     return [shell, "-l", "-i", "-c", script, alias, *arguments]
 
 
-def open_windows_script(folder: str, script: str) -> None:
-    """Open a terminal window on Windows that runs a PowerShell script (the text of it: a file
-    would be blocked by the execution policy of many PCs). The script is written by this
-    program. Raises TerminalUnavailable if no window can be opened."""
-    command = ["powershell", "-NoLogo", "-Command", script]
-    if shutil.which("wt"):
-        command = ["wt", "-d", folder, *command]
-    try:
-        flags = 0 if command[0] == "wt" else subprocess.CREATE_NEW_CONSOLE
-        subprocess.Popen(command, cwd=folder, creationflags=flags)
-    except OSError as error:
-        raise TerminalUnavailable("The terminal could not be opened.") from error
+def _powershell_quote(text: str) -> str:
+    # PowerShell also takes the curly quotes as single quotes.
+    return "'" + re.sub("(['\u2018\u2019\u201a\u201b])", r"\1\1", text) + "'"

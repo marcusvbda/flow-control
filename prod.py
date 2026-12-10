@@ -17,20 +17,40 @@ INSTALLERS = (".dmg", ".msi", ".exe", ".deb", ".rpm", ".AppImage")
 
 def build_backend(target):
     """Bundle the Python backend into one executable (Tauri's "sidecar")."""
+    windows = []
+    if sys.platform == "win32":
+        # pywinpty has programs and libraries of its own, and tzdata is only data.
+        windows = ["--collect-all", "winpty", "--collect-data", "tzdata"]
     subprocess.run(
-        [sys.executable, "-m", "PyInstaller", "--onefile", "--noconfirm",
-         # Tauri requires the platform suffix in the file name.
-         "--name", f"vibeflow-backend-{target}",
-         "--distpath", str(BINARIES),
-         "--workpath", str(BUILD / "pyinstaller"),
-         "--specpath", str(BUILD / "pyinstaller"),
-         "--paths", str(ROOT),
-         # uvicorn picks its WebSocket support by name at run time (the terminal of the flows),
-         # so PyInstaller cannot see that it is needed.
-         "--collect-submodules", "uvicorn", "--collect-submodules", "websockets",
-         # The prompts are text files that the backend reads at run time.
-         "--add-data", f"{ROOT / 'backend' / 'prompts'}{os.pathsep}backend/prompts",
-         str(ROOT / "backend" / "server.py")],
+        [
+            sys.executable,
+            "-m",
+            "PyInstaller",
+            "--onefile",
+            "--noconfirm",
+            # Tauri requires the platform suffix in the file name.
+            "--name",
+            f"vibeflow-backend-{target}",
+            "--distpath",
+            str(BINARIES),
+            "--workpath",
+            str(BUILD / "pyinstaller"),
+            "--specpath",
+            str(BUILD / "pyinstaller"),
+            "--paths",
+            str(ROOT),
+            # uvicorn picks its WebSocket support by name at run time (the terminal of the flows),
+            # so PyInstaller cannot see that it is needed.
+            "--collect-submodules",
+            "uvicorn",
+            "--collect-submodules",
+            "websockets",
+            *windows,
+            # The prompts are text files that the backend reads at run time.
+            "--add-data",
+            f"{ROOT / 'backend' / 'prompts'}{os.pathsep}backend/prompts",
+            str(ROOT / "backend" / "server.py"),
+        ],
         cwd=ROOT,
         check=True,
     )

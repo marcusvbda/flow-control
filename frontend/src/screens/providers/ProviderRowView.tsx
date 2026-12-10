@@ -1,4 +1,4 @@
-import Icon, { pencilPath, terminalPath, trashPath } from '../../components/Icon'
+import { pencilPath, terminalPath, trashPath } from '../../components/Icon'
 import IconButton from '../../components/IconButton'
 import ProviderIcon from '../../components/ProviderIcon'
 import type { Status } from '../../components/StatusDot'

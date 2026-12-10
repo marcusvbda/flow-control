@@ -23,11 +23,9 @@ export default function WaveSection({
   code,
   open,
   onToggleOpen,
-  onToggleTask,
   onOpenTask,
   runOf,
   blockedBy,
-  frozen,
   onRun,
   onStop,
   onDismiss,
@@ -36,13 +34,10 @@ export default function WaveSection({
   code: string
   open: boolean
   onToggleOpen: () => void
-  onToggleTask: (taskId: string, done: boolean) => void
   onOpenTask: (taskId: string) => void
   runOf: (taskId: string) => TaskRun
   // Why the wave cannot be run now.
   blockedBy: string | undefined
-  // The plan is being rewritten: nothing in it can be changed.
-  frozen: boolean
   onRun: () => void
   // Stops the run of a task of the wave.
   onStop: (taskId: string) => void
@@ -158,9 +153,7 @@ export default function WaveSection({
                   status={taskStatus}
                   tasks={wave.tasks.filter((task) => task.status === taskStatus)}
                   runOf={runOf}
-                  frozen={frozen}
                   onOpen={onOpenTask}
-                  onToggle={onToggleTask}
                 />
               ))}
             </div>

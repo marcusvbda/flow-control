@@ -92,9 +92,6 @@ export const playPath = 'M7 4.5v15l12-7.5Z'
 
 export const sortPath = 'm8 9 4-4 4 4M8 15l4 4 4-4'
 
-export const externalLinkPath =
-  'M14 4h6v6m0-6-9 9m7 1v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5'
-
 export const pencilPath = 'M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z'
 
 export const trashPath = 'M3 6h18M8 6V4h8v2m3 0-1 14H6L5 6m5 5v6m4-6v6'
@@ -103,13 +100,6 @@ export const copyShapes = (
   <>
     <rect x="9" y="9" width="11" height="11" rx="2" />
     <path d="M5 15V6a2 2 0 0 1 2-2h8" />
-  </>
-)
-
-export const calendarShapes = (
-  <>
-    <rect x="4" y="5" width="16" height="16" rx="2" />
-    <path d="M4 10h16M8 3v4m8-4v4" />
   </>
 )
 

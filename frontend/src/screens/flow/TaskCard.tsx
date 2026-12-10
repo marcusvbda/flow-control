@@ -9,38 +9,24 @@ const styles = {
   done: 'border-emerald-400/40 bg-emerald-400/5 hover:border-emerald-400 hover:bg-emerald-400/10',
 }
 
-// A task: clicking it opens all its details (and its terminal, while it runs), and the checkbox
-// marks it as done (or sends it back to To Do).
+// A task: clicking it opens all its details (and its terminal, while it runs). Its status is the one
+// of the plan, which only the provider changes.
 export default function TaskCard({
   task,
   run,
-  locked,
   onOpen,
-  onToggle,
 }: {
   task: Task
   run: TaskRun
-  // While the provider works, the plan is its to write.
-  locked: boolean
   onOpen: () => void
-  onToggle: (done: boolean) => void
 }) {
   const done = task.status === 'done'
 
   return (
     <li
-      className={`relative flex items-start gap-3 rounded-lg border p-3 transition hover:-translate-y-0.5 hover:shadow-lg hover:shadow-black/30 has-[button:focus-visible]:outline-2 has-[button:focus-visible]:outline-brand ${run === 'running' ? 'border-brand bg-brand/10 shadow-lg shadow-brand/20' : styles[task.status]}`}
+      className={`relative rounded-lg border p-3 transition hover:-translate-y-0.5 hover:shadow-lg hover:shadow-black/30 has-[button:focus-visible]:outline-2 has-[button:focus-visible]:outline-brand ${run === 'running' ? 'border-brand bg-brand/10 shadow-lg shadow-brand/20' : styles[task.status]}`}
     >
-      <input
-        type="checkbox"
-        checked={done}
-        disabled={locked}
-        aria-label={`Mark "${task.title}" as done`}
-        onChange={(event) => onToggle(event.target.checked)}
-        // Above the area of the card that opens the details.
-        className="relative z-10 mt-0.5 size-5 shrink-0 cursor-pointer accent-emerald-400 disabled:cursor-not-allowed"
-      />
-      <div className="min-w-0 flex-1">
+      <div className="min-w-0">
         {/* Its "after" covers the whole card, so a click anywhere on it opens the details. */}
         <button
           type="button"

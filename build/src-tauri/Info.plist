@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<!-- The text that macOS shows when it asks the user. Merged into the one of the app. -->
+	<key>NSDocumentsFolderUsageDescription</key>
+	<string>VibeFlow keeps your workspace here and works on the projects that you add.</string>
+	<key>NSDesktopFolderUsageDescription</key>
+	<string>VibeFlow works on the projects that you add from your Desktop.</string>
+	<key>NSDownloadsFolderUsageDescription</key>
+	<string>VibeFlow works on the projects that you add from Downloads.</string>
+	<!-- For "Open in Terminal". -->
+	<key>NSAppleEventsUsageDescription</key>
+	<string>VibeFlow opens a Terminal window in the folder of your project.</string>
+</dict>
+</plist>
