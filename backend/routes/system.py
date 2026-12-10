@@ -4,17 +4,19 @@ from typing import Annotated
 from fastapi import APIRouter, HTTPException, Query
 from pydantic import BaseModel
 
-from backend.services import system, usage
+from backend.services import run_options, system, usage
 
 from ..services.filesystem import JsonData
 from ..services.settings import (
     ALIAS_PATTERN,
     ProvidersUpdate,
+    RunChoice,
     SettingsUpdate,
     find_provider,
     load_settings,
     reset_settings,
     save_providers,
+    save_run_choice,
     save_settings,
 )
 
@@ -58,6 +60,19 @@ def provider_usage(provider_id: str) -> usage.Usage:
     if provider is None:
         raise HTTPException(404, "Provider not found")
     return usage.provider_usage(provider)
+
+
+@router.get("/providers/{provider_id}/run-options")
+def provider_run_options(provider_id: str) -> run_options.RunOptions:
+    provider = find_provider(provider_id)
+    if provider is None:
+        raise HTTPException(404, "Provider not found")
+    return run_options.provider_run_options(provider)
+
+
+@router.put("/run-choice")
+def update_run_choice(choice: RunChoice) -> JsonData:
+    return save_run_choice(choice)
 
 
 @router.post("/providers/{provider_id}/open-terminal")

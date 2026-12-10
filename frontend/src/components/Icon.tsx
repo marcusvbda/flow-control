@@ -154,3 +154,19 @@ export const documentShapes = (
     <path d="M14 3v5h5M9 13h6M9 17h6" />
   </>
 )
+
+export const chevronDownPath = 'm6 9 6 6 6-6'
+
+export const cubeShapes = (
+  <>
+    <path d="m12 3 8 4.5v9L12 21l-8-4.5v-9Z" />
+    <path d="m4 7.5 8 4.5 8-4.5M12 12v9" />
+  </>
+)
+
+export const sparkleShapes = (
+  <>
+    <path d="M10 4l1.9 5.1L17 11l-5.1 1.9L10 18l-1.9-5.1L3 11l5.1-1.9Z" />
+    <path d="M18 3v4M16 5h4M18 17v4M16 19h4" />
+  </>
+)

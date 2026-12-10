@@ -26,6 +26,8 @@ interface Bootstrap {
   workspaceDir?: string
   providers?: SavedProvider[]
   projects?: SavedProject[]
+  // The provider, model and effort that were chosen last.
+  lastRun?: { providerId: string; model: string; effort: string }
 }
 
 // The saved settings. The app loads them at startup, so the screens get the cached value.

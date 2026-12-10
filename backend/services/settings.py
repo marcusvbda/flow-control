@@ -97,6 +97,21 @@ def save_providers(update: ProvidersUpdate) -> JsonData:
     return set_json(settings_path(), {"providers": update.model_dump()["providers"]})
 
 
+class RunChoice(BaseModel):
+    """What a flow runs with. The last one chosen is kept for the next flow."""
+
+    model_config = ConfigDict(populate_by_name=True)
+
+    provider_id: str = Field(alias="providerId", max_length=100)
+    model: str = Field(max_length=200)
+    effort: str = Field(max_length=100)
+
+
+def save_run_choice(choice: RunChoice) -> JsonData:
+    """Keep the last run settings, with the other keys of settings.json. Return the new content."""
+    return set_json(settings_path(), {"lastRun": choice.model_dump(by_alias=True)})
+
+
 def find_provider(provider_id: str) -> Provider | None:
     """The saved provider with this id, if there is one."""
     for saved in load_settings().get("providers", []):
