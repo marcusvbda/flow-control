@@ -11,6 +11,7 @@ export default function CollapsibleMarkdown({
   className = '',
   fadeClassName = 'from-canvas',
   scrollClassName = '',
+  markdownClassName = '',
 }: {
   children: string
   // How tall the text is while it is collapsed, in pixels.
@@ -20,6 +21,8 @@ export default function CollapsibleMarkdown({
   fadeClassName?: string
   // A maximum height for the whole text ("max-h-..."): what does not fit in it is scrolled.
   scrollClassName?: string
+  // For the markdown itself, such as the spacing of its lists.
+  markdownClassName?: string
 }) {
   const [expanded, setExpanded] = useState(false)
   // Nothing moves until the button is used: what happens before that is only the text settling.
@@ -81,7 +84,7 @@ export default function CollapsibleMarkdown({
           className={`rounded-sm focus-visible:outline-2 focus-visible:outline-brand ${scrollClassName} ${collapsed ? 'overflow-hidden' : 'overflow-y-auto overscroll-contain'}`}
         >
           <div ref={content}>
-            <Markdown>{children}</Markdown>
+            <Markdown className={markdownClassName}>{children}</Markdown>
           </div>
         </div>
         {/* Fades the last line while the rest is hidden. */}

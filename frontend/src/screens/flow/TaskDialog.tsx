@@ -1,4 +1,5 @@
 import { useState, type ReactNode } from 'react'
+import CollapsibleMarkdown from '../../components/CollapsibleMarkdown'
 import Icon from '../../components/Icon'
 import Markdown from '../../components/Markdown'
 import Modal from '../../components/Modal'
@@ -30,9 +31,13 @@ function Details({ task }: { task: Task }) {
     >
       {task.guidance && (
         <Section title="Guidance">
-          <Markdown className="[&_li]:pl-1 [&_li]:leading-7 [&_li]:marker:text-brand [&_p]:leading-7 [&_ul]:space-y-3 [&_ul]:pl-5">
+          <CollapsibleMarkdown
+            collapsedHeight={168}
+            fadeClassName="from-surface"
+            markdownClassName="[&_li]:pl-1 [&_li]:leading-7 [&_li]:marker:text-brand [&_p]:leading-7 [&_ul]:space-y-3 [&_ul]:pl-5"
+          >
             {readableGuidance(task.guidance)}
-          </Markdown>
+          </CollapsibleMarkdown>
         </Section>
       )}
       {task.steps.length > 0 && (
