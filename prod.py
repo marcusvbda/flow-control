@@ -20,11 +20,14 @@ def build_backend(target):
     subprocess.run(
         [sys.executable, "-m", "PyInstaller", "--onefile", "--noconfirm",
          # Tauri requires the platform suffix in the file name.
-         "--name", f"flowcontrol-backend-{target}",
+         "--name", f"vibeflow-backend-{target}",
          "--distpath", str(BINARIES),
          "--workpath", str(BUILD / "pyinstaller"),
          "--specpath", str(BUILD / "pyinstaller"),
          "--paths", str(ROOT),
+         # uvicorn picks its WebSocket support by name at run time (the terminal of the flows),
+         # so PyInstaller cannot see that it is needed.
+         "--collect-submodules", "uvicorn", "--collect-submodules", "websockets",
          # The prompts are text files that the backend reads at run time.
          "--add-data", f"{ROOT / 'backend' / 'prompts'}{os.pathsep}backend/prompts",
          str(ROOT / "backend" / "server.py")],

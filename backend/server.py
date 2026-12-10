@@ -14,7 +14,7 @@ def main():
         uvicorn.Config(
             app,
             host="127.0.0.1",
-            port=int(os.environ["FLOWCONTROL_PORT"]),
+            port=int(os.environ["VIBEFLOW_PORT"]),
             timeout_graceful_shutdown=3,
         )
     )

@@ -7,7 +7,7 @@ import Logo from './Logo'
 // "also": other routes that belong to the item (a project is inside Projects).
 const items: { to: string; label: string; icon: ReactNode; end?: boolean; also?: string }[] = [
   { to: '/', label: 'Projects', icon: <path d={folderPath} />, end: true, also: '/projects' },
-  { to: '/providers', label: 'Providers', icon: <path d={terminalPath} /> },
+  { to: '/providers', label: 'AI Providers', icon: <path d={terminalPath} /> },
   { to: '/settings', label: 'Settings', icon: gearShapes },
 ]
 

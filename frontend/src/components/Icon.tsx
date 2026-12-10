@@ -157,6 +157,9 @@ export const documentShapes = (
 
 export const chevronDownPath = 'm6 9 6 6 6-6'
 
+export const expandPath = 'M8 3H3v5M16 3h5v5M21 16v5h-5M3 16v5h5'
+export const collapsePath = 'M3 8h5V3M21 8h-5V3M16 21v-5h5M8 21v-5H3'
+
 export const cubeShapes = (
   <>
     <path d="m12 3 8 4.5v9L12 21l-8-4.5v-9Z" />

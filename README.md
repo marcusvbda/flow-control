@@ -1,4 +1,4 @@
-# FlowControl
+# VibeFlow
 
 Hello World boilerplate: a FastAPI backend and a React + TypeScript + Vite frontend.
 
@@ -41,7 +41,7 @@ address in the same tab, and is erased when the tab is closed. A new tab needs
 the URL with the token. After restarting `dev.py`, use the new tab it opens:
 older tabs hold an expired token.
 
-The backend receives the same token in the `FLOWCONTROL_TOKEN` environment
+The backend receives the same token in the `VIBEFLOW_TOKEN` environment
 variable. Every endpoint except `GET /api/health` requires the header
 `Authorization: Bearer <token>` and otherwise answers `401`. To add endpoints,
 create a router in `backend/routes/` and include it in the `api` router in
@@ -57,7 +57,7 @@ The backend is what talks to the operating system, so that the browser setup
 ([routes/system.py](backend/routes/system.py)):
 
 - `GET /api/system/default-workspace-dir`: where the workspace goes by default,
-  the folder `FlowControl` inside the Documents folder of the user.
+  the folder `VibeFlow` inside the Documents folder of the user.
 - `POST /api/system/reset-settings`: erases `settings.json`, so that the app
   shows the onboarding again.
 - `POST /api/system/pick-directory`: opens the native folder picker and
@@ -67,7 +67,7 @@ The backend is what talks to the operating system, so that the browser setup
 ### Run the servers separately
 
 ```sh
-FLOWCONTROL_TOKEN=dev python -m uvicorn backend.main:app --host 127.0.0.1 --port 8000
+VIBEFLOW_TOKEN=dev python -m uvicorn backend.main:app --host 127.0.0.1 --port 8000
 npm run dev --prefix frontend      # in a second terminal
 ```
 
@@ -162,8 +162,8 @@ backend is bundled before Tauri starts.
 
 | File | Use |
 |---|---|
-| `build/dist/FlowControl_<version>_aarch64.dmg` | **the file to publish for download** |
-| `build/src-tauri/target/release/bundle/macos/FlowControl.app` | the app itself, to run locally |
+| `build/dist/VibeFlow_<version>_aarch64.dmg` | **the file to publish for download** |
+| `build/src-tauri/target/release/bundle/macos/VibeFlow.app` | the app itself, to run locally |
 
 The version comes from `version` in `build/src-tauri/tauri.conf.json`. Git
 ignores only the generated folders in `build/` (see `.gitignore`): do not delete

@@ -47,11 +47,11 @@ pub fn run() {
 
             let mut command = app
                 .shell()
-                .sidecar("flowcontrol-backend")?
-                .env("FLOWCONTROL_TOKEN", &token)
-                .env("FLOWCONTROL_PORT", port.to_string());
+                .sidecar("vibeflow-backend")?
+                .env("VIBEFLOW_TOKEN", &token)
+                .env("VIBEFLOW_PORT", port.to_string());
             if tauri::is_dev() {
-                command = command.env("FLOWCONTROL_DEV_ORIGIN", "http://127.0.0.1:5173");
+                command = command.env("VIBEFLOW_DEV_ORIGIN", "http://127.0.0.1:5173");
             }
             let (mut events, child) = command.spawn()?;
 
@@ -87,5 +87,5 @@ pub fn run() {
             Ok(())
         })
         .run(tauri::generate_context!())
-        .expect("error while running FlowControl");
+        .expect("error while running VibeFlow");
 }

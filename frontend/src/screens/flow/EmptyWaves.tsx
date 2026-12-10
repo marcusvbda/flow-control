@@ -2,7 +2,17 @@ import Button from '../../components/Button'
 import Icon, { layersShapes, sparkleShapes } from '../../components/Icon'
 
 // What a flow shows while it has no waves: it asks to plan the flow.
-export default function EmptyWaves({ onPlan }: { onPlan: () => void }) {
+export default function EmptyWaves({
+  onPlan,
+  disabled = false,
+  notice,
+}: {
+  onPlan: () => void
+  // Planning needs a working provider.
+  disabled?: boolean
+  // How the last try ended, when it did not give a plan.
+  notice?: string
+}) {
   return (
     <section
       aria-labelledby="empty-waves-title"
@@ -18,7 +28,15 @@ export default function EmptyWaves({ onPlan }: { onPlan: () => void }) {
         Start by planning this flow. The planner will analyze the context and create the waves and
         tasks for implementation.
       </p>
-      <Button onClick={onPlan} className="mt-2 px-8">
+      {notice && (
+        <p
+          role="alert"
+          className="max-w-xl rounded-lg border border-red-500/40 bg-red-500/10 px-4 py-2 text-red-200"
+        >
+          {notice}
+        </p>
+      )}
+      <Button onClick={onPlan} disabled={disabled} className="mt-2 px-8">
         <Icon>{sparkleShapes}</Icon>
         Plan Flow
       </Button>

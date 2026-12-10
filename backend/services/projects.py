@@ -1,4 +1,4 @@
-"""The projects of the user. Each one is a folder of code that FlowControl runs flows on.
+"""The projects of the user. Each one is a folder of code that VibeFlow runs flows on.
 
 They are saved in settings.json, like the providers. A project also gets its own folder inside
 the workspace, where its flows are kept: <workspace>/projects/<id>/flows.
@@ -54,6 +54,11 @@ def _project_folder_in_workspace(project_id: str) -> Path:
     if not workspace:
         raise InvalidSettings("Choose a workspace folder first.")
     return Path(workspace) / "projects" / project_id
+
+
+def project_workspace_folder(project_id: str) -> Path:
+    """The folder of the project inside the workspace: its flows and its context base."""
+    return _project_folder_in_workspace(project_id)
 
 
 def project_flows_folder(project_id: str) -> Path:
@@ -134,7 +139,7 @@ def update_project(project_id: str, data: ProjectInput) -> JsonData:
 
 
 def delete_project(project_id: str) -> JsonData:
-    """Remove the project from FlowControl. Its folders stay on the disk."""
+    """Remove the project from VibeFlow. Its folders stay on the disk."""
     projects = _saved_projects()
     remaining = [project for project in projects if project.get("id") != project_id]
     if len(remaining) == len(projects):

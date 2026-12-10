@@ -27,7 +27,7 @@ function initialBackend(): Backend {
 // How to reach the backend and which token to send. Filled at startup.
 export const useBackendStore = create<Backend>()(
   persist(initialBackend, {
-    name: 'flowcontrol-backend',
+    name: 'vibeflow-backend',
     // Survives a reload in the same tab, and is erased when the tab is closed.
     storage: createJSONStorage(() => sessionStorage),
     partialize: ({ token }) => ({ token }),

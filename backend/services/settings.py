@@ -1,4 +1,5 @@
 import os
+import shutil
 import sys
 from pathlib import Path
 from typing import Literal
@@ -9,7 +10,9 @@ from .filesystem import JsonData, clear_json, get_json, set_json
 
 # Same as "identifier" in tauri.conf.json, so that the Python backend and Tauri
 # use the same folder.
-APP_ID = "com.flowcontrol.desktop"
+APP_ID = "com.vibeflow.desktop"
+# What the app was called before: its settings are brought over the first time.
+FORMER_APP_ID = "com.flowcontrol.desktop"
 
 
 def config_dir() -> Path:
@@ -24,6 +27,19 @@ def config_dir() -> Path:
         if not os.path.isabs(base):
             base = Path.home() / ".config"
     return Path(base) / APP_ID
+
+
+def _bring_former_settings(folder: Path) -> None:
+    """Copy the settings of the former name, only while there is nothing under the new one. The
+    old file stays where it is."""
+    former = folder.parent / FORMER_APP_ID / "settings.json"
+    if folder.exists() or not former.is_file():
+        return
+    try:
+        folder.mkdir(parents=True)
+        shutil.copy2(former, folder / "settings.json")
+    except OSError:
+        pass  # The app starts as new, and the old file is still there.
 
 
 class InvalidSettings(Exception):
@@ -58,7 +74,9 @@ class SettingsUpdate(BaseModel):
 
 
 def settings_path() -> Path:
-    return config_dir() / "settings.json"
+    folder = config_dir()
+    _bring_former_settings(folder)
+    return folder / "settings.json"
 
 
 def load_settings() -> JsonData:

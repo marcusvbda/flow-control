@@ -28,7 +28,7 @@ export function useSaveProject() {
   )
 }
 
-// Removes the project from FlowControl. Its folders stay on the disk.
+// Removes the project from VibeFlow. Its folders stay on the disk.
 export function useDeleteProject() {
   return useSettingsMutation((id: string) =>
     api(`/api/projects/${encodeURIComponent(id)}`, { method: 'DELETE' }),

@@ -11,12 +11,13 @@ import json
 import shutil
 from datetime import UTC, datetime
 from pathlib import Path
-from typing import Annotated, Literal
+from typing import Annotated
 
 from pydantic import BaseModel, ConfigDict, StringConstraints
 from pydantic.alias_generators import to_camel
 
 from .names import check_name, is_file_name
+from .plan import Wave, parse_plan, plan_version
 from .projects import Text, project_flows_folder
 from .settings import InvalidSettings
 
@@ -34,19 +35,6 @@ class FlowInput(BaseModel):
     description: Annotated[Text, StringConstraints(min_length=1, max_length=50_000)]
 
 
-class Task(BaseModel):
-    id: str
-    title: str
-    status: Literal["todo", "doing", "done"] = "todo"
-    tags: list[str] = []
-
-
-class Wave(BaseModel):
-    id: str
-    title: str
-    tasks: list[Task] = []
-
-
 class Flow(BaseModel):
     # Sent as camelCase, like the keys of settings.json.
     model_config = ConfigDict(alias_generator=to_camel, populate_by_name=True)
@@ -54,9 +42,14 @@ class Flow(BaseModel):
     id: str
     name: str
     description: str
-    # Steps of the flow, with their tasks. They are in flow.json, to be written by the AI provider
-    # (the app only reads them for now).
+    # Steps of the flow, with their tasks. They come from the plan that the AI wrote (plan.md) and,
+    # if there is none, from flow.json (the app only reads them).
     waves: list[Wave] = []
+    # When the plan was written. A new value means that the waves changed.
+    plan_updated_at: str | None = None
+    # Which plan is in plan.md, and whether the user approved it. Nothing runs before that.
+    plan_version: str | None = None
+    plan_approved: bool = False
     created_at: str
     updated_at: str
 
@@ -96,11 +89,26 @@ def _read(folder: Path) -> Flow:
         waves = [Wave.model_validate(wave) for wave in meta.get("waves", [])]
     except (ValueError, TypeError):
         waves = []  # A wave that is not well written does not hide the flow.
+    plan_updated_at = None
+    version = None
+    plan_file = folder / PLAN_FILE
+    try:
+        plan_waves = parse_plan(plan_file.read_text(encoding="utf-8"))
+        if plan_waves:
+            waves = plan_waves
+            version = plan_version(plan_waves)
+            modified = datetime.fromtimestamp(plan_file.stat().st_mtime, UTC)
+            plan_updated_at = modified.isoformat(timespec="milliseconds")
+    except OSError:
+        pass  # There is no plan yet.
     return Flow(
         id=folder.name,
         name=name,
         description=description,
         waves=waves,
+        plan_updated_at=plan_updated_at,
+        plan_version=version,
+        plan_approved=version is not None and meta.get("approvedPlan") == version,
         created_at=created_at,
         updated_at=updated_at,
     )
@@ -113,11 +121,15 @@ def _write(
     created_at: str,
     updated_at: str,
     waves: list | None = None,
+    approved_plan: str | None = None,
 ) -> Flow:
-    """Save the flow. "waves" is what flow.json already has: it is kept as it is."""
+    """Save the flow. "waves" and "approved_plan" are what flow.json already has: they are kept
+    as they are."""
     meta = {"id": folder.name, "name": name, "createdAt": created_at, "updatedAt": updated_at}
     if waves:
         meta["waves"] = waves
+    if approved_plan:
+        meta["approvedPlan"] = approved_plan
     try:
         folder.mkdir(parents=True, exist_ok=True)
         (folder / DESCRIPTION_FILE).write_text(description + "\n" if description else "", "utf-8")
@@ -159,6 +171,14 @@ def get_flow(project_id: str, flow_id: str) -> Flow:
     return _read(_folder(project_flows_folder(project_id), flow_id))
 
 
+def read_plan(project_id: str, flow_id: str) -> str:
+    """The plan as it is written, to be read. Empty while there is none."""
+    try:
+        return (flow_folder(project_id, flow_id) / PLAN_FILE).read_text(encoding="utf-8")
+    except FileNotFoundError:
+        return ""
+
+
 def create_flow(project_id: str, data: FlowInput) -> Flow:
     flows = project_flows_folder(project_id)
     check_name(data.name, "flow")
@@ -172,7 +192,7 @@ def update_flow(project_id: str, flow_id: str, data: FlowInput) -> Flow:
     flows = project_flows_folder(project_id)
     folder = _folder(flows, flow_id)
     current = _read(folder)
-    waves = _read_meta(folder).get("waves")
+    meta = _read_meta(folder)
     check_name(data.name, "flow")
     _check_free(flows, data.name, own=folder)
     if folder.name != data.name:
@@ -181,7 +201,31 @@ def update_flow(project_id: str, flow_id: str, data: FlowInput) -> Flow:
         except OSError as error:
             raise InvalidSettings(f"The flow cannot be renamed: {error.strerror}.") from error
         folder = flows / data.name
-    return _write(folder, data.name, data.description, current.created_at, _now(), waves)
+    return _write(
+        folder,
+        data.name,
+        data.description,
+        current.created_at,
+        _now(),
+        meta.get("waves"),
+        meta.get("approvedPlan"),
+    )
+
+
+def approve_plan(project_id: str, flow_id: str, version: str) -> Flow:
+    """Mark the plan as approved. "version" is the one that the user read."""
+    folder = _folder(project_flows_folder(project_id), flow_id)
+    flow = _read(folder)
+    if flow.plan_version is None:
+        raise InvalidSettings("This flow has no plan to approve.")
+    if flow.plan_version != version:
+        raise InvalidSettings("The plan changed since you read it. Read it again.")
+    meta = {**_read_meta(folder), "approvedPlan": version}
+    try:
+        (folder / FLOW_FILE).write_text(json.dumps(meta, indent=2) + "\n", encoding="utf-8")
+    except OSError as error:
+        raise InvalidSettings(f"The flow cannot be saved: {error.strerror}.") from error
+    return _read(folder)
 
 
 def delete_flow(project_id: str, flow_id: str) -> None:

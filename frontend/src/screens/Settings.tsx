@@ -52,7 +52,7 @@ export default function Settings() {
         icon={<path d={folderPath} />}
         title="Workspace"
         detail="App Configs"
-        description="Directory where FlowControl stores its own configuration (app, providers, etc.)."
+        description="Directory where VibeFlow stores its own configuration (app, providers, etc.)."
       >
         <DirectoryField label="Workspace folder" value={workspaceDir} onChange={setWorkspaceDir} />
       </SettingsSection>

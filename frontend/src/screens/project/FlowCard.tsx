@@ -4,12 +4,15 @@ import Badge from '../../components/Badge'
 import Button from '../../components/Button'
 import Icon, {
   arrowRightPath,
+  checkCirclePath,
   checkSquareShapes,
+  circleShapes,
   clockShapes,
   layersOutlineShapes,
   nodesShapes,
   pencilPath,
   trashPath,
+  warningShapes,
 } from '../../components/Icon'
 import IconTile from '../../components/IconTile'
 import { MotionItem } from '../../components/motion'
@@ -18,6 +21,29 @@ import type { Flow } from '../../services/flows'
 import { timeAgo } from '../../services/time'
 import { flowStats } from '../flow/progress'
 import { summary } from './summary'
+
+// Whether the flow can run: nothing of a plan runs before the user approves it.
+function PlanStatus({ flow }: { flow: Flow }) {
+  const [label, className, shapes] =
+    flow.waves.length === 0
+      ? ['No plan yet', 'border-muted/40 bg-canvas/60 text-white/85', circleShapes]
+      : flow.planApproved
+        ? [
+            'Plan approved',
+            'border-emerald-400/40 bg-emerald-400/10 text-emerald-300',
+            <path d={checkCirclePath} />,
+          ]
+        : ['Needs approval', 'border-amber-400/50 bg-amber-400/10 text-amber-300', warningShapes]
+
+  return (
+    <span
+      className={`inline-flex items-center gap-2 rounded-full border px-3 py-1 text-sm font-medium ${className}`}
+    >
+      <Icon className="size-4">{shapes}</Icon>
+      {label}
+    </span>
+  )
+}
 
 export default function FlowCard({
   projectId,
@@ -40,11 +66,15 @@ export default function FlowCard({
       }`}
     >
       <div className="flex min-w-0 flex-1 basis-80 items-center gap-4">
-        <IconTile>{nodesShapes}</IconTile>
+        {/* On a narrow screen the room goes to the text. */}
+        <div className="hidden sm:block">
+          <IconTile>{nodesShapes}</IconTile>
+        </div>
         <div className="min-w-0">
           <h2 className="truncate text-lg font-semibold">{flow.name}</h2>
           {flow.description.trim() && <p className="truncate">{summary(flow.description)}</p>}
           <div className="mt-2 flex flex-wrap items-center gap-3">
+            <PlanStatus flow={flow} />
             <Badge icon={layersOutlineShapes}>
               {stats.waves} {stats.waves === 1 ? 'wave' : 'waves'}
             </Badge>
@@ -63,7 +93,7 @@ export default function FlowCard({
         <Button
           variant="secondary"
           onClick={() => navigate(`/projects/${projectId}/flows/${encodeURIComponent(flow.id)}`)}
-          className="px-5 py-2.5"
+          className="px-5 py-2.5 max-sm:px-3"
         >
           Open
           <Icon className="size-4">

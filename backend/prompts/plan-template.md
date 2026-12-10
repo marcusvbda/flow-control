@@ -15,8 +15,11 @@
 
 **Guidance**
 
-<What to do and why. Name the files, functions and patterns to use or to follow. Say what
-must not be touched. Everything an agent needs to do this task without asking questions.>
+<One or two sentences: what to do and why.>
+
+- <one instruction: the files, functions and patterns to use or to follow>
+- <one instruction>
+- <what must not be touched>
 
 **Steps**
 

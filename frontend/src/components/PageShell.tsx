@@ -12,8 +12,8 @@ export default function PageShell({
 }) {
   return (
     <>
-      <div className="sticky top-0 z-10 bg-canvas px-6 pt-8 pb-5 lg:px-8">{header}</div>
-      <div className="flex flex-col gap-6 px-6 pb-8 lg:px-8">{children}</div>
+      <div className="sticky top-0 z-10 bg-canvas px-4 pt-8 pb-5 sm:px-6 lg:px-8">{header}</div>
+      <div className="flex flex-col gap-6 px-4 pb-8 sm:px-6 lg:px-8">{children}</div>
     </>
   )
 }

@@ -26,7 +26,7 @@ export default function MarkdownEditor({
       <div
         role="tablist"
         aria-label={`${label} editor`}
-        className="flex gap-1 border-b border-line p-1"
+        className="flex flex-wrap gap-1 border-b border-line p-1"
       >
         {tabs.map((tab) => (
           <button
@@ -50,7 +50,7 @@ export default function MarkdownEditor({
 
       <div id={id} role="tabpanel">
         {preview ? (
-          <div className="h-56 overflow-y-auto px-3 py-2">
+          <div className="h-[clamp(6rem,calc(100dvh-24rem),14rem)] overflow-y-auto px-3 py-2">
             {value.trim() ? (
               <Markdown>{value}</Markdown>
             ) : (
@@ -64,7 +64,7 @@ export default function MarkdownEditor({
             onChange={(event) => onChange(event.target.value)}
             placeholder={placeholder}
             spellCheck
-            className="block h-56 w-full resize-y bg-transparent px-3 py-2 font-mono text-sm leading-relaxed outline-none placeholder:text-muted/70"
+            className="block h-[clamp(6rem,calc(100dvh-24rem),14rem)] w-full resize-y bg-transparent px-3 py-2 font-mono text-sm leading-relaxed outline-none placeholder:text-muted/70"
           />
         )}
       </div>

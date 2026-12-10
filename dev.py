@@ -87,7 +87,7 @@ def main():
              # the environment, so it stays the same across reloads.
              "--reload", "--reload-dir", "backend"],
             cwd=ROOT,
-            env={**os.environ, "FLOWCONTROL_TOKEN": token},
+            env={**os.environ, "VIBEFLOW_TOKEN": token},
         )
         # Vite is run with node directly (not `npm run dev`) so that there is
         # no intermediate process to leave orphaned on shutdown.
@@ -96,7 +96,7 @@ def main():
         wait_until_ready(BACKEND_URL, processes)
         wait_until_ready(FRONTEND_URL, processes)
 
-        print(f"\nFlowControl is running at {FRONTEND_URL} (Ctrl+C to stop)\n", flush=True)
+        print(f"\nVibeFlow is running at {FRONTEND_URL} (Ctrl+C to stop)\n", flush=True)
         # In the fragment (after #), the token is never sent to the server.
         app_url = f"{FRONTEND_URL}/#token={token}"
         if not webbrowser.open(app_url):

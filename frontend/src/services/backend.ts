@@ -18,7 +18,11 @@ export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
 }
 
 // Sends "body" as JSON.
-export function apiJson<T>(path: string, method: 'POST' | 'PUT', body: unknown): Promise<T> {
+export function apiJson<T>(
+  path: string,
+  method: 'POST' | 'PUT' | 'PATCH',
+  body: unknown,
+): Promise<T> {
   return api<T>(path, {
     method,
     headers: { 'Content-Type': 'application/json' },

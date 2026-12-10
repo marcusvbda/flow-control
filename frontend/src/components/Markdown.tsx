@@ -8,7 +8,13 @@ const elements: ComponentProps<typeof ReactMarkdown>['components'] = {
   h3: (props) => <h3 className="mt-4 mb-2 text-lg font-semibold first:mt-0" {...props} />,
   h4: (props) => <h4 className="mt-4 mb-1 font-semibold first:mt-0" {...props} />,
   p: (props) => <p className="my-2 leading-relaxed first:mt-0 last:mb-0" {...props} />,
-  ul: (props) => <ul className="my-2 list-disc space-y-1 pl-6" {...props} />,
+  // A list of checkboxes needs no bullets.
+  ul: ({ className = '', ...props }) => (
+    <ul
+      className={`my-2 space-y-1 ${className.includes('contains-task-list') ? 'list-none pl-1' : 'list-disc pl-6'}`}
+      {...props}
+    />
+  ),
   ol: (props) => <ol className="my-2 list-decimal space-y-1 pl-6" {...props} />,
   blockquote: (props) => (
     <blockquote className="my-3 border-l-4 border-brand/60 pl-4 text-white/80" {...props} />
@@ -24,7 +30,7 @@ const elements: ComponentProps<typeof ReactMarkdown>['components'] = {
   hr: () => <hr className="my-4 border-line" />,
   pre: (props) => (
     <pre
-      className="my-3 overflow-x-auto rounded-lg border border-line bg-canvas p-3 text-sm"
+      className="my-3 rounded-lg border border-line bg-canvas p-3 text-sm whitespace-pre-wrap wrap-anywhere"
       {...props}
     />
   ),
@@ -32,13 +38,15 @@ const elements: ComponentProps<typeof ReactMarkdown>['components'] = {
   code: ({ className, ...props }) => (
     <code
       className={
-        className ? `font-mono ${className}` : 'rounded bg-canvas px-1.5 py-0.5 font-mono text-sm'
+        className
+          ? `font-mono ${className}`
+          : 'rounded bg-white/7 px-1 py-px font-mono text-[0.85em] text-violet-200'
       }
       {...props}
     />
   ),
   table: (props) => (
-    <div className="my-3 overflow-x-auto">
+    <div className="my-3 wrap-anywhere">
       <table className="w-full border-collapse text-left" {...props} />
     </div>
   ),

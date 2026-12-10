@@ -4,7 +4,7 @@ from fastapi import APIRouter, Depends, FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
-from backend.routes import context, flows, health, projects, system
+from backend.routes import context, flows, health, projects, system, terminal
 from backend.services.auth import require_token
 from backend.services.context import ContextItemNotFound
 from backend.services.flows import FlowNotFound
@@ -12,7 +12,7 @@ from backend.services.projects import ProjectNotFound
 from backend.services.settings import InvalidSettings
 from backend.services.system import PickerUnavailable, TerminalUnavailable
 
-app = FastAPI(title="FlowControl")
+app = FastAPI(title="VibeFlow")
 
 
 @app.exception_handler(PickerUnavailable)
@@ -48,7 +48,7 @@ def invalid_settings(_: Request, error: InvalidSettings) -> JSONResponse:
 # The desktop WebView calls the backend from another origin (the browser setup
 # does not: it goes through the Vite proxy).
 origins = ["tauri://localhost", "http://tauri.localhost"]  # macOS/Linux, Windows
-if dev_origin := os.environ.get("FLOWCONTROL_DEV_ORIGIN"):
+if dev_origin := os.environ.get("VIBEFLOW_DEV_ORIGIN"):
     origins.append(dev_origin)
 
 app.add_middleware(
@@ -66,6 +66,10 @@ api = APIRouter(prefix="/api", dependencies=[Depends(require_token)])
 api.include_router(system.router)
 api.include_router(projects.router)
 api.include_router(flows.router)
+api.include_router(flows.active_router)
 api.include_router(context.router)
 
 app.include_router(api)
+
+# The terminal asks for the token in its address (a WebSocket cannot send a header).
+app.include_router(terminal.router)

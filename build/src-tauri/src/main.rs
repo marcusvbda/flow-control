@@ -2,5 +2,5 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 fn main() {
-  flowcontrol_lib::run();
+  vibeflow_lib::run();
 }

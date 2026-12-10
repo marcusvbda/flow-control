@@ -1,10 +1,11 @@
-import Icon, { chevronRightPath, ellipsisShapes, layersOutlineShapes } from '../../components/Icon'
+import Button from '../../components/Button'
+import Icon, { chevronRightPath, layersOutlineShapes, playPath } from '../../components/Icon'
 import { AnimatePresence, motion } from 'motion/react'
 import { MotionItem } from '../../components/motion'
-import IconButton from '../../components/IconButton'
 import ProgressBar from '../../components/ProgressBar'
+import Spinner from '../../components/Spinner'
 import type { TaskStatus, Wave } from '../../services/flows'
-import { progressOf } from './progress'
+import { progressOf, type TaskRun } from './progress'
 import TaskColumn from './TaskColumn'
 import WaveStatusPill from './WaveStatusPill'
 
@@ -23,16 +24,40 @@ export default function WaveSection({
   open,
   onToggleOpen,
   onToggleTask,
+  onOpenTask,
+  runOf,
+  blockedBy,
+  frozen,
+  onRun,
+  onStop,
+  onDismiss,
 }: {
   wave: Wave
   code: string
   open: boolean
   onToggleOpen: () => void
   onToggleTask: (taskId: string, done: boolean) => void
+  onOpenTask: (taskId: string) => void
+  runOf: (taskId: string) => TaskRun
+  // Why the wave cannot be run now.
+  blockedBy: string | undefined
+  // The plan is being rewritten: nothing in it can be changed.
+  frozen: boolean
+  onRun: () => void
+  // Stops the run of a task of the wave.
+  onStop: (taskId: string) => void
+  // Clears the notice of a task whose run stopped.
+  onDismiss: (taskId: string) => void
 }) {
   const { done, total, percent, status } = progressOf(wave.tasks)
   const name = `${code} · ${wave.title}`
   const bodyId = `${wave.id}-board`
+  const running = wave.tasks.filter((task) => runOf(task.id) === 'running')
+  // What a run of the wave would do now: not what is done, running or waiting its turn.
+  const runnable = wave.tasks.some(
+    (task) => task.status !== 'done' && !['running', 'queued'].includes(runOf(task.id) ?? ''),
+  )
+  const stopped = wave.tasks.find((task) => runOf(task.id) === 'stopped')
 
   return (
     <MotionItem className={`rounded-xl border ${borders[status]}`}>
@@ -56,8 +81,54 @@ export default function WaveSection({
         <span className="ml-auto">
           {done} / {total} tasks
         </span>
-        <ProgressBar value={percent} className="w-64" />
-        <IconButton label={`More options for ${name}`}>{ellipsisShapes}</IconButton>
+        <ProgressBar value={percent} className="w-64 max-w-full" />
+        <div className="ml-auto flex flex-wrap items-center justify-end gap-3">
+          {running.map((task) => (
+            <div key={task.id} className="flex items-center gap-2">
+              <span role="status" className="flex items-center gap-2 text-sm text-violet-200">
+                <Spinner />
+                Running {task.id}
+              </span>
+              <Button
+                variant="secondary"
+                onClick={() => onStop(task.id)}
+                aria-label={`Stop task ${task.id}`}
+                className="px-4 py-1.5 text-sm"
+              >
+                Stop
+              </Button>
+            </div>
+          ))}
+          {runnable && (
+            <Button
+              variant="secondary"
+              onClick={onRun}
+              disabled={blockedBy !== undefined}
+              aria-label={`Run ${name}`}
+              title={blockedBy}
+              className="px-4 py-1.5 text-sm"
+            >
+              <Icon className="size-4">
+                <path d={playPath} />
+              </Icon>
+              Run Wave
+            </Button>
+          )}
+        </div>
+        {stopped && (
+          <div className="flex w-full flex-wrap items-center justify-end gap-3 text-sm">
+            <p role="alert" className="text-red-300">
+              Task {stopped.id} stopped before finishing. Open it to see the terminal.
+            </p>
+            <Button
+              variant="secondary"
+              onClick={() => onDismiss(stopped.id)}
+              className="px-4 py-1.5"
+            >
+              Dismiss
+            </Button>
+          </div>
+        )}
       </div>
 
       <AnimatePresence initial={false}>
@@ -77,6 +148,9 @@ export default function WaveSection({
                   key={taskStatus}
                   status={taskStatus}
                   tasks={wave.tasks.filter((task) => task.status === taskStatus)}
+                  runOf={runOf}
+                  frozen={frozen}
+                  onOpen={onOpenTask}
                   onToggle={onToggleTask}
                 />
               ))}

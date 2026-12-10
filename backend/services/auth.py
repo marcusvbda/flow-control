@@ -6,7 +6,7 @@ from fastapi import Depends, HTTPException
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 
 # Set by whoever starts the backend (dev.py or the Tauri app).
-TOKEN = os.environ.get("FLOWCONTROL_TOKEN", "")
+TOKEN = os.environ.get("VIBEFLOW_TOKEN", "")
 
 bearer = HTTPBearer(auto_error=False)
 

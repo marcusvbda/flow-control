@@ -1,8 +1,8 @@
 {
   "$schema": "../../node_modules/@tauri-apps/cli/config.schema.json",
-  "productName": "FlowControl",
+  "productName": "VibeFlow",
   "version": "0.1.0",
-  "identifier": "com.flowcontrol.desktop",
+  "identifier": "com.vibeflow.desktop",
   "build": {
     "frontendDist": "../frontend",
     "devUrl": "http://127.0.0.1:5173",
@@ -13,7 +13,7 @@
     "windows": [
       {
         "create": false,
-        "title": "FlowControl",
+        "title": "VibeFlow",
         "width": 800,
         "height": 600,
         "resizable": true,
@@ -42,7 +42,7 @@
       "icons/icon.ico"
     ],
     "externalBin": [
-      "binaries/flowcontrol-backend"
+      "binaries/vibeflow-backend"
     ]
   }
 }

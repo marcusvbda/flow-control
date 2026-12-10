@@ -43,7 +43,7 @@ export default function Finish() {
       navigate('/', { replace: true })
       await queryClient.invalidateQueries({ queryKey: bootstrapKey })
       showToast({
-        title: 'Welcome to FlowControl!',
+        title: 'Welcome to VibeFlow!',
         description: 'Your environment is ready to use.',
       })
     },
@@ -57,7 +57,7 @@ export default function Finish() {
           You're <span className="text-brand">all set!</span>
         </>
       }
-      subtitle="Your FlowControl environment is ready to use."
+      subtitle="Your VibeFlow environment is ready to use."
       footer={
         <>
           <Button variant="secondary" onClick={back} disabled={save.isPending} className="px-6">
@@ -79,7 +79,7 @@ export default function Finish() {
                 <path d="M4.5 16.5c-1.5 1.3-2 5-2 5s3.7-.5 5-2c.7-.8.7-2.1-.1-2.9a2.2 2.2 0 0 0-2.9-.1ZM12 15l-3-3a22 22 0 0 1 2-3.9A12.9 12.9 0 0 1 22 2c0 2.7-.8 7.5-6 11a22.4 22.4 0 0 1-4 2ZM9 12H4s.6-3 2-4c1.6-1.1 5 0 5 0M12 15v5s3-.6 4-2c1.1-1.6 0-5 0-5" />
               </Icon>
             )}
-            {save.isPending ? 'Saving...' : 'Open FlowControl'}
+            {save.isPending ? 'Saving...' : 'Open VibeFlow'}
             {!save.isPending && (
               <Icon>
                 <path d="M5 12h14m-6-6 6 6-6 6" />

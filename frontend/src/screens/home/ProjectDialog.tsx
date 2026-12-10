@@ -62,7 +62,7 @@ function ProjectForm({ project, onClose }: { project: SavedProject | null; onClo
               setName(event.target.value)
               setError(null)
             }}
-            placeholder="FlowControl"
+            placeholder="VibeFlow"
             className="w-full bg-transparent py-2 outline-none placeholder:text-muted/70"
           />
         </div>

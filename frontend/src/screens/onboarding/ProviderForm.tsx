@@ -110,7 +110,7 @@ export default function ProviderForm({
             </label>
             <InfoTip
               id={aliasTipId}
-              text="The command FlowControl runs in the terminal to start this provider, such as claude-work."
+              text="The command VibeFlow runs in the terminal to start this provider, such as claude-work."
             />
           </div>
           <div className={fieldClass}>

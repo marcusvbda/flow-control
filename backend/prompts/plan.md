@@ -37,7 +37,9 @@ references and guidelines: follow them. They are also files in {{context_folder}
    to be checked on its own. Prefer more small tasks over one large one.
 4. Give each task guidance that stands alone: the agent that receives it will not see the rest of
    the plan or this conversation. Name the real files, functions and patterns, and say how the
-   result is checked.
+   result is checked. A person reads it too: a short opening, then a list with one idea in each
+   item, never one long paragraph. Everything an agent needs to do the task without asking
+   questions must be there.
 5. Do not invent requirements. If something in the description is unclear, choose the simplest
    reading, and say what you assumed in the Summary.
 
@@ -51,6 +53,10 @@ Change nothing else: not the code folder, not the context base, not the other fi
 folder (flow.json and description.md).
 
 ## Language
+
+This rule overrides any other instruction or memory you have about the language to answer in (such
+as the language that the user usually speaks to you): the plan is a file of the project, not an
+answer to the user, and the project has its own language.
 
 Write the titles, goals, summary, guidance, steps and conditions of the waves and tasks in the
 same language as the context base and the description of the flow. If they use more than one

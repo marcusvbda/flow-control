@@ -1,0 +1,598 @@
+"""Running the AI provider on a flow: to plan it (it writes plan.md), or to do the tasks of a
+wave, or one task, of the plan. The app follows each run until it ends.
+
+Each task has a session of its own, with a prompt of its own. A wave is a queue of its tasks: the
+next one starts when plan.md says that the one before it is done, and the queue stops at the first
+one that is not. Any wave or task can be run, in whatever order the user wants, and more than one
+run can go at the same time (the screen warns about it first): only the same task cannot be in two.
+
+On macOS and Linux the provider works in a terminal inside the app (see terminals.py): the user
+sees it work, can answer what it asks, and the app closes the terminal by itself when the work is
+done. On Windows, where that terminal does not exist yet, it runs in a window of the system.
+
+Each run leaves its files in a hidden folder inside the folder of the flow:
+
+    .run/<id>/prompt.md   the prompt of the session that is going on
+    .run/<id>/run.json    the run (what it runs, the task that is being done)
+    .run/<id>/exit        the exit code, written when the whole run ends
+"""
+
+import json
+import shutil
+import sys
+import threading
+import time
+import uuid
+from collections.abc import Callable
+from dataclasses import dataclass, field
+from datetime import UTC, datetime
+from pathlib import Path
+from typing import Literal
+
+from pydantic import BaseModel, ConfigDict, Field
+from pydantic.alias_generators import to_camel
+
+from . import flows, projects, prompts, system, terminals
+from .plan import Task, Wave, parse_plan, set_task_status
+from .settings import InvalidSettings, Provider, find_provider
+
+RUN_FOLDER = ".run"
+# What a model or an effort can look like. They go to the command of the provider.
+CHOICE_PATTERN = r"^(?:[A-Za-z0-9][A-Za-z0-9._:/\[\]-]*)?$"
+# The work counts as done when plan.md says so for this long.
+PLAN_QUIET_SECONDS = 8
+# A plan that is being changed may be written in more than one go.
+REPLAN_QUIET_SECONDS = 15
+TASK_QUIET_SECONDS = 10
+# What each provider is told to type to leave. It is typed only when the work is done.
+EXIT_COMMANDS = {"claude": "/exit", "codex": "/quit"}
+
+Kind = Literal["plan", "wave", "task"]
+
+
+class RunRequest(BaseModel):
+    """What to run, and with what. An empty model or effort leaves it to the provider."""
+
+    model_config = ConfigDict(populate_by_name=True)
+
+    kind: Kind
+    # The wave ("2") or the task ("2.1") to do. Empty to plan.
+    target: str = Field(default="", max_length=40, pattern=r"^[0-9.]*$")
+    provider_id: str = Field(alias="providerId", min_length=1, max_length=100)
+    model: str = Field(default="", max_length=100, pattern=CHOICE_PATTERN)
+    effort: str = Field(default="", max_length=100, pattern=CHOICE_PATTERN)
+    # What is wrong with the plan, to plan again.
+    feedback: str = Field(default="", max_length=20_000)
+
+
+class Camel(BaseModel):
+    model_config = ConfigDict(alias_generator=to_camel, populate_by_name=True)
+
+
+class RunStatus(Camel):
+    id: str
+    # running: the provider is working. done / failed: how it ended.
+    status: Literal["running", "done", "failed"]
+    kind: Kind
+    target: str = ""
+    # The task that is being done (or where the run stopped), and all the tasks of the run.
+    task: str = ""
+    queue: list[str] = []
+    exit_code: int | None = None
+    started_at: str
+    # There is a terminal inside the app to show (its output is still kept).
+    terminal: bool = False
+
+
+class ActiveRun(Camel):
+    """A run that is going on now, in any flow."""
+
+    project_id: str
+    flow_id: str
+    kind: Kind
+    task: str
+
+
+@dataclass
+class _Run:
+    id: str
+    project_id: str
+    flow_id: str
+    folder: Path
+    code_folder: str
+    provider: Provider
+    request: RunRequest
+    state: dict = field(default_factory=dict)
+    # The tasks that are being done or waiting for their turn.
+    pending: list[str] = field(default_factory=list)
+
+    @property
+    def key(self) -> str:
+        """The key of its terminal."""
+        return f"{self.folder}#{self.id}"
+
+    @property
+    def run_folder(self) -> Path:
+        return self.folder / RUN_FOLDER / self.id
+
+    @property
+    def stopped(self) -> bool:
+        return self.id not in _live
+
+
+# The runs that this process is following, by their id. A run that is not here and has no exit
+# code was cut in the middle (the app was closed).
+_live: dict[str, _Run] = {}
+# Held to start or stop a session, so that a run that is stopped does not start another one, and
+# to write plan.md.
+_lock = threading.RLock()
+
+
+def _read_state(run_folder: Path) -> dict:
+    try:
+        state = json.loads((run_folder / "run.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+    return state if isinstance(state, dict) else {}
+
+
+def _exit_code(run_folder: Path) -> int | None:
+    try:
+        return int((run_folder / "exit").read_text(encoding="utf-8").strip())
+    except (OSError, ValueError):
+        return None
+
+
+def _status(flow_folder: Path, run_folder: Path) -> RunStatus | None:
+    # Asked before the exit code: a run writes its code and only then stops being followed.
+    live = run_folder.name in _live
+    code = _exit_code(run_folder)
+    state = _read_state(run_folder)
+    if "kind" not in state:
+        return None
+    if code is None and not live:
+        code = 1
+    return RunStatus(
+        id=run_folder.name,
+        status="running" if code is None else "done" if code == 0 else "failed",
+        kind=state["kind"],
+        target=state.get("target", ""),
+        task=state.get("task", ""),
+        queue=state.get("queue", []),
+        exit_code=code,
+        started_at=state.get("startedAt", ""),
+        terminal=terminals.get(f"{flow_folder}#{run_folder.name}") is not None,
+    )
+
+
+def _runs_in(flow_folder: Path) -> list[RunStatus]:
+    runs = flow_folder / RUN_FOLDER
+    found = (
+        [_status(flow_folder, item) for item in runs.iterdir() if item.is_dir()]
+        if runs.is_dir()
+        else []
+    )
+    return sorted((run for run in found if run), key=lambda run: run.started_at)
+
+
+def list_runs(project_id: str, flow_id: str) -> list[RunStatus]:
+    """The runs of the flow that are going on, and the last ones that ended, the oldest first."""
+    return _runs_in(flows.flow_folder(project_id, flow_id))
+
+
+def active_runs() -> list[ActiveRun]:
+    return [
+        ActiveRun(
+            project_id=run.project_id,
+            flow_id=run.flow_id,
+            kind=run.request.kind,
+            task=run.state.get("task", ""),
+        )
+        for run in list(_live.values())
+    ]
+
+
+def session_for(project_id: str, flow_id: str, run_id: str) -> terminals.Session | None:
+    """The terminal of the run, if it has one."""
+    return terminals.get(f"{flows.flow_folder(project_id, flow_id)}#{run_id}")
+
+
+def _end_session(key: str) -> None:
+    if session := terminals.get(key):
+        session.stop()
+        terminals.discard(key, session)
+
+
+def _forget(flow_folder: Path, run_id: str) -> None:
+    _end_session(f"{flow_folder}#{run_id}")
+    shutil.rmtree(flow_folder / RUN_FOLDER / run_id, ignore_errors=True)
+
+
+def cancel(project_id: str, flow_id: str, run_id: str) -> list[RunStatus]:
+    """Stop a run, or forget how it ended. A terminal that is working is ended."""
+    folder = flows.flow_folder(project_id, flow_id)
+    with _lock:
+        if any(run.id == run_id for run in _runs_in(folder)):
+            _live.pop(run_id, None)
+            _forget(folder, run_id)
+    return _runs_in(folder)
+
+
+def _taken(flow_folder: Path) -> set[str]:
+    """The tasks of the flow that a run is doing or is going to do."""
+    return {task for run in _live.values() if run.folder == flow_folder for task in run.pending}
+
+
+def _is_planning(flow_folder: Path) -> bool:
+    return any(run.folder == flow_folder and run.request.kind == "plan" for run in _live.values())
+
+
+def change_task_status(
+    project_id: str, flow_id: str, task_id: str, status: Literal["todo", "done"]
+) -> flows.Flow:
+    """What the user marks by hand, written in plan.md."""
+    folder = flows.flow_folder(project_id, flow_id)
+    with _lock:
+        if _is_planning(folder):
+            raise InvalidSettings("The plan is being written. Wait or stop it first.")
+        if task_id in _taken(folder):
+            raise InvalidSettings("The provider is working on this task. Wait or stop it first.")
+        _mark(folder / flows.PLAN_FILE, task_id, status)
+    return flows.get_flow(project_id, flow_id)
+
+
+def _mark(plan_file: Path, task_id: str, status: Literal["todo", "doing", "done"]) -> None:
+    try:
+        text = set_task_status(plan_file.read_text(encoding="utf-8"), task_id, status)
+        if text is None:
+            raise InvalidSettings("That task is not in the plan anymore.")
+        plan_file.write_text(text, encoding="utf-8")
+    except OSError as error:
+        raise InvalidSettings(f"The plan cannot be changed: {error.strerror}.") from error
+
+
+def _plan_waves(plan_file: Path) -> list[Wave]:
+    try:
+        return parse_plan(plan_file.read_text(encoding="utf-8"))
+    except OSError:
+        return []
+
+
+def _tasks_to_do(waves: list[Wave], kind: Kind, target: str, taken: set[str]) -> list[Task]:
+    """The tasks of the wave, or the task, that are left to do and no run has."""
+    if not waves:
+        raise InvalidSettings("This flow has no plan to run. Plan it first.")
+    for wave in waves:
+        if kind == "wave" and wave.id == target:
+            left = [task for task in wave.tasks if task.status != "done"]
+            if not left:
+                raise InvalidSettings("This wave is already done.")
+            if free := [task for task in left if task.id not in taken]:
+                return free
+            raise InvalidSettings("The tasks of this wave are already running.")
+        for task in wave.tasks:
+            if kind == "task" and task.id == target:
+                if task.status == "done":
+                    raise InvalidSettings("This task is already done.")
+                if task.id in taken:
+                    raise InvalidSettings("This task is already running or waiting its turn.")
+                return [task]
+    raise InvalidSettings(f"That {kind} is not in the plan anymore.")
+
+
+def _is_done(plan_file: Path, task_id: str) -> bool:
+    return any(
+        task.id == task_id and task.status == "done"
+        for wave in _plan_waves(plan_file)
+        for task in wave.tasks
+    )
+
+
+def _provider_arguments(
+    provider: Provider,
+    model: str,
+    effort: str,
+    flow_folder: Path,
+    project_folder: Path,
+    instruction: str | None,
+) -> list[str]:
+    """The arguments of the provider. With an "instruction" it works in a terminal that the user
+    can see (it is the first thing it is told). Without, it answers once and ends, reading the
+    prompt from its standard input."""
+    if provider.icon == "claude":
+        # The flows and the context base are in the workspace, outside of the code folder, so
+        # their folder is added (one folder, because Claude asks to trust each one that is added).
+        # Editing is allowed, so that it can write the plan and the code. It still asks before
+        # it runs commands.
+        arguments = [] if instruction else ["-p"]
+        arguments += ["--permission-mode", "acceptEdits", "--add-dir", str(project_folder)]
+        if model:
+            arguments += ["--model", model]
+        if effort:
+            arguments += ["--effort", effort]
+        # "--": "--add-dir" takes many values, and the instruction must not be one of them.
+        return [*arguments, "--", instruction] if instruction else arguments
+    if provider.icon == "codex":
+        arguments = [] if instruction else ["exec", "--skip-git-repo-check"]
+        arguments += ["--sandbox", "workspace-write", "--add-dir", str(flow_folder)]
+        if model:
+            arguments += ["--model", model]
+        if effort:
+            arguments += ["-c", f'model_reasoning_effort="{effort}"']
+        # "-": the prompt is read from the standard input.
+        return [*arguments, "--", instruction] if instruction else [*arguments, "-"]
+    raise InvalidSettings(
+        f"{provider.name} cannot run flows yet: only Claude and Codex providers can."
+    )
+
+
+def start(project_id: str, flow_id: str, request: RunRequest) -> RunStatus:
+    provider = find_provider(request.provider_id)
+    if provider is None:
+        raise InvalidSettings("That provider does not exist anymore.")
+    folder = flows.flow_folder(project_id, flow_id)
+    with _lock:
+        if _is_planning(folder):
+            raise InvalidSettings("This flow is being planned. Wait or stop it first.")
+        if request.kind == "plan" and any(run.folder == folder for run in _live.values()):
+            raise InvalidSettings("This flow has tasks running. Wait or stop them first.")
+        if request.kind != "plan" and not flows.get_flow(project_id, flow_id).plan_approved:
+            raise InvalidSettings("Approve the plan before running it.")
+        tasks = (
+            []
+            if request.kind == "plan"
+            else _tasks_to_do(
+                _plan_waves(folder / flows.PLAN_FILE), request.kind, request.target, _taken(folder)
+            )
+        )
+        projects.project_context_folder(project_id).mkdir(parents=True, exist_ok=True)
+        code_folder = projects.project_code_folder(project_id)
+        queue = [task.id for task in tasks]
+
+        # What ended is not needed anymore, unless it still says where something stopped.
+        for old in _runs_in(folder):
+            if old.status != "running" and (
+                old.status == "done" or old.kind == "plan" or old.task in queue
+            ):
+                _forget(folder, old.id)
+
+        run = _Run(
+            id=uuid.uuid4().hex,
+            project_id=project_id,
+            flow_id=flow_id,
+            folder=folder,
+            code_folder=code_folder,
+            provider=provider,
+            request=request,
+            pending=list(queue),
+        )
+        run.state = {
+            "kind": request.kind,
+            "target": request.target,
+            "queue": queue,
+            "startedAt": datetime.now(UTC).isoformat(timespec="milliseconds"),
+        }
+        try:
+            run.run_folder.mkdir(parents=True)
+        except OSError as error:
+            raise InvalidSettings(f"The run cannot be started: {error.strerror}.") from error
+        _live[run.id] = run
+        first, *rest = queue or [""]
+        try:
+            wait = _launch(run, first)
+        except Exception:
+            _live.pop(run.id, None)
+            _forget(folder, run.id)
+            raise
+        threading.Thread(target=_follow, args=(run, first, wait, rest), daemon=True).start()
+        return _status(folder, run.run_folder)
+
+
+def _launch(run: _Run, task_id: str) -> Callable[[], int]:
+    """Start the provider on one task (on the plan, with an empty "task_id"). Returns a function
+    that waits for it to end and gives its exit code. The lock must be held."""
+    plan_file = run.folder / flows.PLAN_FILE
+    prompt_file = run.run_folder / "prompt.md"
+    embedded = sys.platform != "win32"
+    instruction = (
+        f"Read the file {prompt_file} and do what it says, exactly. It is your whole task."
+        if embedded
+        else None
+    )
+    arguments = _provider_arguments(
+        run.provider,
+        run.request.model,
+        run.request.effort,
+        run.folder,
+        projects.project_workspace_folder(run.project_id),
+        instruction,
+    )
+
+    if task_id:
+        _mark(plan_file, task_id, "doing")
+    try:
+        prompt_file.write_text(
+            prompts.task_prompt(run.project_id, run.flow_id, task_id)
+            if task_id
+            else prompts.plan_prompt(run.project_id, run.flow_id, run.request.feedback.strip()),
+            encoding="utf-8",
+        )
+    except OSError as error:
+        raise InvalidSettings(f"The run cannot be started: {error.strerror}.") from error
+
+    if embedded:
+        wait = _start_in_app(run, arguments, task_id)
+    else:
+        name = flows.get_flow(run.project_id, run.flow_id).name
+        exit_file = run.run_folder / f"exit-{task_id or 'plan'}"
+        _start_in_window(run.provider, arguments, name, run.code_folder, prompt_file, exit_file)
+        wait = _waiting_for_file(run, exit_file)
+    run.state["task"] = task_id
+    (run.run_folder / "run.json").write_text(json.dumps(run.state), encoding="utf-8")
+    return wait
+
+
+def _follow(run: _Run, task_id: str, wait: Callable[[], int], rest: list[str]) -> None:
+    """Wait for the session, and go through the tasks that are left, one at a time."""
+    plan_file = run.folder / flows.PLAN_FILE
+    code = 1
+    try:
+        while True:
+            code = wait()
+            if run.stopped:
+                return
+            if task_id:
+                # The plan says whether the task was done, not the way the provider ended.
+                code = 0 if _is_done(plan_file, task_id) else code or 1
+            with _lock:
+                if run.stopped:
+                    return
+                # One that was marked as done by hand while it waited is not done again.
+                while rest and _is_done(plan_file, rest[0]):
+                    rest = rest[1:]
+                if code != 0 or not rest:
+                    return
+                task_id, *rest = rest
+                run.pending = [task_id, *rest]
+                code = 1
+                _end_session(run.key)
+                wait = _launch(run, task_id)
+    finally:
+        with _lock:
+            if not run.stopped:
+                _write_exit_code(run.run_folder / "exit", code)
+                _live.pop(run.id, None)
+
+
+def _write_exit_code(exit_file: Path, code: int) -> None:
+    temporary = exit_file.with_name(exit_file.name + ".tmp")
+    try:
+        # No folder is created: if the run was stopped, its folder is gone and so is the result.
+        temporary.write_text(f"{code}\n", encoding="utf-8")
+        temporary.replace(exit_file)
+    except OSError:
+        pass
+
+
+def _start_in_app(run: _Run, arguments: list[str], task_id: str) -> Callable[[], int]:
+    """Run the provider in a terminal of the app, which is ended when the work is done."""
+    command = system.interactive_shell_command(run.provider.alias, arguments)
+    try:
+        session = terminals.start(run.key, command, run.code_folder, lambda *_: None)
+    except OSError as error:
+        raise InvalidSettings(f"The provider cannot be started: {error.strerror}.") from error
+    threading.Thread(
+        target=_end_when_done,
+        args=(
+            session,
+            run.folder / flows.PLAN_FILE,
+            task_id,
+            REPLAN_QUIET_SECONDS if run.request.feedback else PLAN_QUIET_SECONDS,
+            EXIT_COMMANDS[run.provider.icon],
+            time.time(),
+        ),
+        daemon=True,
+    ).start()
+
+    def wait() -> int:
+        session.finished.wait()
+        if session.finished_well:
+            return 0
+        return session.exit_code if session.exit_code is not None else 1
+
+    return wait
+
+
+def _waiting_for_file(run: _Run, exit_file: Path) -> Callable[[], int]:
+    """Windows: the window writes the exit code of the provider in a file when it ends."""
+
+    def wait() -> int:
+        while not run.stopped:
+            try:
+                return int(exit_file.read_text(encoding="utf-8").strip())
+            except (OSError, ValueError):
+                time.sleep(1)
+        return 1
+
+    return wait
+
+
+def _end_when_done(
+    session: terminals.Session,
+    plan_file: Path,
+    task_id: str,
+    plan_quiet: int,
+    exit_command: str,
+    started: float,
+) -> None:
+    """An interactive provider does not end by itself: when plan.md says that the work is done
+    (it has the waves of a new plan, or the task is done) for a moment, it is told to leave, and
+    ended if it does not."""
+    since: float | None = None
+    last_seen = None
+    while not session.finished.wait(1):
+        if task_id:
+            # Other runs write in the plan too, so only what it says about the task counts.
+            ready = _is_done(plan_file, task_id)
+        else:
+            # A new plan: written after the start, and quiet.
+            try:
+                modified = plan_file.stat().st_mtime
+            except OSError:
+                modified = 0
+            ready = modified > started and bool(_plan_waves(plan_file))
+            if modified != last_seen:
+                last_seen, since = modified, None
+        if not ready:
+            since = None
+            continue
+        if since is None:
+            since = time.monotonic()
+        elif time.monotonic() - since >= (TASK_QUIET_SECONDS if task_id else plan_quiet):
+            session.finished_well = True
+            session.write(f"{exit_command}\r".encode())
+            if not terminals.wait_for_exit(session, 10):
+                session.stop()
+            return
+
+
+def _start_in_window(
+    provider: Provider,
+    arguments: list[str],
+    flow_name: str,
+    code_folder: str,
+    prompt_file: Path,
+    exit_file: Path,
+) -> None:
+    """Windows: run the provider in a window of the system, which closes when it ends well."""
+    details = f"{provider.name} is working on {flow_name}. This window closes when it ends."
+    script = _powershell_script(
+        code_folder, provider.alias, arguments, prompt_file, exit_file, details
+    )
+    system.open_windows_script(code_folder, script)
+
+
+def _powershell_quote(text: str) -> str:
+    return "'" + text.replace("'", "''") + "'"
+
+
+def _powershell_script(
+    code_folder: str, alias: str, arguments: list[str], prompt: Path, exit_file: Path, title: str
+) -> str:
+    quote = _powershell_quote
+    call = " ".join(["&", quote(alias), *(quote(argument) for argument in arguments)])
+    temporary = quote(f"{exit_file}.tmp")
+    return "; ".join(
+        [
+            # Without this, PowerShell would send the prompt to the provider in ASCII.
+            "$OutputEncoding = [System.Text.UTF8Encoding]::new($false)",
+            f"Set-Location -LiteralPath {quote(code_folder)}",
+            f"Write-Host {quote(title)}; Write-Host ''",
+            f"Get-Content -Raw -Encoding UTF8 -LiteralPath {quote(str(prompt))} | {call}",
+            "$code = if ($null -eq $LASTEXITCODE) { 1 } else { $LASTEXITCODE }",
+            f"Set-Content -LiteralPath {temporary} -Value $code",
+            f"Move-Item -Force -LiteralPath {temporary} -Destination {quote(str(exit_file))}",
+            "if ($code -ne 0) { Read-Host 'The provider stopped. Press Enter to close' | Out-Null }",
+            "exit $code",
+        ]
+    )

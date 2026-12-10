@@ -1,6 +1,6 @@
-import IconButton from '../../components/IconButton'
-import Icon, { circleShapes, plusPath, progressCircleShapes } from '../../components/Icon'
+import Icon, { circleShapes, progressCircleShapes } from '../../components/Icon'
 import type { Task, TaskStatus } from '../../services/flows'
+import type { TaskRun } from './progress'
 import TaskCard from './TaskCard'
 
 const columns = {
@@ -28,10 +28,16 @@ const columns = {
 export default function TaskColumn({
   status,
   tasks,
+  runOf,
+  frozen,
+  onOpen,
   onToggle,
 }: {
   status: TaskStatus
   tasks: Task[]
+  runOf: (taskId: string) => TaskRun
+  frozen: boolean
+  onOpen: (taskId: string) => void
   onToggle: (taskId: string, done: boolean) => void
 }) {
   const column = columns[status]
@@ -45,15 +51,18 @@ export default function TaskColumn({
         <Icon className={`size-6 ${column.iconClass}`}>{column.icon}</Icon>
         <h3 className="font-semibold">{column.label}</h3>
         <span className="rounded-full bg-line px-2.5 text-sm">{tasks.length}</span>
-        <span className="ml-auto">
-          <IconButton label={`Add a task to ${column.label}`}>
-            <path d={plusPath} />
-          </IconButton>
-        </span>
       </header>
       <ul className="flex flex-col gap-3">
         {tasks.map((task) => (
-          <TaskCard key={task.id} task={task} onToggle={(done) => onToggle(task.id, done)} />
+          <TaskCard
+            key={task.id}
+            task={task}
+            run={runOf(task.id)}
+            // While a run has the task, the plan is its to write.
+            locked={frozen || ['running', 'queued'].includes(runOf(task.id) ?? '')}
+            onOpen={() => onOpen(task.id)}
+            onToggle={(done) => onToggle(task.id, done)}
+          />
         ))}
       </ul>
     </section>

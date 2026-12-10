@@ -106,7 +106,7 @@ export default function Home() {
       <ConfirmDialog
         open={deleting !== null}
         title={`Delete ${deleting?.name ?? 'project'}?`}
-        description="The project is removed from FlowControl. Your project folder and its flows stay on your disk."
+        description="The project is removed from VibeFlow. Your project folder and its flows stay on your disk."
         confirmLabel="Yes, delete"
         pendingLabel="Deleting..."
         pending={remove.isPending}

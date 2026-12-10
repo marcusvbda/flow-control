@@ -1,3 +1,4 @@
+import BrandName from './BrandName'
 import Icon, { layersShapes } from './Icon'
 
 export default function Logo() {
@@ -5,7 +6,7 @@ export default function Logo() {
     <div className="flex items-center gap-3 text-xl font-semibold">
       <Icon className="size-8 text-brand">{layersShapes}</Icon>
       <span className="hidden sm:inline">
-        Flow<span className="text-brand">Control</span>
+        <BrandName />
       </span>
     </div>
   )

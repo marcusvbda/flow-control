@@ -8,7 +8,7 @@ import sys
 from pathlib import Path
 
 PICK_PROMPT = "Choose your workspace folder"
-WORKSPACE_NAME = "FlowControl"
+WORKSPACE_NAME = "VibeFlow"
 
 
 class PickerUnavailable(Exception):
@@ -138,10 +138,10 @@ def _pick_windows(start: Path | None) -> str:
         "Add-Type -AssemblyName System.Windows.Forms;"
         "$d = New-Object System.Windows.Forms.FolderBrowserDialog;"
         f"$d.Description = '{PICK_PROMPT}';"
-        "if ($env:FLOWCONTROL_PICK_START) { $d.SelectedPath = $env:FLOWCONTROL_PICK_START };"
+        "if ($env:VIBEFLOW_PICK_START) { $d.SelectedPath = $env:VIBEFLOW_PICK_START };"
         "if ($d.ShowDialog() -eq 'OK') { [Console]::Out.Write($d.SelectedPath) }"
     )
-    env = {**os.environ, "FLOWCONTROL_PICK_START": str(start) if start else ""}
+    env = {**os.environ, "VIBEFLOW_PICK_START": str(start) if start else ""}
     return _run(["powershell", "-NoProfile", "-STA", "-Command", script], env)
 
 
@@ -181,7 +181,7 @@ def _ask_shell(alias: str) -> subprocess.CompletedProcess[str] | None:
             "-NoLogo",
             "-Command",
             (
-                "if (Get-Command -Name $env:FLOWCONTROL_ALIAS -ErrorAction SilentlyContinue)"
+                "if (Get-Command -Name $env:VIBEFLOW_ALIAS -ErrorAction SilentlyContinue)"
                 " { exit 0 } else { exit 1 }"
             ),
         ]
@@ -190,7 +190,7 @@ def _ask_shell(alias: str) -> subprocess.CompletedProcess[str] | None:
         # In fish "$1" does not exist and "type" is how to ask. The others share "command -v".
         script = "type -q -- $argv[1]" if Path(shell).name == "fish" else 'command -v -- "$1"'
         # "-l -i": login and interactive, like a new terminal window. Aliases need the second one.
-        command = [shell, "-l", "-i", "-c", script, "flowcontrol", alias]
+        command = [shell, "-l", "-i", "-c", script, "vibeflow", alias]
     try:
         result = subprocess.run(
             command,
@@ -198,7 +198,7 @@ def _ask_shell(alias: str) -> subprocess.CompletedProcess[str] | None:
             capture_output=True,
             text=True,
             errors="replace",
-            env={**os.environ, "FLOWCONTROL_ALIAS": alias},
+            env={**os.environ, "VIBEFLOW_ALIAS": alias},
             timeout=ALIAS_CHECK_TIMEOUT,
             check=False,
         )
@@ -224,7 +224,7 @@ def alias_output(alias: str, arguments: str, timeout: int = 60) -> str:
             "powershell",
             "-NoLogo",
             "-Command",
-            f'Invoke-Expression "$env:FLOWCONTROL_ALIAS {arguments}"',
+            f'Invoke-Expression "$env:VIBEFLOW_ALIAS {arguments}"',
         ]
     else:
         shell = os.environ.get("SHELL") or ("/bin/zsh" if sys.platform == "darwin" else "/bin/bash")
@@ -232,7 +232,7 @@ def alias_output(alias: str, arguments: str, timeout: int = 60) -> str:
         script = (
             f"eval $argv[1] {arguments}" if Path(shell).name == "fish" else f'eval "$1 {arguments}"'
         )
-        command = [shell, "-l", "-i", "-c", script, "flowcontrol", alias]
+        command = [shell, "-l", "-i", "-c", script, "vibeflow", alias]
     try:
         result = subprocess.run(
             command,
@@ -240,7 +240,7 @@ def alias_output(alias: str, arguments: str, timeout: int = 60) -> str:
             capture_output=True,
             text=True,
             errors="replace",
-            env={**os.environ, "FLOWCONTROL_ALIAS": alias},
+            env={**os.environ, "VIBEFLOW_ALIAS": alias},
             timeout=timeout,
             check=False,
         )
@@ -293,6 +293,15 @@ def _windows_command(alias: str | None, folder: str | None, which=shutil.which) 
     return shell
 
 
+def _linux_launch(run: list[str], which=shutil.which) -> list[str] | None:
+    """The command that opens the first terminal that is installed and runs "run" in it.
+    None if there is none."""
+    for name, flags in LINUX_TERMINALS:
+        if terminal := which(name):
+            return [terminal, *flags, *run]
+    return None
+
+
 def _linux_command(
     alias: str | None, folder: str | None, shell: str, which=shutil.which
 ) -> list[str] | None:
@@ -304,10 +313,7 @@ def _linux_command(
     line = _shell_line(alias, folder)
     # Runs the line, then stays in the shell so that the window does not close.
     run = [shell, "-i", "-c", f"{line}; exec {shlex.quote(shell)}"] if line else [shell, "-i"]
-    for name, flags in LINUX_TERMINALS:
-        if terminal := which(name):
-            return [terminal, *flags, *run]
-    return None
+    return _linux_launch(run, which)
 
 
 def open_terminal(alias: str | None = None, folder: str | None = None) -> None:
@@ -366,3 +372,32 @@ def _open_macos_terminal(line: str) -> None:
         ) from error
     if result.returncode != 0:
         raise TerminalUnavailable("The terminal could not be opened.")
+
+
+def interactive_shell_command(alias: str, arguments: list[str]) -> list[str]:
+    """The command that runs the alias with the arguments in the interactive shell of the user,
+    so that the alias works as it does in their terminal. Not for Windows.
+
+    The arguments go as arguments of the shell, never inside the script text, so that nothing
+    that they hold (spaces, quotes, "$") is ever run or changed.
+    """
+    shell = os.environ.get("SHELL") or ("/bin/zsh" if sys.platform == "darwin" else "/bin/bash")
+    if Path(shell).name == "fish":
+        script = "eval $argv[1] (string escape -- $argv[2..-1])"
+    else:
+        script = 'eval "$0 \\"\\$@\\""'
+    return [shell, "-l", "-i", "-c", script, alias, *arguments]
+
+
+def open_windows_script(folder: str, script: str) -> None:
+    """Open a terminal window on Windows that runs a PowerShell script (the text of it: a file
+    would be blocked by the execution policy of many PCs). The script is written by this
+    program. Raises TerminalUnavailable if no window can be opened."""
+    command = ["powershell", "-NoLogo", "-Command", script]
+    if shutil.which("wt"):
+        command = ["wt", "-d", folder, *command]
+    try:
+        flags = 0 if command[0] == "wt" else subprocess.CREATE_NEW_CONSOLE
+        subprocess.Popen(command, cwd=folder, creationflags=flags)
+    except OSError as error:
+        raise TerminalUnavailable("The terminal could not be opened.") from error

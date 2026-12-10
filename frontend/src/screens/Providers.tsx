@@ -181,7 +181,7 @@ export default function Providers() {
       <ConfirmDialog
         open={deleting !== null}
         title={`Delete ${deleting?.name ?? 'provider'}?`}
-        description="The provider is removed from FlowControl. The alias itself stays in your terminal, only FlowControl stops using it."
+        description="The provider is removed from VibeFlow. The alias itself stays in your terminal, only VibeFlow stops using it."
         confirmLabel="Yes, delete"
         pendingLabel="Deleting..."
         pending={save.isPending}

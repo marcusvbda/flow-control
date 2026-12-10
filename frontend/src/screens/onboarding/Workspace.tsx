@@ -15,7 +15,7 @@ interface TreeItem {
 
 // Example of what is created inside the workspace.
 const tree: TreeItem = {
-  name: 'flowcontrol/',
+  name: 'vibeflow/',
   children: [
     {
       name: 'projects/',
@@ -84,7 +84,7 @@ export default function Workspace() {
           Choose your <span className="text-brand">Workspace</span>
         </>
       }
-      subtitle="Select the folder where FlowControl will store your projects, flows and files."
+      subtitle="Select the folder where VibeFlow will store your projects, flows and files."
       footer={
         <>
           <Button variant="secondary" onClick={back} className="px-6">
@@ -158,7 +158,7 @@ export default function Workspace() {
           <div>
             <h2 className="text-lg font-semibold">What is a Workspace?</h2>
             <p className="mt-2 max-w-md leading-relaxed text-muted">
-              It's the base folder where FlowControl will organize your data, including projects,
+              It's the base folder where VibeFlow will organize your data, including projects,
               flows, tasks and Markdown files.
             </p>
           </div>

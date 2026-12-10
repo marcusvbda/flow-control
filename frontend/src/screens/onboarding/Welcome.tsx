@@ -1,3 +1,4 @@
+import BrandName from '../../components/BrandName'
 import type { ReactNode } from 'react'
 import Button from '../../components/Button'
 import Icon, { folderPath, layersShapes } from '../../components/Icon'
@@ -30,7 +31,7 @@ export default function Welcome() {
       icon={layersShapes}
       title={
         <>
-          Welcome to <span className="text-brand">FlowControl</span>
+          Welcome to <BrandName />
         </>
       }
       subtitle="Let's set up your environment in a few simple steps."

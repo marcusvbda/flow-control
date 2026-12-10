@@ -1,18 +1,32 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useToastStore } from '../stores/toast'
 import { api, apiJson } from './backend'
 
 export type TaskStatus = 'todo' | 'doing' | 'done'
 
+export interface Step {
+  text: string
+  done: boolean
+}
+
 export interface Task {
+  // Its place in the plan, such as "1.2" (the second task of the first wave).
   id: string
   title: string
   tags: string[]
   status: TaskStatus
+  // How much of the task is done, from 0 to 100.
+  progress: number
+  // Markdown: what to do, with what is needed to do it.
+  guidance: string
+  steps: Step[]
+  doneWhen: string[]
 }
 
 export interface Wave {
   id: string
   title: string
+  goal: string
   tasks: Task[]
 }
 
@@ -23,6 +37,11 @@ export interface Flow {
   // Markdown.
   description: string
   waves: Wave[]
+  // When the plan was written. A new value means that the waves changed.
+  planUpdatedAt: string | null
+  // Which plan this is, and whether the user approved it. Nothing runs before that.
+  planVersion: string | null
+  planApproved: boolean
   createdAt: string
   updatedAt: string
 }
@@ -52,6 +71,22 @@ export function useFlow(projectId: string, flowId: string) {
   })
 }
 
+// The plan as it is written. "updatedAt" is in the key, so that a new plan is read again.
+export function usePlanDocument(
+  projectId: string,
+  flowId: string,
+  updatedAt: string | null,
+  enabled: boolean,
+) {
+  return useQuery({
+    queryKey: ['plan', projectId, flowId, updatedAt],
+    queryFn: () =>
+      api<{ markdown: string }>(`${flowsUrl(projectId)}/${encodeURIComponent(flowId)}/plan`),
+    enabled,
+    placeholderData: keepPreviousData,
+  })
+}
+
 // Creates a flow, or changes the one with "id". The list is loaded again, so it shows the change.
 export function useSaveFlow(projectId: string) {
   const queryClient = useQueryClient()
@@ -66,6 +101,43 @@ export function useSaveFlow(projectId: string) {
       queryClient.setQueryData(flowKey(projectId, flow.id), flow)
       return queryClient.invalidateQueries({ queryKey: flowsKey(projectId), exact: true })
     },
+  })
+}
+
+// Approves the plan that the user read: its waves and tasks can then run.
+export function useApprovePlan(projectId: string, flowId: string) {
+  const queryClient = useQueryClient()
+  const showToast = useToastStore((state) => state.show)
+  return useMutation({
+    mutationFn: (version: string) =>
+      apiJson<Flow>(`${flowsUrl(projectId)}/${encodeURIComponent(flowId)}/plan/approval`, 'POST', {
+        version,
+      }),
+    onSuccess: (flow) => queryClient.setQueryData(flowKey(projectId, flowId), flow),
+    onError: (error) => {
+      showToast({ tone: 'error', title: 'Could not approve the plan', description: error.message })
+      return queryClient.invalidateQueries({ queryKey: flowKey(projectId, flowId) })
+    },
+  })
+}
+
+// Marks a task as done, or sends it back to To Do. It is written in the plan of the flow.
+export function useSetTaskStatus(projectId: string, flowId: string) {
+  const queryClient = useQueryClient()
+  const showToast = useToastStore((state) => state.show)
+  return useMutation({
+    mutationFn: ({ taskId, done }: { taskId: string; done: boolean }) =>
+      apiJson<Flow>(
+        `${flowsUrl(projectId)}/${encodeURIComponent(flowId)}/tasks/${encodeURIComponent(taskId)}`,
+        'PATCH',
+        { status: done ? 'done' : 'todo' },
+      ),
+    onSuccess: (flow) => {
+      queryClient.setQueryData(flowKey(projectId, flowId), flow)
+      return queryClient.invalidateQueries({ queryKey: flowsKey(projectId), exact: true })
+    },
+    onError: (error) =>
+      showToast({ tone: 'error', title: 'Could not change the task', description: error.message }),
   })
 }
 

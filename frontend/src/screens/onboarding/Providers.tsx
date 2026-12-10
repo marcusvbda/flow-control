@@ -169,7 +169,7 @@ export default function Providers() {
             others.
           </p>
           <p className="leading-relaxed text-muted">
-            The alias is the command you will use when FlowControl executes tasks.
+            The alias is the command you will use when VibeFlow executes tasks.
           </p>
           <div className="mt-1 rounded-lg border border-line bg-canvas p-3 text-sm">
             <p className="text-muted">Example:</p>

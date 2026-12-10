@@ -9,14 +9,18 @@ import Settings from './screens/Settings'
 import Onboarding from './screens/onboarding'
 import { useBootstrap } from './services/bootstrap'
 import Loading from './components/Loading'
+import BackendError from './components/BackendError'
 import Toaster from './components/Toaster'
 
 export default function App() {
-  const { isPending, data } = useBootstrap()
+  const { isPending, isFetching, error, data, refetch } = useBootstrap()
 
   const showOnboarding = Boolean(!data?.workspaceDir)
 
-  const phase = isPending ? 'loading' : showOnboarding ? 'onboarding' : 'app'
+  // Not being able to read the settings is not the same as not having them.
+  const failed = error !== null && data === undefined
+
+  const phase = isPending ? 'loading' : failed ? 'error' : showOnboarding ? 'onboarding' : 'app'
 
   return (
     <MotionConfig reducedMotion="user">
@@ -30,6 +34,12 @@ export default function App() {
         >
           {phase === 'loading' ? (
             <Loading className="h-dvh" />
+          ) : phase === 'error' ? (
+            <BackendError
+              message={error?.message ?? ''}
+              retrying={isFetching}
+              onRetry={() => void refetch()}
+            />
           ) : phase === 'onboarding' ? (
             <Onboarding />
           ) : (

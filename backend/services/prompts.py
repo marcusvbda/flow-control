@@ -8,6 +8,7 @@ import re
 from pathlib import Path
 
 from . import context, flows, projects
+from .plan import Task, Wave
 
 PROMPTS_FOLDER = Path(__file__).resolve().parent.parent / "prompts"
 PLACEHOLDER = re.compile(r"\{\{(\w+)\}\}")
@@ -34,25 +35,74 @@ def _context_base(project_id: str) -> str:
     )
 
 
-def plan_prompt(project_id: str, flow_id: str) -> str:
-    """The prompt that asks the AI to split a flow into waves of tasks and to write the plan."""
+def _common_values(project_id: str, flow_id: str) -> dict[str, str]:
+    """What every prompt says: the project, the flow and the context base."""
     project = projects.get_project(project_id)
     flow = flows.get_flow(project_id, flow_id)
     folder = flows.flow_folder(project_id, flow_id)
-    # The default content of the plan: the same shape for every flow.
-    plan_template = _render("plan-template", {"flow_name": flow.name})
+    return {
+        "project_name": project["name"],
+        "project_folder": projects.project_code_folder(project_id),
+        "project_description": project.get("description", "").strip(),
+        "flow_name": flow.name,
+        "flow_folder": str(folder),
+        "flow_description": flow.description.strip(),
+        "context_folder": str(projects.project_context_folder(project_id)),
+        "context_base": _context_base(project_id),
+        "plan_file": str(folder / flows.PLAN_FILE),
+    }
+
+
+def _outline(waves: list[Wave], task_id: str) -> str:
+    """The whole plan in short, with where the task is."""
+    blocks = []
+    for wave in waves:
+        lines = [f"Wave {wave.id}: {wave.title}"]
+        if wave.goal:
+            lines.append(f"Goal: {wave.goal}")
+        for task in wave.tasks:
+            mark = (
+                "your task" if task.id == task_id else "done" if task.status == "done" else "todo"
+            )
+            lines.append(f"- [{mark}] Task {task.id}: {task.title}")
+        blocks.append("\n".join(lines))
+    return "\n\n".join(blocks)
+
+
+def _task_text(task: Task) -> str:
+    parts = [f"### Task {task.id}: {task.title}"]
+    if task.guidance:
+        parts.append(f"**Guidance**\n\n{task.guidance}")
+    if task.steps:
+        steps = "\n".join(f"- [{'x' if step.done else ' '}] {step.text}" for step in task.steps)
+        parts.append(f"**Steps**\n\n{steps}")
+    if task.done_when:
+        conditions = "\n".join(f"- {condition}" for condition in task.done_when)
+        parts.append(f"**Done when**\n\n{conditions}")
+    return "\n\n".join(parts)
+
+
+def task_prompt(project_id: str, flow_id: str, task_id: str) -> str:
+    """The prompt that asks the AI to do one task of the plan. It stands alone: what the project
+    is, where the task is in the plan and what has to be done."""
+    waves = flows.get_flow(project_id, flow_id).waves
+    task = next(task for wave in waves for task in wave.tasks if task.id == task_id)
+    values = _common_values(project_id, flow_id)
     return _render(
-        "plan",
-        {
-            "project_name": project["name"],
-            "project_folder": projects.project_code_folder(project_id),
-            "project_description": project.get("description", "").strip(),
-            "flow_name": flow.name,
-            "flow_folder": str(folder),
-            "flow_description": flow.description.strip(),
-            "context_folder": str(projects.project_context_folder(project_id)),
-            "context_base": _context_base(project_id),
-            "plan_file": str(folder / flows.PLAN_FILE),
-            "plan_template": plan_template.strip(),
-        },
+        "task", {**values, "outline": _outline(waves, task_id), "task": _task_text(task)}
     )
+
+
+def plan_prompt(project_id: str, flow_id: str, feedback: str = "") -> str:
+    """The prompt that asks the AI to split a flow into waves of tasks and to write the plan. With
+    "feedback", it asks to change the plan that is there, as the user says."""
+    values = _common_values(project_id, flow_id)
+    # The default content of the plan: the same shape for every flow.
+    template = _render("plan-template", {"flow_name": values["flow_name"]})
+    prompt = _render("plan", {**values, "plan_template": template.strip()})
+    plan_file = flows.flow_folder(project_id, flow_id) / flows.PLAN_FILE
+    if not feedback or not plan_file.is_file():
+        return prompt
+    current = plan_file.read_text(encoding="utf-8").strip()
+    replan = _render("replan", {"feedback": feedback, "current_plan": current})
+    return f"{prompt.strip()}\n\n{replan}"
