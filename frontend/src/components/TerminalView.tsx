@@ -54,7 +54,7 @@ export default function TerminalView({
     const terminal = new Terminal({
       cursorBlink: true,
       fontFamily: 'ui-monospace, SFMono-Regular, Menlo, Consolas, monospace',
-      fontSize: 13,
+      fontSize: 12,
       scrollback: 5000,
       theme: { background: '#0d0e13', foreground: '#e6e6eb', cursor: '#9870fb' },
     })
