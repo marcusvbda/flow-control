@@ -14,6 +14,7 @@ import os
 import re
 import signal
 import subprocess
+import sys
 import threading
 import time
 from collections.abc import Callable
@@ -117,12 +118,14 @@ class _UnixPty:
             os.close(self._master)
         return code
 
-    def stop(self) -> None:
+    def stop(self, hang_up: bool = False) -> None:
         # The shell of the terminal is interactive, so it puts the provider in a group of its own
         # and a signal to the group of the shell would not reach it. The tree is taken first:
         # once the shell is gone, what it started is not its child anymore.
         pids = _process_tree(self._process.pid)
-        _send_signal(pids, signal.SIGTERM)
+        # "hang_up" is what closing the window of a terminal does, which an interactive shell
+        # obeys, unlike SIGTERM.
+        _send_signal(pids, signal.SIGHUP if hang_up else signal.SIGTERM)
         threading.Thread(target=self._kill_later, args=(pids,), daemon=True).start()
 
     def _kill_later(self, pids: list[int]) -> None:
@@ -167,7 +170,7 @@ class _WindowsPty:
             self._process.close(force=True)
         return 1 if code is None else code
 
-    def stop(self) -> None:
+    def stop(self, hang_up: bool = False) -> None:
         # "/T": with everything that it started. "/F": a console program has no gentler way.
         subprocess.run(
             ["taskkill", "/T", "/F", "/PID", str(self._process.pid)],
@@ -192,6 +195,8 @@ class Session:
     # The provider says that it needs the user by printing a notification (Codex does).
     notifies: bool = False
     notified: bool = False
+    # A shell that the user opened. Its size does not say how wide the next provider should start.
+    is_shell: bool = False
     rows: int = field(default_factory=lambda: _last_size[0])
     cols: int = field(default_factory=lambda: _last_size[1])
     # When it printed the last time. None while it printed nothing.
@@ -292,7 +297,8 @@ class Session:
         global _last_size
         if not self.finished.is_set():
             self.rows, self.cols = max(rows, 1), max(cols, 1)
-            _last_size = (self.rows, self.cols)
+            if not self.is_shell:
+                _last_size = (self.rows, self.cols)
             self.terminal.resize(self.rows, self.cols)
 
     def repaint(self) -> None:
@@ -311,9 +317,9 @@ class Session:
         timer.start()
 
     def stop(self) -> None:
-        """End the provider and everything that it started."""
+        """End the program of the terminal and everything that it started."""
         if not self.finished.is_set():
-            self.terminal.stop()
+            self.terminal.stop(hang_up=self.is_shell)
 
 
 def _process_tree(root: int) -> list[int]:
@@ -364,12 +370,21 @@ def discard(key: str, session: Session) -> None:
             del _sessions[key]
 
 
-def start(key: str, argv: list[str], cwd: str, on_exit: Callable[[Session, int], None]) -> Session:
+def start(
+    key: str,
+    argv: list[str],
+    cwd: str,
+    on_exit: Callable[[Session, int], None],
+    is_shell: bool = False,
+) -> Session:
     """Run "argv" in a new terminal, in "cwd", under "key". Raises OSError if it cannot."""
     env = {k: v for k, v in os.environ.items() if k not in PRIVATE_VARIABLES}
     env.update(TERM="xterm-256color", COLORTERM="truecolor")
+    # An app opened from the Finder has no locale, and the shell would not show accents.
+    if sys.platform == "darwin" and not any(env.get(k) for k in ("LANG", "LC_ALL", "LC_CTYPE")):
+        env["LC_CTYPE"] = "UTF-8"
     terminal = (_WindowsPty if os.name == "nt" else _UnixPty)(argv, cwd, env)
-    session = Session(terminal=terminal, on_exit=on_exit)
+    session = Session(terminal=terminal, on_exit=on_exit, is_shell=is_shell)
     with _registry_lock:
         _sessions[key] = session
     threading.Thread(target=session._read_loop, daemon=True).start()

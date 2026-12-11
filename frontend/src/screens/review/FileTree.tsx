@@ -1,16 +1,19 @@
 import { useState } from 'react'
 import Button from '../../components/Button'
 import Icon, {
+  checkCirclePath,
   checkPath,
   chevronDownPath,
   chevronRightPath,
   codePath,
   documentShapes,
   folderPath,
+  searchShapes,
 } from '../../components/Icon'
 import SearchInput from '../../components/SearchInput'
 import { useDebouncedValue } from '../../hooks/useDebouncedValue'
 import type { ReviewFile } from '../../services/review'
+import EmptyState from '../../components/EmptyState'
 
 interface Folder {
   name: string
@@ -296,15 +299,27 @@ export default function FileTree({
       <ul className="flex max-h-80 min-h-0 flex-col gap-1 overflow-x-hidden overflow-y-auto @4xl:max-h-none">
         {children(tree, 0)}
       </ul>
-      {shown.length === 0 && (
-        <p className="text-sm text-muted">
-          {query
-            ? 'No files found.'
-            : view === 'pending'
-              ? 'All files are viewed.'
-              : 'No viewed files yet.'}
-        </p>
-      )}
+      {shown.length === 0 &&
+        (query ? (
+          <EmptyState
+            compact
+            icon={searchShapes}
+            title={`No file matches "${search.trim()}"`}
+            action={
+              <Button variant="secondary" onClick={() => setSearch('')} className="px-4 py-1.5">
+                Clear search
+              </Button>
+            }
+          />
+        ) : view === 'pending' ? (
+          <EmptyState compact icon={<path d={checkCirclePath} />} title="All files are viewed">
+            Choose "Viewed" or "All" to see them again.
+          </EmptyState>
+        ) : (
+          <EmptyState compact icon={documentShapes} title="No viewed files yet">
+            A file shows up here when you mark it as viewed.
+          </EmptyState>
+        ))}
     </section>
   )
 }

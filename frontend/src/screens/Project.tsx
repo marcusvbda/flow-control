@@ -7,7 +7,13 @@ import Loading from '../components/Loading'
 import ProjectActions from '../components/ProjectActions'
 import Breadcrumb from '../components/Breadcrumb'
 import Button from '../components/Button'
-import Icon, { folderPath, plusPath } from '../components/Icon'
+import Icon, {
+  checkCirclePath,
+  folderPath,
+  nodesShapes,
+  plusPath,
+  searchShapes,
+} from '../components/Icon'
 import IconTile from '../components/IconTile'
 import ProjectInfo from '../components/ProjectInfo'
 import SearchInput from '../components/SearchInput'
@@ -19,11 +25,12 @@ import DeleteFlowDialog from './project/DeleteFlowDialog'
 import FlowCard from './project/FlowCard'
 import FlowDialog from './project/FlowDialog'
 import RunAction from './project/RunAction'
+import EmptyState from '../components/EmptyState'
 
 // The two tabs of the list of flows, and what each one says when it has none.
 const tabs = [
-  { id: 'open', label: 'Open', empty: 'No open flows.' },
-  { id: 'completed', label: 'Completed', empty: 'No completed flows yet.' },
+  { id: 'open', label: 'Open' },
+  { id: 'completed', label: 'Completed' },
 ] as const
 
 function ProjectView({ project, workspaceDir }: { project: SavedProject; workspaceDir: string }) {
@@ -46,6 +53,12 @@ function ProjectView({ project, workspaceDir }: { project: SavedProject; workspa
     completed: found.filter((flow) => flow.approved),
   }
   const flows = byTab[tab]
+
+  function newFlow() {
+    // A new flow is an open one: it is seen there when it is saved.
+    setTab('open')
+    setDialog({ flow: null })
+  }
 
   return (
     <PageShell
@@ -85,14 +98,7 @@ function ProjectView({ project, workspaceDir }: { project: SavedProject; workspa
           placeholder="Search flows..."
           className="min-w-0 flex-1 basis-56 sm:max-w-sm"
         />
-        <Button
-          className="ml-auto px-5"
-          onClick={() => {
-            // A new flow is an open one: it is seen there when it is saved.
-            setTab('open')
-            setDialog({ flow: null })
-          }}
-        >
+        <Button className="ml-auto px-5" onClick={newFlow}>
           <Icon>
             <path d={plusPath} />
           </Icon>
@@ -126,9 +132,40 @@ function ProjectView({ project, workspaceDir }: { project: SavedProject; workspa
           Could not load the flows: {error.message}
         </p>
       ) : flows.length === 0 ? (
-        <p className="py-10 text-center text-muted">
-          {query ? 'No flows found.' : tabs.find((item) => item.id === tab)?.empty}
-        </p>
+        query ? (
+          <EmptyState
+            icon={searchShapes}
+            title={`No ${tab} flow matches "${search.trim()}"`}
+            action={
+              <Button variant="secondary" onClick={() => setSearch('')} className="px-5 py-2.5">
+                Clear search
+              </Button>
+            }
+          >
+            Try another name, or look in the other tab.
+          </EmptyState>
+        ) : tab === 'completed' ? (
+          <EmptyState icon={<path d={checkCirclePath} />} title="No completed flows yet">
+            A flow is completed when all its tasks are done and you approve the changes.
+          </EmptyState>
+        ) : (
+          <EmptyState
+            icon={nodesShapes}
+            title={data?.length ? 'No open flows' : 'No flows yet'}
+            action={
+              <Button onClick={newFlow} className="px-5 py-2.5">
+                <Icon className="size-4">
+                  <path d={plusPath} />
+                </Icon>
+                {data?.length ? 'New Flow' : 'Create your first flow'}
+              </Button>
+            }
+          >
+            {data?.length
+              ? 'Every flow of this project is completed. Start the next one.'
+              : 'A flow is one thing you want built: describe it, plan it and run its tasks.'}
+          </EmptyState>
+        )
       ) : (
         // "key": each tab is a list of its own, which appears again when it is chosen.
         <MotionList key={tab} className="flex flex-col gap-4">

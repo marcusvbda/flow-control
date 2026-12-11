@@ -1,9 +1,10 @@
 import ActionMenu from '../../components/ActionMenu'
 import Button from '../../components/Button'
-import Icon, { codePath, copyShapes, messagePath } from '../../components/Icon'
+import Icon, { codePath, copyShapes, documentShapes, messagePath } from '../../components/Icon'
 import Loading from '../../components/Loading'
 import { useFileDiff, type ReviewFile } from '../../services/review'
 import { highlight } from './highlight'
+import EmptyState from '../../components/EmptyState'
 
 const rows = {
   add: { sign: '+', background: 'bg-emerald-500/15', mark: 'text-emerald-300' },
@@ -94,9 +95,17 @@ export default function DiffView({
       ) : !diff ? (
         <Loading className="py-10" />
       ) : diff.binary ? (
-        <p className="p-4 text-muted">Binary file: its content cannot be shown.</p>
+        <div className="p-4">
+          <EmptyState compact icon={documentShapes} title="Binary file">
+            Its content cannot be shown.
+          </EmptyState>
+        </div>
       ) : diff.lines.length === 0 ? (
-        <p className="p-4 text-muted">There is no line to show: the file is empty.</p>
+        <div className="p-4">
+          <EmptyState compact icon={documentShapes} title="Empty file">
+            There is no line to show.
+          </EmptyState>
+        </div>
       ) : (
         // Long lines wrap: nothing scrolls sideways.
         <div className="py-2 font-mono text-[0.8rem] leading-5">

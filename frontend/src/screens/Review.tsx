@@ -24,7 +24,7 @@ import ProgressBar from '../components/ProgressBar'
 import ProjectActions from '../components/ProjectActions'
 import { useBootstrap, type SavedProject } from '../services/bootstrap'
 import { useFlow, type Flow } from '../services/flows'
-import { useOpenProjectTerminal } from '../services/projects'
+import { useOpenShell } from '../services/shells'
 import { useApproveChanges, useMarkReviewed, useReview } from '../services/review'
 import { useRuns } from '../services/run'
 import { useChangesStore } from '../stores/changes'
@@ -32,6 +32,7 @@ import { flowStats } from './flow/progress'
 import DiffView from './review/DiffView'
 import FileTree from './review/FileTree'
 import ChangeRequests, { emptyChange } from './review/ChangeRequests'
+import EmptyState from '../components/EmptyState'
 
 const pill = 'inline-flex items-center gap-2 rounded-lg border px-3 py-1.5 text-sm font-medium'
 const green = 'border-emerald-400/40 bg-emerald-400/10 text-emerald-300'
@@ -42,7 +43,7 @@ function ReviewView({ project, flow }: { project: SavedProject; flow: Flow }) {
   const { data: runs = [] } = useRuns(project.id, flow.id)
   const markReviewed = useMarkReviewed(project.id, flow.id)
   const approve = useApproveChanges(project.id, flow.id)
-  const openTerminal = useOpenProjectTerminal(project.id)
+  const openShell = useOpenShell()
   const [selected, setSelected] = useState('')
   const [approving, setApproving] = useState(false)
   // The window of change requests, and what is being written in it.
@@ -201,8 +202,8 @@ function ReviewView({ project, flow }: { project: SavedProject; flow: Flow }) {
         </span>
         <Button
           variant="secondary"
-          onClick={() => openTerminal.mutate()}
-          disabled={openTerminal.isPending}
+          onClick={() => openShell.mutate({ projectId: project.id })}
+          disabled={openShell.isPending}
           className="ml-auto px-4! py-1.5! text-sm"
         >
           <Icon className="size-4">
@@ -212,7 +213,8 @@ function ReviewView({ project, flow }: { project: SavedProject; flow: Flow }) {
         </Button>
       </div>
 
-      {review?.notice && (
+      {/* With nothing to list, the empty state says it. */}
+      {review?.notice && files.length > 0 && (
         <p className="rounded-xl border border-line px-4 py-3 text-muted">{review.notice}</p>
       )}
 
@@ -222,12 +224,32 @@ function ReviewView({ project, flow }: { project: SavedProject; flow: Flow }) {
         <p role="alert" className="py-10 text-center text-red-400">
           Could not load the changes: {error.message}
         </p>
+      ) : files.length === 0 ? (
+        <EmptyState
+          icon={<path d={codePath} />}
+          title={review?.notice ? 'No changes to show' : 'No file changed yet'}
+          action={
+            <Button variant="secondary" onClick={() => navigate(flowPath)} className="px-5 py-2.5">
+              <Icon className="size-4">
+                <path d={arrowLeftPath} />
+              </Icon>
+              Back to Flow
+            </Button>
+          }
+        >
+          {review?.notice ??
+            (running
+              ? 'What the tasks change shows up here while they work.'
+              : stats.finished
+                ? 'The tasks of this flow did not change any file.'
+                : 'Run the tasks of this flow: what they change shows up here to be reviewed.')}
+        </EmptyState>
       ) : (
         file && (
           <div className="@container min-w-0">
             <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] items-start gap-4 @4xl:grid-cols-[20rem_minmax(0,1fr)]">
               {/* Beside the diff, the list stays in view while a long file scrolls. */}
-              <div className="flex min-w-0 flex-col @4xl:sticky @4xl:top-28 @4xl:max-h-[calc(100dvh-8rem)]">
+              <div className="flex min-w-0 flex-col @4xl:sticky @4xl:top-28 @4xl:max-h-[calc(100dvh-8rem-var(--dock-height,0px))]">
                 <FileTree
                   files={files}
                   selected={file.path}

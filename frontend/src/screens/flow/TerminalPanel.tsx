@@ -2,7 +2,7 @@ import { motion } from 'motion/react'
 import { useState } from 'react'
 import Icon, { chevronDownPath } from '../../components/Icon'
 import StatusDot, { type DotStatus } from '../../components/StatusDot'
-import TerminalView from './TerminalView'
+import TerminalView, { runTerminalPath } from '../../components/TerminalView'
 
 const PANEL_HEIGHT = 352
 
@@ -67,7 +67,7 @@ export default function TerminalPanel({
         aria-hidden={minimized}
       >
         <div style={{ height: PANEL_HEIGHT }} className="min-w-0 px-3 pb-3">
-          <TerminalView projectId={projectId} flowId={flowId} runId={runId} className="h-full" />
+          <TerminalView path={runTerminalPath(projectId, flowId, runId)} className="h-full" />
         </div>
       </motion.div>
     </section>

@@ -8,6 +8,7 @@ import { useContextItems, useDeleteContextItem, type ContextItem } from '../../s
 import { useToastStore } from '../../stores/toast'
 import ContextDialog from './ContextDialog'
 import { summary } from './summary'
+import EmptyState from '../../components/EmptyState'
 
 // What every flow of the project needs to know: information, references, decisions, guidelines.
 // Each item is a markdown file in the context folder of the project.
@@ -71,7 +72,22 @@ export default function ContextBase({ projectId }: { projectId: string }) {
           Could not load the context base: {error.message}
         </p>
       ) : items.length === 0 ? (
-        <p className="text-muted">Nothing here yet. Add the first item to the context base.</p>
+        <EmptyState
+          compact
+          icon={documentShapes}
+          title="No context yet"
+          action={
+            <Button
+              variant="secondary"
+              onClick={() => setDialog({ item: null })}
+              className="px-4 py-1.5 text-sm"
+            >
+              Add the first item
+            </Button>
+          }
+        >
+          Notes that every flow should know, such as decisions, references and guidelines.
+        </EmptyState>
       ) : (
         <ul className="grid grid-cols-[repeat(auto-fill,minmax(min(16rem,100%),1fr))] gap-3">
           {items.map((item) => (

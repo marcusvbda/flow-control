@@ -9,8 +9,8 @@
 	<string>VibeFlow works on the projects that you add from your Desktop.</string>
 	<key>NSDownloadsFolderUsageDescription</key>
 	<string>VibeFlow works on the projects that you add from Downloads.</string>
-	<!-- For "Open in Terminal". -->
+	<!-- For the AI tools and the terminals of the app, when they control another app. -->
 	<key>NSAppleEventsUsageDescription</key>
-	<string>VibeFlow opens a Terminal window in the folder of your project.</string>
+	<string>A tool running in VibeFlow wants to control another app.</string>
 </dict>
 </plist>

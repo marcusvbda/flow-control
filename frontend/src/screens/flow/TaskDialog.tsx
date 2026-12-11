@@ -6,6 +6,8 @@ import Modal from '../../components/Modal'
 import ProgressBar from '../../components/ProgressBar'
 import type { Task } from '../../services/flows'
 import { readableGuidance } from './readableGuidance'
+import { documentShapes } from '../../components/Icon'
+import EmptyState from '../../components/EmptyState'
 
 const statuses = {
   todo: { label: 'To Do', style: 'bg-line' },
@@ -75,7 +77,9 @@ function Details({ task }: { task: Task }) {
             </Section>
           )}
           {!task.guidance && task.steps.length === 0 && task.doneWhen.length === 0 && (
-            <p className="text-muted">The plan has no details for this task.</p>
+            <EmptyState compact icon={documentShapes} title="No details">
+              The plan has no details for this task.
+            </EmptyState>
           )}
         </div>
       </Collapsible>

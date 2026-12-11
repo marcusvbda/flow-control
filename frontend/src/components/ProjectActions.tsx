@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react'
-import { useOpenProjectTerminal } from '../services/projects'
+import { useOpenShell } from '../services/shells'
 import Button from './Button'
 import Icon, { terminalPath } from './Icon'
 
@@ -12,7 +12,7 @@ export default function ProjectActions({
   // More actions, shown before the terminal one.
   children?: ReactNode
 }) {
-  const openTerminal = useOpenProjectTerminal(projectId)
+  const openShell = useOpenShell()
 
   return (
     // "ml-auto": at the right, also when a long breadcrumb sends the buttons to a line of their own.
@@ -20,8 +20,8 @@ export default function ProjectActions({
       {children}
       <Button
         variant="secondary"
-        onClick={() => openTerminal.mutate()}
-        disabled={openTerminal.isPending}
+        onClick={() => openShell.mutate({ projectId })}
+        disabled={openShell.isPending}
         className="px-5 py-2.5"
       >
         <Icon>

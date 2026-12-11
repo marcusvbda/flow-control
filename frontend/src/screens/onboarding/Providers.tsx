@@ -6,6 +6,8 @@ import ProviderForm from './ProviderForm'
 import type { Provider } from './schemas'
 import StepLayout from './StepLayout'
 import { useWizard } from './wizard'
+import { terminalPath } from '../../components/Icon'
+import EmptyState from '../../components/EmptyState'
 
 const iconButtonClass =
   'flex size-8 cursor-pointer items-center justify-center rounded-md text-muted transition hover:bg-line hover:text-white focus-visible:outline-2 focus-visible:outline-brand'
@@ -80,15 +82,9 @@ export default function Providers() {
 
         <div className="lg:col-start-1 lg:row-start-4">
           {data.providers.length === 0 ? (
-            <div className="flex flex-col items-center gap-3 rounded-xl border border-dashed border-muted/40 px-6 py-10 text-center">
-              <span className="flex size-12 items-center justify-center rounded-full bg-brand/15 text-brand">
-                <ProviderIcon icon="claude" className="size-6" />
-              </span>
-              <div>
-                <p className="font-semibold">No providers yet</p>
-                <p className="mt-1 text-sm text-muted">Add Claude Code or Codex to continue.</p>
-              </div>
-            </div>
+            <EmptyState compact icon={<path d={terminalPath} />} title="No providers yet">
+              Add Claude Code or Codex to continue.
+            </EmptyState>
           ) : (
             <div className="rounded-xl border border-line bg-surface p-1">
               <table className="w-full text-left">

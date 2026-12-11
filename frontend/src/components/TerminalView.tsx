@@ -2,15 +2,18 @@ import { FitAddon } from '@xterm/addon-fit'
 import { Terminal } from '@xterm/xterm'
 import '@xterm/xterm/css/xterm.css'
 import { useEffect, useRef } from 'react'
-import { useBackendStore } from '../../stores/backend'
+import { useBackendStore } from '../stores/backend'
+
+// Where the terminal of a run is. A run of an action is not of a flow.
+export function runTerminalPath(projectId: string, flowId: string | undefined, runId: string) {
+  const flow = flowId ? `/flows/${encodeURIComponent(flowId)}` : ''
+  return `/api/projects/${encodeURIComponent(projectId)}${flow}/runs/${runId}/terminal`
+}
 
 // What a terminal sends: the server sends bytes of output, and text messages about them.
-function terminalUrl(projectId: string, flowId: string | undefined, runId: string) {
+function terminalUrl(path: string) {
   const { url, token } = useBackendStore.getState()
   const base = (url || window.location.origin).replace(/^http/, 'ws')
-  // A run of an action is not of a flow.
-  const flow = flowId ? `/flows/${encodeURIComponent(flowId)}` : ''
-  const path = `/api/projects/${encodeURIComponent(projectId)}${flow}/runs/${runId}/terminal`
   return `${base}${path}?token=${encodeURIComponent(token ?? '')}`
 }
 
@@ -21,22 +24,28 @@ type Message =
 // not draw its screen again at every step of an animation.
 const RESIZE_DELAY = 120
 
-// The terminal where the provider works, inside the screen. The user sees it work and can answer
-// what it asks. It shows the session that is going on when it appears: give it a new "key" for a
-// new session. It fills the size of "className".
+// A terminal inside the screen: the one where a provider works, which the user sees and can answer,
+// or a shell that the user opened. It shows the session that is going on when it appears: give it a
+// new "key" for a new session. It fills the size of "className".
 export default function TerminalView({
-  projectId,
-  flowId,
-  runId,
+  path,
+  program = 'provider',
+  focusOnReady = true,
+  focusRequest = 0,
   className = '',
 }: {
-  projectId: string
-  flowId?: string
-  runId: string
+  path: string
+  // What runs in it, to say that it ended.
+  program?: 'provider' | 'shell'
+  // Whether the keyboard goes to the terminal when it appears.
+  focusOnReady?: boolean
+  // Each new number above zero sends the keyboard to the terminal.
+  focusRequest?: number
   className?: string
 }) {
   // It has no padding or border: the terminal measures it to know how many columns and rows fit.
   const container = useRef<HTMLDivElement>(null)
+  const xterm = useRef<Terminal>(null)
 
   // One xterm and one WebSocket for as long as it is on the screen. Hiding it loses nothing.
   useEffect(() => {
@@ -52,8 +61,9 @@ export default function TerminalView({
     const fit = new FitAddon()
     terminal.loadAddon(fit)
     terminal.open(element)
+    xterm.current = terminal
 
-    const socket = new WebSocket(terminalUrl(projectId, flowId, runId))
+    const socket = new WebSocket(terminalUrl(path))
     socket.binaryType = 'arraybuffer'
     const send = (message: object) => {
       if (socket.readyState === WebSocket.OPEN) socket.send(JSON.stringify(message))
@@ -101,10 +111,10 @@ export default function TerminalView({
           ready = true
           if (replayed) repaint()
           else resize()
-          terminal.focus()
+          if (focusOnReady) terminal.focus()
         })
       } else if (message.type === 'exit') {
-        terminal.write(`\r\n\x1b[2m[The provider ended with code ${message.code}]\x1b[0m\r\n`)
+        terminal.write(`\r\n\x1b[2m[The ${program} ended with code ${message.code}]\x1b[0m\r\n`)
       }
     }
     const typed = terminal.onData((data) => send({ type: 'input', data }))
@@ -128,8 +138,13 @@ export default function TerminalView({
       typed.dispose()
       socket.close()
       terminal.dispose()
+      xterm.current = null
     }
-  }, [projectId, flowId, runId])
+  }, [path, program, focusOnReady])
+
+  useEffect(() => {
+    if (focusRequest > 0) xterm.current?.focus()
+  }, [focusRequest])
 
   return (
     <div className={`min-w-0 ${className}`}>

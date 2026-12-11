@@ -40,7 +40,7 @@ import ReplanDialog from './flow/ReplanDialog'
 import PlanTerminal from './flow/PlanTerminal'
 import RunSettings from './flow/RunSettings'
 import TaskDialog from './flow/TaskDialog'
-import TerminalView from './flow/TerminalView'
+import TerminalView, { runTerminalPath } from '../components/TerminalView'
 import { useRunChoice } from './flow/useRunChoice'
 import { useWorkingProviders } from './flow/useWorkingProviders'
 import WaveSection from './flow/WaveSection'
@@ -323,9 +323,7 @@ function FlowView({ project, flow }: { project: SavedProject; flow: Flow }) {
       // A new key for each session.
       <TerminalView
         key={`${shown.id}:${shown.task}`}
-        projectId={project.id}
-        flowId={flow.id}
-        runId={shown.id}
+        path={runTerminalPath(project.id, flow.id, shown.id)}
         className="h-[min(26rem,45dvh)] rounded-lg border border-line bg-[#0d0e13] p-2"
       />
     )

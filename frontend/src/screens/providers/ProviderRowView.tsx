@@ -4,7 +4,7 @@ import ProviderIcon from '../../components/ProviderIcon'
 import type { Status } from '../../components/StatusDot'
 import StatusBadge from '../../components/StatusBadge'
 import type { SavedProvider } from '../../services/bootstrap'
-import { useOpenTerminal } from '../../services/providers'
+import { useOpenShell } from '../../services/shells'
 import AliasChip from './AliasChip'
 import UsageCell from './UsageCell'
 
@@ -19,7 +19,7 @@ export default function ProviderRowView({
   onEdit: () => void
   onDelete: () => void
 }) {
-  const openTerminal = useOpenTerminal()
+  const openShell = useOpenShell()
 
   return (
     <tr className="flex flex-wrap items-center gap-x-6 gap-y-3 border-t border-line p-4 first:border-t-0 lg:table-row lg:p-0">
@@ -43,8 +43,8 @@ export default function ProviderRowView({
           <IconButton
             label={`Open terminal with ${provider.alias}`}
             bordered
-            disabled={openTerminal.isPending}
-            onClick={() => openTerminal.mutate(provider.id)}
+            disabled={openShell.isPending}
+            onClick={() => openShell.mutate({ providerId: provider.id })}
           >
             <path d={terminalPath} />
           </IconButton>

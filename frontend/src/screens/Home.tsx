@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import Button from '../components/Button'
 import ConfirmDialog from '../components/ConfirmDialog'
-import Icon, { folderPath, plusPath } from '../components/Icon'
+import Icon, { folderPath, plusPath, searchShapes } from '../components/Icon'
 import { MotionList } from '../components/motion'
 import PageShell from '../components/PageShell'
 import PageHeader from '../components/PageHeader'
@@ -13,6 +13,7 @@ import { useDeleteProject, usePending } from '../services/projects'
 import { useToastStore } from '../stores/toast'
 import ProjectCard from './home/ProjectCard'
 import ProjectDialog from './home/ProjectDialog'
+import EmptyState from '../components/EmptyState'
 
 export default function Home() {
   const { data } = useBootstrap()
@@ -69,21 +70,32 @@ export default function Home() {
       </div>
 
       {projects.length === 0 ? (
-        <div className="flex flex-col items-center gap-3 rounded-xl border border-dashed border-muted/40 px-6 py-14 text-center">
-          <span className="flex size-12 items-center justify-center rounded-full bg-brand/15 text-brand">
-            <Icon className="size-6">
-              <path d={folderPath} />
-            </Icon>
-          </span>
-          <div>
-            <p className="font-semibold">No projects yet</p>
-            <p className="mt-1 text-sm text-muted">
-              Create your first project to start organizing flows.
-            </p>
-          </div>
-        </div>
+        <EmptyState
+          icon={<path d={folderPath} />}
+          title="No projects yet"
+          action={
+            <Button onClick={() => setDialog({ project: null })} className="px-5 py-2.5">
+              <Icon className="size-4">
+                <path d={plusPath} />
+              </Icon>
+              Add your first project
+            </Button>
+          }
+        >
+          A project is a folder of code that you work on. Add one to plan and run flows on it.
+        </EmptyState>
       ) : visible.length === 0 ? (
-        <p className="py-10 text-center text-muted">No projects found.</p>
+        <EmptyState
+          icon={searchShapes}
+          title={`No project matches "${search.trim()}"`}
+          action={
+            <Button variant="secondary" onClick={() => setSearch('')} className="px-5 py-2.5">
+              Clear search
+            </Button>
+          }
+        >
+          Try another name or a word of its description.
+        </EmptyState>
       ) : (
         <MotionList className="flex flex-col gap-4">
           {visible.map((project) => (

@@ -2,7 +2,7 @@ import { useState } from 'react'
 import ActionMenu from '../components/ActionMenu'
 import Button from '../components/Button'
 import ConfirmDialog from '../components/ConfirmDialog'
-import Icon, { boltPath, pencilPath, plusPath, trashPath } from '../components/Icon'
+import Icon, { boltPath, pencilPath, plusPath, searchShapes, trashPath } from '../components/Icon'
 import IconTile from '../components/IconTile'
 import Loading from '../components/Loading'
 import { MotionItem, MotionList } from '../components/motion'
@@ -15,6 +15,7 @@ import { timeAgo } from '../services/time'
 import { useToastStore } from '../stores/toast'
 import ActionDialog from './actions/ActionDialog'
 import { summary } from './project/summary'
+import EmptyState from '../components/EmptyState'
 
 export default function Actions() {
   const { data: items = [], isPending, error } = useSavedActions()
@@ -64,15 +65,21 @@ export default function Actions() {
           Could not load the actions: {error.message}
         </p>
       ) : items.length === 0 ? (
-        <div className="flex flex-col items-center gap-3 rounded-xl border border-dashed border-muted/40 px-6 py-12 text-center">
-          <span className="flex size-12 items-center justify-center rounded-full bg-brand/15 text-brand">
-            <Icon className="size-6">
-              <path d={boltPath} />
-            </Icon>
-          </span>
-          <p className="font-semibold">No actions yet</p>
-          <p className="text-sm text-muted">Create one to run it on your projects.</p>
-        </div>
+        <EmptyState
+          icon={<path d={boltPath} />}
+          title="No actions yet"
+          action={
+            <Button onClick={() => setDialog({ action: null })} className="px-5 py-2.5">
+              <Icon className="size-4">
+                <path d={plusPath} />
+              </Icon>
+              Write your first action
+            </Button>
+          }
+        >
+          An action is an instruction that you write once, such as a review or release notes, and
+          run on any project or flow.
+        </EmptyState>
       ) : (
         <>
           <SearchInput
@@ -81,7 +88,19 @@ export default function Actions() {
             placeholder="Search actions..."
             className="w-full sm:max-w-sm"
           />
-          {found.length === 0 && <p className="py-10 text-center text-muted">No actions found.</p>}
+          {found.length === 0 && (
+            <EmptyState
+              icon={searchShapes}
+              title={`No action matches "${search.trim()}"`}
+              action={
+                <Button variant="secondary" onClick={() => setSearch('')} className="px-5 py-2.5">
+                  Clear search
+                </Button>
+              }
+            >
+              Try another name or a word of its instructions.
+            </EmptyState>
+          )}
           <MotionList className="flex flex-col gap-4">
             {found.map((action) => (
               <MotionItem

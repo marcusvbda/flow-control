@@ -19,6 +19,7 @@ import { useSaveProviders } from '../services/providers'
 import { useToastStore } from '../stores/toast'
 import ProviderDialog from './providers/ProviderDialog'
 import ProviderRowView from './providers/ProviderRowView'
+import EmptyState from '../components/EmptyState'
 
 const headerClass = 'px-4 py-4 font-medium'
 
@@ -114,12 +115,21 @@ export default function Providers() {
       </section>
 
       {providers.length === 0 ? (
-        <div className="flex flex-col items-center gap-3 rounded-xl border border-dashed border-muted/40 px-6 py-12 text-center">
-          <span className="flex size-12 items-center justify-center rounded-full bg-brand/15 text-brand">
-            <ProviderIcon icon="claude" className="size-6" />
-          </span>
-          <p className="font-semibold">No providers yet</p>
-        </div>
+        <EmptyState
+          icon={<path d={terminalPath} />}
+          title="No providers yet"
+          action={
+            <Button onClick={() => setDialog({ provider: null })} className="px-5 py-2.5">
+              <Icon className="size-4">
+                <path d={plusPath} />
+              </Icon>
+              Add your first provider
+            </Button>
+          }
+        >
+          A provider is the Claude Code or Codex command of your computer. Add one to plan and run
+          flows.
+        </EmptyState>
       ) : (
         <div className="rounded-xl border border-line bg-surface/60">
           {/* On a narrow screen each provider is a card, so that nothing scrolls sideways. */}

@@ -1,6 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { api, apiJson } from './backend'
-import { useToastStore } from '../stores/toast'
 import { bootstrapKey } from './bootstrap'
 
 export interface ProjectFields {
@@ -53,19 +52,4 @@ export function useDeleteProject() {
   return useSettingsMutation((id: string) =>
     api(`/api/projects/${encodeURIComponent(id)}`, { method: 'DELETE' }),
   )
-}
-
-// Opens a terminal window in the folder of the project.
-export function useOpenProjectTerminal(projectId: string) {
-  const showToast = useToastStore((state) => state.show)
-  return useMutation({
-    mutationFn: () =>
-      api(`/api/projects/${encodeURIComponent(projectId)}/open-terminal`, { method: 'POST' }),
-    onError: (error) =>
-      showToast({
-        tone: 'error',
-        title: 'Could not open the terminal',
-        description: error.message,
-      }),
-  })
 }

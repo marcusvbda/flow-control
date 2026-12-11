@@ -35,8 +35,8 @@ class AliasCheckResponse(BaseModel):
     works: bool
 
 
-class OpenTerminalResponse(BaseModel):
-    # Also used when it is a window of the system settings that is opened.
+class OpenedResponse(BaseModel):
+    # Whether the window of the system settings was opened.
     opened: bool
 
 
@@ -46,8 +46,8 @@ def list_permissions() -> list[permissions.Permission]:
 
 
 @router.post("/permissions/open-settings")
-def open_permission_settings() -> OpenTerminalResponse:
-    return OpenTerminalResponse(opened=permissions.open_settings())
+def open_permission_settings() -> OpenedResponse:
+    return OpenedResponse(opened=permissions.open_settings())
 
 
 @router.post("/permissions/{permission_id}/request")
@@ -92,16 +92,6 @@ def provider_run_options(provider_id: str) -> run_options.RunOptions:
 @router.put("/run-choice")
 def update_run_choice(choice: RunChoice) -> JsonData:
     return save_run_choice(choice)
-
-
-@router.post("/providers/{provider_id}/open-terminal")
-def open_provider_terminal(provider_id: str) -> OpenTerminalResponse:
-    # Only the alias of a saved provider is run, never a command that came with the request.
-    provider = find_provider(provider_id)
-    if provider is None:
-        raise HTTPException(404, "Provider not found")
-    system.open_terminal(provider.alias)
-    return OpenTerminalResponse(opened=True)
 
 
 @router.post("/reset-settings")

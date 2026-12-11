@@ -1,19 +1,35 @@
+import contextlib
 import os
+from collections.abc import AsyncIterator
 
 from fastapi import APIRouter, Depends, FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
-from backend.routes import actions, context, flows, health, projects, system, terminal
+from backend.routes import actions, context, flows, health, projects, shells, system, terminal
 from backend.services.actions import ActionNotFound
 from backend.services.auth import require_token
 from backend.services.context import ContextItemNotFound
 from backend.services.flows import FlowNotFound
 from backend.services.projects import ProjectNotFound
 from backend.services.settings import InvalidSettings
+from backend.services.shells import ShellNotFound, close_all
 from backend.services.system import PickerUnavailable, TerminalUnavailable
 
-app = FastAPI(title="VibeFlow")
+
+@contextlib.asynccontextmanager
+async def lifespan(_: FastAPI) -> AsyncIterator[None]:
+    yield
+    # The terminals that the user opened do not outlive the app.
+    close_all()
+
+
+app = FastAPI(title="VibeFlow", lifespan=lifespan)
+
+
+@app.exception_handler(ShellNotFound)
+def shell_not_found(_: Request, error: ShellNotFound) -> JSONResponse:
+    return JSONResponse(status_code=404, content={"detail": "Terminal not found"})
 
 
 @app.exception_handler(PickerUnavailable)
@@ -76,6 +92,7 @@ api.include_router(flows.active_router)
 api.include_router(context.router)
 api.include_router(actions.router)
 api.include_router(actions.runs_router)
+api.include_router(shells.router)
 
 app.include_router(api)
 

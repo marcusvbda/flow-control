@@ -11,7 +11,7 @@ export default function Toaster() {
     <div
       role="status"
       aria-live="polite"
-      className="pointer-events-none fixed right-6 bottom-6 z-50 flex w-96 max-w-[calc(100vw-3rem)] flex-col gap-3"
+      className="pointer-events-none fixed right-6 bottom-[calc(var(--dock-height,0px)+1.5rem)] z-50 flex w-96 max-w-[calc(100vw-3rem)] flex-col gap-3"
     >
       <AnimatePresence>
         {toasts.map((toast) => (
