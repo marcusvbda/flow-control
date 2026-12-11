@@ -109,10 +109,24 @@ def _task_text(task: Task) -> str:
     return "\n\n".join(parts)
 
 
-def action_prompt(project_id: str, name: str, content: str, done_file: Path) -> str:
-    """The prompt that asks the AI to carry out an action on the project. "done_file" is what it
-    writes when it ends, so that the app knows."""
+def _action_flow(project_id: str, flow_id: str) -> str:
+    """The flow that an action is run on, with all of its plan: its waves and tasks."""
+    values = _common_values(project_id, flow_id)
+    try:
+        plan = Path(values["plan_file"]).read_text(encoding="utf-8").strip()
+    except OSError:
+        plan = ""
+    values["plan"] = plan or "(This flow has no plan yet.)"
+    return _render("action-flow", values).strip() + "\n\n"
+
+
+def action_prompt(
+    project_id: str, name: str, content: str, done_file: Path, flow_id: str = ""
+) -> str:
+    """The prompt that asks the AI to carry out an action on the project, or on one of its flows
+    ("flow_id"). "done_file" is what it writes when it ends, so that the app knows."""
     values = _project_values(project_id)
+    values["flow"] = _action_flow(project_id, flow_id) if flow_id else ""
     return _render(
         "action",
         {

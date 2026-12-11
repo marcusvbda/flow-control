@@ -7,7 +7,7 @@ import Icon, { arrowRightPath, warningShapes } from './Icon'
 
 // What waits, in the words of the screens.
 function what(run: ActiveRun) {
-  if (run.kind === 'action') return `Action ${run.title}`
+  if (run.kind === 'action') return `Action ${run.title}${run.flowId && ` · ${run.flowId}`}`
   return `${run.task ? `Task ${run.task}` : 'Planning'} · ${run.flowId}`
 }
 

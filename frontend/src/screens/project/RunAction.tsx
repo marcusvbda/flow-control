@@ -38,20 +38,28 @@ interface Draft {
   text: string
 }
 
+// The flow that the actions are run on, from its screen.
+interface ActionFlow {
+  id: string
+  name: string
+}
+
 // Inside the window: what to run, with what, and the terminals of what was run.
 function ActionRunner({
   project,
+  flow,
   draft,
   onDraft,
 }: {
   project: SavedProject
+  flow?: ActionFlow
   draft: Draft
   onDraft: (draft: Draft) => void
 }) {
   const { data: actions = [], isPending, error } = useSavedActions()
-  const { data: runs = [] } = useActionRuns(project.id)
-  const startAction = useStartAction(project.id)
-  const stopRun = useStopActionRun(project.id)
+  const { data: runs = [] } = useActionRuns(project.id, flow?.id)
+  const startAction = useStartAction(project.id, flow?.id)
+  const stopRun = useStopActionRun(project.id, flow?.id)
   const { providers, working, checking, lastRun } = useWorkingProviders()
   const [picked, setPicked] = useState<RunChoice | null>(null)
   const saveRunChoice = useSaveRunChoice()
@@ -184,6 +192,7 @@ function ActionRunner({
             title={`${run.title} · ${run.waiting ? 'Waiting for you' : outcomes[run.status].label}`}
             status={run.waiting ? 'attention' : outcomes[run.status].dot}
             projectId={project.id}
+            flowId={flow?.id}
             runId={run.id}
             running={run.status === 'running'}
             onStop={() => stopRun.mutate(run.id)}
@@ -211,7 +220,7 @@ function ActionRunner({
         open={asking !== null}
         tone="primary"
         title={`Run ${action?.name ?? 'this custom action'}?`}
-        description={`${providerName} will carry out this action on ${project.name}, and may change its code. It may ask for permission in the terminal. Model: ${labelOf(choice.model, options?.models)}. Effort: ${labelOf(choice.effort, options?.efforts)}.`}
+        description={`${providerName} will carry out this action on ${flow ? `${flow.name} of ${project.name}, with the flow and its tasks as context` : project.name}, and may change its code. It may ask for permission in the terminal. Model: ${labelOf(choice.model, options?.models)}. Effort: ${labelOf(choice.effort, options?.efforts)}.`}
         warning={asking?.warning}
         confirmLabel={asking?.warning ? 'Run anyway' : 'Run action'}
         onConfirm={confirmRun}
@@ -221,12 +230,12 @@ function ActionRunner({
   )
 }
 
-// Runs one of the actions of the user on the project, from its screen. What is running goes on
-// when the window is closed, and the button says so.
-export default function RunAction({ project }: { project: SavedProject }) {
+// Runs one of the actions of the user on the project, or on one of its flows, from its screen.
+// What is running goes on when the window is closed, and the button says so.
+export default function RunAction({ project, flow }: { project: SavedProject; flow?: ActionFlow }) {
   const [open, setOpen] = useState(false)
   const [draft, setDraft] = useState<Draft>({ selected: null, text: '' })
-  const { data: runs = [] } = useActionRuns(project.id)
+  const { data: runs = [] } = useActionRuns(project.id, flow?.id)
   const running = runs.filter((run) => run.status === 'running')
   const waiting = running.some((run) => run.waiting)
 
@@ -259,7 +268,7 @@ export default function RunAction({ project }: { project: SavedProject }) {
       </Button>
 
       <Modal open={open} extraWide title="Run action" onClose={() => setOpen(false)}>
-        <ActionRunner project={project} draft={draft} onDraft={setDraft} />
+        <ActionRunner project={project} flow={flow} draft={draft} onDraft={setDraft} />
       </Modal>
     </>
   )

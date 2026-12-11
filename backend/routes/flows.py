@@ -49,6 +49,12 @@ def finish_run(project_id: str, flow_id: str, run_id: str) -> list[runs.RunStatu
     return runs.finish_current(project_id, flow_id, run_id)
 
 
+@router.post("/{flow_id}/actions")
+def start_action(project_id: str, flow_id: str, data: runs.ActionRequest) -> runs.RunStatus:
+    """Run an action on the flow. It is then followed and stopped like the other runs of it."""
+    return runs.start_action(project_id, data, flow_id)
+
+
 class PlanDocument(BaseModel):
     markdown: str
 

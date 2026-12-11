@@ -28,6 +28,7 @@ import { useFinishRun, useRuns, useStartRun, useStopRun, type RunOrder } from '.
 import { useSaveRunChoice, type RunChoice, type RunOptions } from '../services/runOptions'
 import { useBootstrap, type SavedProject } from '../services/bootstrap'
 import { useApprovePlan, useFlow, type Flow } from '../services/flows'
+import RunAction from './project/RunAction'
 import StopAllDialog from './flow/StopAllDialog'
 import { progressOf, waveCode, type TaskRun } from './flow/progress'
 import EmptyWaves from './flow/EmptyWaves'
@@ -123,7 +124,7 @@ function FlowView({ project, flow }: { project: SavedProject; flow: Flow }) {
         ? 'The provider finished, but no plan was found. Try again.'
         : undefined
 
-  const taskRuns = runs.filter((item) => item.kind !== 'plan')
+  const taskRuns = runs.filter((item) => item.kind !== 'plan' && item.kind !== 'action')
   // The run that is doing the task now.
   const runningRun = (taskId: string) =>
     taskRuns.find((item) => item.status === 'running' && item.task === taskId)
@@ -156,7 +157,9 @@ function FlowView({ project, flow }: { project: SavedProject; flow: Flow }) {
         : undefined
 
   // Planning again changes the whole plan file, so nothing else can be running in the flow.
-  const replanBlocked = running || startRun.isPending
+  // An action does not write the plan, so it does not hold it back.
+  const replanBlocked =
+    runs.some((item) => item.status === 'running' && item.kind !== 'action') || startRun.isPending
   // The tasks that a validation added and are still to be done.
   const findings = tasks.some((task) => task.result === 'rejected')
     ? tasks.filter((task) => task.origin && task.status !== 'done').length
@@ -475,6 +478,7 @@ function FlowView({ project, flow }: { project: SavedProject; flow: Flow }) {
             </CollapsibleMarkdown>
           )}
         </div>
+        <RunAction project={project} flow={flow} />
       </header>
 
       {/* Below the description: it is usually long, and it needs the whole width. */}

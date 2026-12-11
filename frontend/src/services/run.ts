@@ -80,34 +80,40 @@ export function useActiveRuns() {
   return useQuery({ queryKey: ['active-runs'], queryFn: fetchActiveRuns, refetchInterval: 3000 })
 }
 
-const actionRunsKey = (projectId: string) => ['action-runs', projectId] as const
+// The actions are run on the project, or on one of its flows ("flowId"). Those of a flow are
+// among its other runs.
+const actionRunsKey = (projectId: string, flowId: string) =>
+  flowId ? runsKey(projectId, flowId) : (['action-runs', projectId] as const)
 
-// How the actions that were run on the project are going.
-export function useActionRuns(projectId: string) {
+// How the actions that were run are going.
+export function useActionRuns(projectId: string, flowId = '') {
   return useQuery({
-    queryKey: actionRunsKey(projectId),
-    queryFn: () => fetchActionRuns(projectId),
+    queryKey: actionRunsKey(projectId, flowId),
+    queryFn: () => (flowId ? fetchRuns(projectId, flowId) : fetchActionRuns(projectId)),
+    select: (runs: RunStatus[]) => runs.filter((run) => run.kind === 'action'),
     refetchInterval: (query) =>
       query.state.data?.some((run) => run.status === 'running') ? 2000 : false,
   })
 }
 
-export function useStartAction(projectId: string) {
+export function useStartAction(projectId: string, flowId = '') {
   const queryClient = useQueryClient()
   const showToast = useToastStore((state) => state.show)
   return useMutation({
     mutationFn: ({ what, choice }: { what: ActionToRun; choice: RunChoice }) =>
-      actions.runAction(projectId, what, choice),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: actionRunsKey(projectId) }),
+      actions.runAction(projectId, flowId, what, choice),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: actionRunsKey(projectId, flowId) }),
     onError: (error) =>
       showToast({ tone: 'error', title: 'Could not start', description: error.message }),
   })
 }
 
-export function useStopActionRun(projectId: string) {
+export function useStopActionRun(projectId: string, flowId = '') {
   const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: (runId: string) => actions.stopAction(projectId, runId),
-    onSuccess: (runs: RunStatus[]) => queryClient.setQueryData(actionRunsKey(projectId), runs),
+    mutationFn: (runId: string) =>
+      flowId ? actions.stop(projectId, flowId, runId) : actions.stopAction(projectId, runId),
+    onSuccess: (runs: RunStatus[]) =>
+      queryClient.setQueryData(actionRunsKey(projectId, flowId), runs),
   })
 }

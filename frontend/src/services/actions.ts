@@ -84,8 +84,13 @@ export const actions = {
     run(projectId, flowId, 'task', taskId, choice),
 
   // Carries out an action that the user wrote, on the project.
-  runAction: (projectId: string, what: ActionToRun, choice: RunChoice) =>
-    apiJson<RunStatus>(actionRunsUrl(projectId), 'POST', { ...what, ...choice }),
+  // Without a flow, on the project. With one, its prompt also has the flow and its tasks.
+  runAction: (projectId: string, flowId: string, what: ActionToRun, choice: RunChoice) =>
+    apiJson<RunStatus>(
+      flowId ? runsUrl(projectId, flowId).replace(/runs$/, 'actions') : actionRunsUrl(projectId),
+      'POST',
+      { ...what, ...choice },
+    ),
 
   stopAction: (projectId: string, runId: string) =>
     api<RunStatus[]>(`${actionRunsUrl(projectId)}/${runId}`, { method: 'DELETE' }),

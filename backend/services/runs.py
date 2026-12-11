@@ -388,11 +388,13 @@ def as_it_runs(project_id: str, flow: flows.Flow) -> flows.Flow:
 
 
 def _stopped_with_error(folder: Path, waves: list[Wave]) -> bool:
-    """Whether the last try to plan failed, or a task that is left stopped with an error and no
-    run has it now."""
+    """Whether the last try to plan or an action failed, or a task that is left stopped with an
+    error and no run has it now."""
     runs = _runs_in(folder)  # The oldest first.
     plans = [run for run in runs if run.kind == "plan"]
     if plans and plans[-1].status == "failed":
+        return True
+    if any(run.kind == "action" and run.status == "failed" for run in runs):
         return True
     taken = {task for run in list(_live.values()) if run.folder == folder for task in run.pending}
     left = {task.id for task in all_tasks(waves) if task.status != "done"} - taken
@@ -452,7 +454,9 @@ def cancel_action(project_id: str, run_id: str) -> list[RunStatus]:
     return _runs_in(folder)
 
 
-def start_action(project_id: str, request: ActionRequest) -> RunStatus:
+def start_action(project_id: str, request: ActionRequest, flow_id: str = "") -> RunStatus:
+    """Run an action on the project, or on one of its flows: the run is then kept with the flow,
+    and its prompt has the flow, its waves and its tasks."""
     provider = find_provider(request.provider_id)
     if provider is None:
         raise InvalidSettings("That provider does not exist anymore.")
@@ -464,17 +468,21 @@ def start_action(project_id: str, request: ActionRequest) -> RunStatus:
     else:
         raise InvalidSettings("Write what the action should do.")
     code_folder = projects.project_code_folder(project_id)
-    folder = projects.project_workspace_folder(project_id)
+    folder = (
+        flows.flow_folder(project_id, flow_id)
+        if flow_id
+        else projects.project_workspace_folder(project_id)
+    )
     with _lock:
-        # What ended is not needed anymore.
+        # The actions that ended are not needed anymore.
         for old in _runs_in(folder):
-            if old.status != "running":
+            if old.kind == "action" and old.status != "running":
                 _forget(folder, old.id)
 
         run = _Run(
             id=uuid.uuid4().hex,
             project_id=project_id,
-            flow_id="",
+            flow_id=flow_id,
             folder=folder,
             code_folder=code_folder,
             provider=provider,
@@ -485,7 +493,7 @@ def start_action(project_id: str, request: ActionRequest) -> RunStatus:
                 effort=request.effort,
             ),
         )
-        run.prompt = prompts.action_prompt(project_id, name, content, run.done_file)
+        run.prompt = prompts.action_prompt(project_id, name, content, run.done_file, flow_id)
         run.state = {
             "kind": "action",
             "title": name,
@@ -719,7 +727,9 @@ def start(project_id: str, flow_id: str, request: RunRequest) -> RunStatus:
     with _lock:
         if _is_planning(folder):
             raise InvalidSettings("This flow is being planned. Wait or stop it first.")
-        if request.kind == "plan" and any(run.folder == folder for run in _live.values()):
+        if request.kind == "plan" and any(
+            run.folder == folder and run.request.kind != "action" for run in _live.values()
+        ):
             raise InvalidSettings("This flow has tasks running. Wait or stop them first.")
         flow = flows.get_flow(project_id, flow_id)
         if request.kind != "plan" and not flow.plan_approved:
@@ -740,7 +750,9 @@ def start(project_id: str, flow_id: str, request: RunRequest) -> RunStatus:
         # What ended is not needed anymore, unless it still says where something stopped.
         for old in _runs_in(folder):
             if old.status != "running" and (
-                old.status == "done" or old.kind == "plan" or old.task in queue
+                old.kind == "plan"
+                or old.task in queue
+                or (old.status == "done" and old.kind != "action")
             ):
                 _forget(folder, old.id)
 
@@ -843,7 +855,9 @@ def _launch(run: _Run, task_id: str) -> Callable[[], int]:
         run.provider,
         run.request.model,
         run.request.effort,
-        run.folder,
+        projects.project_workspace_folder(run.project_id)
+        if run.request.kind == "action"
+        else run.folder,
         run.project_id,
         run.id,
         f"Read the file {prompt_file} and do what it says, exactly. It is your whole task.",
@@ -878,6 +892,8 @@ def _about(run: _Run, ended: bool = False) -> str:
     )
     if run.request.kind == "action":
         what = f"Action {run.state.get('title', '')}"
+        if run.flow_id:
+            what += f" · {run.flow_id}"
     elif run.request.kind == "plan":
         what = f"Planning · {run.flow_id}"
     elif ended and run.request.kind != "task":
