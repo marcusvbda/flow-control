@@ -22,7 +22,7 @@ export default function Layout() {
   return (
     <div data-mac-desktop={macDesktop || undefined} className="flex h-dvh text-white">
       <Sidebar />
-      <div className="flex min-w-0 flex-1 flex-col [[data-mac-desktop]_&]:pt-5">
+      <div className="flex min-w-0 flex-1 flex-col">
         <main
           ref={main}
           className="scroll-minimal min-h-0 flex-1 overflow-x-hidden overflow-y-auto"

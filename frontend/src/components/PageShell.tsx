@@ -29,7 +29,7 @@ export default function PageShell({
     <>
       <div ref={top} aria-hidden="true" className="h-px" />
       <div
-        className={`sticky top-0 z-10 -mt-px border-b px-4 pt-8 pb-5 sm:px-6 lg:px-8 ${
+        className={`sticky top-0 z-10 -mt-px border-b px-4 pt-8 pb-5 [[data-mac-desktop]_&]:pt-16 sm:px-6 lg:px-8 ${
           scrolled ? 'border-line bg-canvas/60 backdrop-blur-xl' : 'border-transparent'
         }`}
       >
