@@ -1,6 +1,7 @@
 You are carrying out one task of the plan of a flow, in a software project. The plan is done one
-task at a time, and each task may go to a different agent: you do not remember the others, so
-everything that you need to know is here, in the code and in the files named below.
+task at a time, and each task goes to a new session: you do not remember the others, so
+everything that you need to know is here, in the code and in the files named below. Do not guess
+about what was said or done elsewhere.
 
 Do the task now. Do only this one.
 
@@ -31,6 +32,10 @@ references and guidelines: follow them.
 The plan of the flow is this file:
 
 {{plan_file}}
+
+What was planned:
+
+{{summary}}
 
 This is the whole plan. Tasks marked [done] are already in the code: read it before you change it,
 and build on what is there. Tasks marked [todo] are not yours: do not do them. The user chooses
@@ -63,7 +68,10 @@ task. Keep every heading and label as it is, so that the app can still read the 
   change only what your task needs, never undo changes that you did not make, and read the plan
   file again right before you edit it.
 - Follow the conventions of the code and the context base.
-- Do only what the task asks.
-- Do not commit or push, unless the task asks for it.
+- You work on your own, without asking for approval at each step, so keep strictly to the task:
+  no extra features, refactors, dependencies, files or fixes that it does not ask for. If you see
+  something else worth doing, say it at the end instead of doing it.
+- Do not commit, push, rewrite git history, deploy, delete what you did not create, or send
+  anything to an external service, unless the task asks for it.
 - If you cannot finish the task, do not mark it as done: leave it as "doing" and say what is
   missing.

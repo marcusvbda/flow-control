@@ -9,7 +9,14 @@ import Breadcrumb from '../components/Breadcrumb'
 import { folderPath, nodesShapes } from '../components/Icon'
 import IconTile from '../components/IconTile'
 import Button from '../components/Button'
-import Icon, { codePath, pencilPath, playPath, trashPath, warningShapes } from '../components/Icon'
+import Icon, {
+  codePath,
+  pencilPath,
+  playPath,
+  sparkleShapes,
+  trashPath,
+  warningShapes,
+} from '../components/Icon'
 import Loading from '../components/Loading'
 import CollapsibleMarkdown from '../components/CollapsibleMarkdown'
 import ConfirmDialog from '../components/ConfirmDialog'
@@ -26,7 +33,7 @@ import NoProvider from './flow/NoProvider'
 import PlanningWaves from './flow/PlanningWaves'
 import PlanReader from './flow/PlanReader'
 import PlanReview from './flow/PlanReview'
-import RejectPlanDialog from './flow/RejectPlanDialog'
+import ReplanDialog from './flow/ReplanDialog'
 import PlanTerminal from './flow/PlanTerminal'
 import RunSettings from './flow/RunSettings'
 import TaskDialog from './flow/TaskDialog'
@@ -112,11 +119,14 @@ function FlowView({ project, flow }: { project: SavedProject; flow: Flow }) {
   // A plan has to be approved before anything of it runs. What is wrong with a rejected one is
   // kept while the plan is the same, so that a try that fails does not lose it.
   const approvePlan = useApprovePlan(project.id, flow.id)
-  const [rejecting, setRejecting] = useState(false)
+  // What is being replanned: all the flow (empty), a wave or a task. The window keeps its target
+  // while it closes.
+  const [replan, setReplan] = useState({ target: '', open: false })
   const [reading, setReading] = useState(false)
   const [deleting, setDeleting] = useState(false)
-  const [notes, setNotes] = useState({ version: '', text: '' })
-  const feedback = notes.version === flow.planVersion ? notes.text : ''
+  const [notes, setNotes] = useState({ key: '', text: '' })
+  const notesKey = `${flow.planVersion}:${replan.target}`
+  const feedback = notes.key === notesKey ? notes.text : ''
   const [replanPick, setReplanPick] = useState<RunChoice | null>(null)
   const replanChoice = useRunChoice(replanPick ?? run, working)
   const replanning = planning && waves.length > 0
@@ -127,6 +137,26 @@ function FlowView({ project, flow }: { project: SavedProject; flow: Flow }) {
       : run.providerId === ''
         ? 'No working provider'
         : undefined
+
+  // Planning again changes the whole plan file, so nothing else can be running in the flow.
+  const replanBlocked = running || startRun.isPending
+  // The tasks that a validation added and are still to be done.
+  const findings = tasks.some((task) => task.result === 'rejected')
+    ? tasks.filter((task) => task.origin && task.status !== 'done').length
+    : 0
+
+  function openReplan(target: string) {
+    setDialog((current) => ({ ...current, open: false }))
+    setReplan({ target, open: true })
+  }
+
+  // How the screen calls what is being replanned.
+  const replanWave = waves.findIndex((wave) => wave.id === replan.target)
+  const replanName = !replan.target
+    ? 'this flow'
+    : replanWave >= 0
+      ? waveCode(replanWave)
+      : `task ${replan.target}`
 
   // Whether the provider of the task is waiting for the user.
   const waitingOf = (taskId: string) => runningRun(taskId)?.waiting ?? false
@@ -234,11 +264,11 @@ function FlowView({ project, flow }: { project: SavedProject; flow: Flow }) {
     const { provider, setup } = withLabels(replanChoice.choice, replanChoice.options)
     void ask({
       kind: 'plan',
-      target: '',
+      target: replan.target,
       choice: replanChoice.choice,
       feedback: feedback.trim(),
-      title: 'Replan this flow?',
-      description: `${provider} will rewrite the plan following what you wrote. ${setup}`,
+      title: `Replan ${replanName}?`,
+      description: `${provider} will rewrite ${replan.target ? `${replanName} in the plan` : 'the plan'} following what you wrote. You approve the new plan before it runs. ${setup}`,
       confirmLabel: 'Replan',
     })
   }
@@ -247,7 +277,7 @@ function FlowView({ project, flow }: { project: SavedProject; flow: Flow }) {
     if (!asking) return
     const { kind, target, choice, feedback: changes } = asking
     setAsking(null)
-    setRejecting(false)
+    setReplan((current) => ({ ...current, open: false }))
     if (kind === 'wave') setOpenIds(new Set([...openIds, target]))
     // The wave where it starts is opened, so that it is seen working.
     const first =
@@ -304,11 +334,27 @@ function FlowView({ project, flow }: { project: SavedProject; flow: Flow }) {
     if (state === 'queued') {
       return <p className="text-muted">Waiting for its turn in a wave that is running.</p>
     }
+    const replanButton = flow.planVersion && !replanBlocked && (
+      <Button variant="secondary" onClick={() => openReplan(taskId)} className="px-5 py-2.5">
+        <Icon className="size-4">{sparkleShapes}</Icon>
+        Replan task
+      </Button>
+    )
     if (tasks.some((task) => task.id === taskId && task.status === 'done')) {
-      return <p className="text-emerald-300">This task is done.</p>
+      return (
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <p className="text-emerald-300">This task is done.</p>
+          {replanButton}
+        </div>
+      )
     }
     if (!flow.planApproved) {
-      return <p className="text-amber-200">Approve the plan to run this task.</p>
+      return (
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <p className="text-amber-200">Approve the plan to run this task.</p>
+          {replanButton}
+        </div>
+      )
     }
     return (
       <div className="flex min-w-0 flex-col gap-3">
@@ -328,12 +374,15 @@ function FlowView({ project, flow }: { project: SavedProject; flow: Flow }) {
               loading={taskRunChoice.loading}
               onChange={(choice) => setTaskPicks({ ...taskPicks, [taskId]: choice })}
             />
-            <Button onClick={() => askTask(taskId)} className="ml-auto px-6 py-2.5">
-              <Icon className="size-4">
-                <path d={playPath} />
-              </Icon>
-              Run Task
-            </Button>
+            <div className="ml-auto flex flex-wrap justify-end gap-3">
+              {replanButton}
+              <Button onClick={() => askTask(taskId)} className="px-6 py-2.5">
+                <Icon className="size-4">
+                  <path d={playPath} />
+                </Icon>
+                Run Task
+              </Button>
+            </div>
           </div>
         )}
       </div>
@@ -448,7 +497,9 @@ function FlowView({ project, flow }: { project: SavedProject; flow: Flow }) {
           approving={approvePlan.isPending}
           onRead={() => setReading(true)}
           onApprove={() => approvePlan.mutate(flow.planVersion ?? '')}
-          onReject={() => setRejecting(true)}
+          onReject={() => openReplan('')}
+          replanBlocked={replanBlocked}
+          findings={findings}
         />
       )}
 
@@ -497,6 +548,7 @@ function FlowView({ project, flow }: { project: SavedProject; flow: Flow }) {
               onRun={() => askWave(wave.id, index)}
               onStop={stopTask}
               onDismiss={stopTask}
+              onReplan={flow.planVersion && !replanBlocked ? () => openReplan(wave.id) : undefined}
             />
           ))}
         </MotionList>
@@ -535,10 +587,11 @@ function FlowView({ project, flow }: { project: SavedProject; flow: Flow }) {
         onClose={() => setReading(false)}
       />
 
-      <RejectPlanDialog
-        open={rejecting}
+      <ReplanDialog
+        open={replan.open}
+        title={`What should change in ${replanName}?`}
         feedback={feedback}
-        onFeedback={(text) => setNotes({ version: flow.planVersion ?? '', text })}
+        onFeedback={(text) => setNotes({ key: notesKey, text })}
         settings={
           working.length === 0 ? (
             <NoProvider hasProviders={providers.length > 0} />
@@ -554,7 +607,7 @@ function FlowView({ project, flow }: { project: SavedProject; flow: Flow }) {
         }
         canReplan={replanChoice.choice.providerId !== '' && !startRun.isPending}
         onReplan={askReplan}
-        onClose={() => setRejecting(false)}
+        onClose={() => setReplan((current) => ({ ...current, open: false }))}
       />
 
       <ConfirmDialog

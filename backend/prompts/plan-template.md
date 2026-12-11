@@ -29,3 +29,21 @@
 **Done when**
 
 - <a condition that can be checked: a command that passes, a behavior that can be seen>
+
+## Wave 2: Validation
+
+**Goal:** Everything that the flow asks for was verified.
+
+### Task 2.1: Validate the delivery
+
+- **Status:** todo
+- **Progress:** 0%
+- **Type:** validation
+
+**Guidance**
+
+<How to verify each request of the flow.>
+
+**Done when**
+
+- <one condition for each thing that the flow asks for>

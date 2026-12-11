@@ -9,7 +9,9 @@ on Windows.
 import asyncio
 import contextlib
 import errno
+import functools
 import os
+import re
 import signal
 import subprocess
 import threading
@@ -27,20 +29,26 @@ else:
     import termios
 
 KEEP_BYTES = 512 * 1024
-START_ROWS, START_COLS = 30, 110
+# The size (rows, columns) of the screens: the last one that was used, so that what a new terminal
+# prints before it is shown already fits.
+_last_size = (30, 110)
 # What the provider must not see: it is the key of this app, not of the provider.
 PRIVATE_VARIABLES = ("VIBEFLOW_TOKEN",)
 # A provider that works prints all the time (Claude Code redraws its progress several times a
 # second). This long without a word means that it waits for the user.
 ATTENTION_QUIET_SECONDS = 6
+# How long the terminal is one column narrower, to make the provider draw its screen again.
+REPAINT_SECONDS = 0.15
+# What Codex prints to notify (the "9;4" ones are of a progress bar, which is not a notification).
+NOTIFICATION = re.compile(rb"\x1b\]9;(?!4;)")
 
 
-def _answers(data: bytes) -> bool:
-    """Whether what was typed can answer a question: Enter, Esc, a number of a list, or the keys
+def _answers(data: bytes, keys: bytes = b"123456789") -> bool:
+    """Whether what was typed can answer a question: Enter, Esc, the key of a choice, or the keys
     that accept at once (Shift+Tab). Moving through the choices does not."""
     if data in (b"\x1b", b"\x1b[Z"):
         return True
-    return not data.startswith(b"\x1b") and (b"\r" in data or data in b"123456789")
+    return not data.startswith(b"\x1b") and (b"\r" in data or (len(data) == 1 and data in keys))
 
 
 @dataclass
@@ -63,10 +71,10 @@ class _UnixPty:
     def __init__(self, argv: list[str], cwd: str, env: dict[str, str]) -> None:
         self._master, slave = pty.openpty()
         try:
-            fcntl.ioctl(
-                slave, termios.TIOCSWINSZ, struct.pack("HHHH", START_ROWS, START_COLS, 0, 0)
-            )
-            # A session of its own: the terminal that this process has is the one of the PTY.
+            fcntl.ioctl(slave, termios.TIOCSWINSZ, struct.pack("HHHH", *_last_size, 0, 0))
+            # A session of its own, with the PTY as its terminal. Without "preexec_fn" it would
+            # have no terminal at all, and would never be told that the size changed: it would go
+            # on drawing for the first size, unreadable on a screen of another one.
             self._process = subprocess.Popen(
                 argv,
                 stdin=slave,
@@ -75,6 +83,9 @@ class _UnixPty:
                 cwd=cwd,
                 env=env,
                 start_new_session=True,
+                # In the new process, the PTY (its input) becomes its terminal. It is a single call
+                # into C, which is safe to do in a process with threads, and there is no other way.
+                preexec_fn=functools.partial(fcntl.ioctl, 0, termios.TIOCSCTTY, 0),  # noqa: PLW1509
                 close_fds=True,
             )
         except OSError:
@@ -125,9 +136,7 @@ class _WindowsPty:
 
     def __init__(self, argv: list[str], cwd: str, env: dict[str, str]) -> None:
         try:
-            self._process = PtyProcess.spawn(
-                argv, cwd=cwd, env=env, dimensions=(START_ROWS, START_COLS)
-            )
+            self._process = PtyProcess.spawn(argv, cwd=cwd, env=env, dimensions=_last_size)
         except Exception as error:  # pywinpty has errors of its own.
             raise OSError(errno.EIO, str(error)) from error
 
@@ -180,11 +189,19 @@ class Session:
     # A file that the provider makes when it asks something (see runs.py). It can go on drawing
     # the screen while it waits, so silence alone does not tell.
     asking: Path | None = None
+    # The provider says that it needs the user by printing a notification (Codex does).
+    notifies: bool = False
+    notified: bool = False
+    rows: int = field(default_factory=lambda: _last_size[0])
+    cols: int = field(default_factory=lambda: _last_size[1])
     # When it printed the last time. None while it printed nothing.
     printed_at: float | None = None
     exit_code: int | None = None
     finished: threading.Event = field(default_factory=threading.Event)
-    _buffer: bytearray = field(default_factory=bytearray)
+    # The output that is kept, in parts: each with the size that the terminal had when it was
+    # printed, which is needed to draw it again as it was.
+    _parts: list[tuple[int, int, bytearray]] = field(default_factory=list)
+    _tail: bytes = b""
     _subscribers: list[Subscriber] = field(default_factory=list)
     _lock: threading.Lock = field(default_factory=threading.Lock)
 
@@ -196,9 +213,12 @@ class Session:
     def _read_loop(self) -> None:
         while data := self.terminal.read():
             self.printed_at = time.monotonic()
+            if self.notifies and NOTIFICATION.search(self._tail + data):
+                self.notified = True
+            # A notification can be cut between two reads.
+            self._tail = data[-3:]
             with self._lock:
-                self._buffer += data
-                del self._buffer[:-KEEP_BYTES]
+                self._keep(data)
                 self._publish(Event(data=data))
         code = self.terminal.wait()
         with self._lock:
@@ -207,28 +227,52 @@ class Session:
             self._publish(Event(exit_code=code))
         self.on_exit(self, code)
 
+    def _keep(self, data: bytes) -> None:
+        if not self._parts or self._parts[-1][:2] != (self.rows, self.cols):
+            self._parts.append((self.rows, self.cols, bytearray()))
+        self._parts[-1][2].extend(data)
+        excess = sum(len(part[2]) for part in self._parts) - KEEP_BYTES
+        while excess > 0:
+            first = self._parts[0][2]
+            # Cut after a line, so that no code or character is left in half.
+            line_end = first.find(b"\n", excess)
+            cut = len(first) if line_end < 0 else line_end + 1
+            excess -= cut
+            del first[:cut]
+            if not first:
+                del self._parts[0]
+
+    @property
+    def output(self) -> bytes:
+        """What was printed, as far as it is kept."""
+        with self._lock:
+            return b"".join(bytes(part[2]) for part in self._parts)
+
     @property
     def waiting(self) -> bool:
         """Whether the provider waits for the user: it said that it asks something, or it stopped
         printing."""
         if self.finished.is_set() or self.work_done:
             return False
-        if self.asking is not None and self.asking.is_file():
+        if self.notified or (self.asking is not None and self.asking.is_file()):
             return True
         return (
             self.printed_at is not None
             and time.monotonic() - self.printed_at >= ATTENTION_QUIET_SECONDS
         )
 
-    def subscribe(self, loop: asyncio.AbstractEventLoop) -> tuple[Subscriber, bytes]:
-        """Start to receive the output. Returns what was printed so far, to show first, and ends
-        with the exit event if the terminal already ended (the queue holds it)."""
+    def subscribe(
+        self, loop: asyncio.AbstractEventLoop
+    ) -> tuple[Subscriber, list[tuple[int, int, bytes]]]:
+        """Start to receive the output. Returns what was printed so far, to show first, each part
+        with its size (rows, columns), and ends with the exit event if the terminal already ended
+        (the queue holds it)."""
         subscriber = Subscriber(loop, asyncio.Queue())
         with self._lock:
             self._subscribers.append(subscriber)
             if self.exit_code is not None:
                 subscriber.queue.put_nowait(Event(exit_code=self.exit_code))
-            return subscriber, bytes(self._buffer)
+            return subscriber, [(rows, cols, bytes(data)) for rows, cols, data in self._parts]
 
     def unsubscribe(self, subscriber: Subscriber) -> None:
         with self._lock, contextlib.suppress(ValueError):
@@ -239,11 +283,32 @@ class Session:
             if self.asking is not None and _answers(data):
                 with contextlib.suppress(OSError):
                     self.asking.unlink(missing_ok=True)
+            # Codex also accepts "y", "a", "p" and "n" as the answer.
+            if self.notified and _answers(data, b"123456789yapn"):
+                self.notified = False
             self.terminal.write(data)
 
     def resize(self, rows: int, cols: int) -> None:
+        global _last_size
         if not self.finished.is_set():
-            self.terminal.resize(max(rows, 1), max(cols, 1))
+            self.rows, self.cols = max(rows, 1), max(cols, 1)
+            _last_size = (self.rows, self.cols)
+            self.terminal.resize(self.rows, self.cols)
+
+    def repaint(self) -> None:
+        """Make the provider draw its whole screen again, which it does when its width changes. For
+        a screen that has just started to show the terminal."""
+        if self.finished.is_set() or self.cols < 2:
+            return
+        self.terminal.resize(self.rows, self.cols - 1)
+
+        def restore() -> None:
+            if not self.finished.is_set():
+                self.terminal.resize(self.rows, self.cols)
+
+        timer = threading.Timer(REPAINT_SECONDS, restore)
+        timer.daemon = True
+        timer.start()
 
     def stop(self) -> None:
         """End the provider and everything that it started."""

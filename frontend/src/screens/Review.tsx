@@ -13,6 +13,7 @@ import Icon, {
   documentShapes,
   folderPath,
   layersOutlineShapes,
+  messagePath,
   terminalPath,
 } from '../components/Icon'
 import IconTile from '../components/IconTile'
@@ -26,10 +27,11 @@ import { useFlow, type Flow } from '../services/flows'
 import { useOpenProjectTerminal } from '../services/projects'
 import { useApproveChanges, useMarkReviewed, useReview } from '../services/review'
 import { useRuns } from '../services/run'
+import { useChangesStore } from '../stores/changes'
 import { flowStats } from './flow/progress'
 import DiffView from './review/DiffView'
 import FileTree from './review/FileTree'
-import RequestChanges from './review/RequestChanges'
+import ChangeRequests, { emptyChange } from './review/ChangeRequests'
 
 const pill = 'inline-flex items-center gap-2 rounded-lg border px-3 py-1.5 text-sm font-medium'
 const green = 'border-emerald-400/40 bg-emerald-400/10 text-emerald-300'
@@ -43,6 +45,10 @@ function ReviewView({ project, flow }: { project: SavedProject; flow: Flow }) {
   const openTerminal = useOpenProjectTerminal(project.id)
   const [selected, setSelected] = useState('')
   const [approving, setApproving] = useState(false)
+  // The window of change requests, and what is being written in it.
+  const [requesting, setRequesting] = useState(false)
+  const [form, setForm] = useState(emptyChange)
+  const drafts = useChangesStore((state) => state.drafts[`${project.id}/${flow.id}`]?.length ?? 0)
   const navigate = useNavigate()
   const flowPath = `/projects/${project.id}/flows/${encodeURIComponent(flow.id)}`
 
@@ -70,17 +76,26 @@ function ReviewView({ project, flow }: { project: SavedProject; flow: Flow }) {
   const deletions = files.reduce((total, item) => total + item.deletions, 0)
   const left = files.filter((item) => !item.reviewed).length
   const approved = flow.approved
-  // Approving and asking for changes are for the end, with all the tasks done.
+  // Approving is for the end, with all the tasks done. Which files were viewed does not matter.
   const allowed = stats.finished && !approved && !running
   const blockedBy = approved
     ? undefined
     : !stats.finished
-      ? 'Approving and requesting changes open when all tasks are done.'
+      ? 'Approving opens when all tasks are done.'
       : running
         ? 'Wait for what is running in this flow to finish.'
-        : left > 0
-          ? `Mark every file as reviewed to approve (${left} left).`
-          : undefined
+        : undefined
+  const changesBlockedBy = !flow.planVersion
+    ? 'This flow has no plan to add the changes to.'
+    : running
+      ? 'Wait for what is running in this flow to finish.'
+      : undefined
+
+  function requestChange(path?: string) {
+    // A file is added to what is being written, not instead of it.
+    if (path && !form.files.includes(path)) setForm({ ...form, files: [...form.files, path] })
+    setRequesting(true)
+  }
 
   return (
     <PageShell
@@ -122,18 +137,23 @@ function ReviewView({ project, flow }: { project: SavedProject; flow: Flow }) {
             </p>
           </div>
         </div>
-        {!approved && (
-          <div className="ml-auto flex flex-col items-end gap-2">
-            <div className="flex flex-wrap justify-end gap-3">
-              <RequestChanges
-                projectId={project.id}
-                flowId={flow.id}
-                runs={runs.filter((run) => run.kind === 'changes')}
-                allowed={allowed}
-              />
+        <div className="ml-auto flex flex-col items-end gap-2">
+          <div className="flex flex-wrap justify-end gap-3">
+            <Button
+              variant="secondary"
+              onClick={() => requestChange()}
+              aria-haspopup="dialog"
+              className="px-5 py-2.5"
+            >
+              <Icon className="size-4">
+                <path d={messagePath} />
+              </Icon>
+              Request changes{drafts > 0 ? ` (${drafts})` : ''}
+            </Button>
+            {!approved && (
               <Button
                 onClick={() => setApproving(true)}
-                disabled={!allowed || left > 0 || !review || approve.isPending}
+                disabled={!allowed || !review || approve.isPending}
                 className="px-5 py-2.5"
               >
                 <Icon className="size-4">
@@ -141,10 +161,10 @@ function ReviewView({ project, flow }: { project: SavedProject; flow: Flow }) {
                 </Icon>
                 Approve changes
               </Button>
-            </div>
-            {blockedBy && <p className="text-right text-sm text-muted">{blockedBy}</p>}
+            )}
           </div>
-        )}
+          {blockedBy && <p className="text-right text-sm text-muted">{blockedBy}</p>}
+        </div>
       </header>
 
       <div className="flex min-w-0 flex-wrap items-center gap-3">
@@ -215,6 +235,7 @@ function ReviewView({ project, flow }: { project: SavedProject; flow: Flow }) {
                 file={file}
                 readOnly={approved}
                 saving={markReviewed.isPending}
+                onRequestChange={() => requestChange(file.path)}
                 onReviewed={(reviewed) => {
                   // It stays on this file, also if it was the one shown by default.
                   setSelected(file.path)
@@ -226,11 +247,31 @@ function ReviewView({ project, flow }: { project: SavedProject; flow: Flow }) {
         )
       )}
 
+      <ChangeRequests
+        projectId={project.id}
+        flowId={flow.id}
+        open={requesting}
+        form={form}
+        onForm={setForm}
+        files={files.map((item) => item.path)}
+        blockedBy={changesBlockedBy}
+        onClose={() => setRequesting(false)}
+        onAdded={() => navigate(flowPath)}
+      />
+
       <ConfirmDialog
         open={approving}
         tone="primary"
         title="Approve the changes?"
         description={`${files.length === 1 ? '1 file was' : `${files.length} files were`} changed by this flow. Approving marks the flow as completed.`}
+        warning={
+          [
+            left > 0 && `${left} of ${files.length} files are not marked as viewed.`,
+            drafts > 0 && 'Your change requests were not added to the plan.',
+          ]
+            .filter(Boolean)
+            .join(' ') || undefined
+        }
         confirmLabel="Approve changes"
         onConfirm={() => {
           setApproving(false)

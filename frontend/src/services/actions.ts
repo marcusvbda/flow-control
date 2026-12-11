@@ -1,8 +1,7 @@
 import { api, apiJson } from './backend'
 import type { RunChoice } from './runOptions'
 
-// "changes": what was asked to change after reviewing the code of a flow.
-export type RunKind = 'plan' | 'all' | 'wave' | 'task' | 'action' | 'changes'
+export type RunKind = 'plan' | 'all' | 'wave' | 'task' | 'action'
 
 // A run of a flow (the planning, or the tasks of a wave, or one task), or of an action on a
 // project. There can be several.
@@ -61,9 +60,15 @@ export const actions = {
   plan: (projectId: string, flowId: string, choice: RunChoice) =>
     run(projectId, flowId, 'plan', '', choice),
 
-  // Plans again: the provider changes the plan that is there as "feedback" says.
-  replan: (projectId: string, flowId: string, choice: RunChoice, feedback: string) =>
-    run(projectId, flowId, 'plan', '', choice, feedback),
+  // Plans again: the provider changes the plan that is there as "feedback" says. All of it, or
+  // only the wave or the task in "target".
+  replan: (
+    projectId: string,
+    flowId: string,
+    target: string,
+    choice: RunChoice,
+    feedback: string,
+  ) => run(projectId, flowId, 'plan', target, choice, feedback),
 
   // Does the tasks of all the waves that are left, one at a time, in the order of the plan.
   runAll: (projectId: string, flowId: string, choice: RunChoice) =>
@@ -75,10 +80,6 @@ export const actions = {
 
   runTask: (projectId: string, flowId: string, taskId: string, choice: RunChoice) =>
     run(projectId, flowId, 'task', taskId, choice),
-
-  // Changes the code as asked, after the review of what the flow did.
-  requestChanges: (projectId: string, flowId: string, choice: RunChoice, feedback: string) =>
-    run(projectId, flowId, 'changes', '', choice, feedback),
 
   // Carries out an action that the user wrote, on the project.
   runAction: (projectId: string, what: ActionToRun, choice: RunChoice) =>
@@ -107,7 +108,7 @@ export function activeRunsWarning(active: ActiveRun[]) {
     .map((item) =>
       item.kind === 'action'
         ? `action ${item.title}`
-        : `${item.kind === 'changes' ? 'changes' : item.task ? `task ${item.task}` : 'planning'} of ${item.flowId}`,
+        : `${item.task ? `task ${item.task}` : 'planning'} of ${item.flowId}`,
     )
     .join(', ')
   return `Already running in the background: ${listed}. Providers that work at the same time can change the same files and undo each other's work.`

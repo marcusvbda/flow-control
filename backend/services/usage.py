@@ -72,8 +72,8 @@ def provider_usage(provider: Provider) -> Usage:
             tokens=claude_tokens(folder, since),
             limits=claude_limits(provider.alias),
         )
-    tokens, limit = codex_usage(folder, since)
-    return Usage(supported=True, tokens=tokens, limits=[limit] if limit else [])
+    tokens, limits = codex_usage(folder, since)
+    return Usage(supported=True, tokens=tokens, limits=limits)
 
 
 # The limits that "/usage" of Claude Code reports, and how long each window is, in minutes.
@@ -237,7 +237,7 @@ def claude_tokens(folder: Path, since: datetime) -> Tokens:
     return tokens
 
 
-def codex_usage(folder: Path, since: datetime) -> tuple[Tokens, Limit | None]:
+def codex_usage(folder: Path, since: datetime) -> tuple[Tokens, list[Limit]]:
     tokens = Tokens()
     newest: tuple[datetime, dict] | None = None
     for path in _jsonl_files(folder / "sessions", since):
@@ -246,9 +246,16 @@ def codex_usage(folder: Path, since: datetime) -> tuple[Tokens, Limit | None]:
         before = (0, 0, 0)
         for entry in _json_lines(path, '"token_count"'):
             payload = entry.get("payload")
-            info = payload.get("info") if isinstance(payload, dict) else None
             time = _parse_time(entry.get("timestamp"))
-            if not isinstance(info, dict) or time is None:
+            if not isinstance(payload, dict) or time is None:
+                continue
+            # The limits can come in an event of their own, with no count of tokens.
+            if isinstance(payload.get("rate_limits"), dict) and (
+                newest is None or time > newest[0]
+            ):
+                newest = (time, payload["rate_limits"])
+            info = payload.get("info")
+            if not isinstance(info, dict):
                 continue
             total = info.get("total_token_usage") or {}
             cached = int(total.get("cached_input_tokens") or 0)
@@ -263,27 +270,26 @@ def codex_usage(folder: Path, since: datetime) -> tuple[Tokens, Limit | None]:
                 tokens.output += max(now[1] - before[1], 0)
                 tokens.cache_read += max(now[2] - before[2], 0)
             before = now
-            if payload.get("rate_limits") and (newest is None or time > newest[0]):
-                newest = (time, payload["rate_limits"])
-    return tokens, _plan(newest[1]) if newest else None
+    return tokens, _plan(newest[1]) if newest else []
 
 
-def _plan(rate_limits: dict) -> Limit | None:
-    windows = [
-        rate_limits[name]
-        for name in ("primary", "secondary")
-        if isinstance(rate_limits.get(name), dict)
-    ]
-    # The longest window is the one of the plan (the others are short limits that come and go).
-    windows = [w for w in windows if w.get("resets_at") and w.get("window_minutes")]
-    if not windows:
-        return None
-    longest = max(windows, key=lambda window: window["window_minutes"])
-    # An old reading is of a window that has ended: the real value now is unknown.
-    if longest["resets_at"] <= datetime.now(UTC).timestamp():
-        return None
-    return Limit(
-        used_percent=float(longest.get("used_percent") or 0),
-        resets_at=int(longest["resets_at"]),
-        window_minutes=int(longest["window_minutes"]),
-    )
+def _plan(rate_limits: dict) -> list[Limit]:
+    """The windows of the plan (such as 5 hours and a week), the shortest first, as for Claude."""
+    now = datetime.now(UTC).timestamp()
+    limits = []
+    for name in ("primary", "secondary"):
+        window = rate_limits.get(name)
+        if not isinstance(window, dict):
+            continue
+        minutes, resets = window.get("window_minutes"), window.get("resets_at")
+        # An old reading is of a window that has ended: the real value now is unknown.
+        if not minutes or not resets or resets <= now:
+            continue
+        limits.append(
+            Limit(
+                used_percent=float(window.get("used_percent") or 0),
+                resets_at=int(resets),
+                window_minutes=int(minutes),
+            )
+        )
+    return sorted(limits, key=lambda limit: limit.window_minutes)

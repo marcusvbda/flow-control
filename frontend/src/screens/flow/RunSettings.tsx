@@ -85,7 +85,7 @@ export default function RunSettings({
     <div className="flex max-w-full min-w-0 flex-col divide-y divide-line overflow-hidden rounded-xl border border-line bg-surface/60 lg:flex-row lg:divide-x lg:divide-y-0">
       <Picker
         label="Provider"
-        icon={<ProviderIcon icon={provider?.icon ?? 'generic'} className="size-5" />}
+        icon={<ProviderIcon icon={provider?.icon ?? 'claude'} className="size-5" />}
         value={choice.providerId}
         options={providers.map((item) => ({ value: item.id, label: item.name }))}
         placeholder="No providers"

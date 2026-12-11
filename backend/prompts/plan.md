@@ -42,16 +42,18 @@ references and guidelines: follow them. They are also files in {{context_folder}
    questions must be there.
 5. Do not invent requirements. If something in the description is unclear, choose the simplest
    reading, and say what you assumed in the Summary.
-6. Always end the plan with a review wave, however small the plan is. It is the last wave, it has
-   nothing but one task, and that task checks that what was asked for was delivered:
+6. Always end the plan with a validation wave, however small the plan is. It is the last wave, it
+   has nothing but one task, with the line "- **Type:** validation", and that task checks that what
+   was asked for was delivered:
    - it reads the description of the flow again and verifies each request, point by point, in the
-     code and by running the project's tests and checks, without trusting the status of the
-     other tasks;
-   - whatever is missing, partial or wrong, it does or fixes in the same task, and verifies again;
+     code and by running the project's tests and checks, without trusting the status of the other
+     tasks;
+   - it does not fix anything: whatever is missing, partial or wrong makes it reject the work, and
+     it adds to its wave a task for each problem;
    - tasks of earlier waves that are still to do are not its work: it says so and stays
      unfinished.
-   Its guidance says all of this, with how to verify each request, and its "Done when" has one
-   condition for each thing that the description asks for.
+   Its guidance says what to verify and how, and its "Done when" has one condition for each thing
+   that the description asks for. No other task has a "Type" line.
 
 ## Where to write the plan
 
@@ -72,8 +74,8 @@ Write the titles, goals, summary, guidance, steps and conditions of the waves an
 same language as the context base and the description of the flow. If they use more than one
 language, use the one of the description of the flow. Only the fixed words of the template stay
 as they are, so that every plan has the same shape: the headings "Plan", "Summary", "Wave" and
-"Task", and the labels "Goal", "Status", "Progress", "Guidance", "Steps" and "Done when", and
-the values "todo" and "0%".
+"Task", and the labels "Goal", "Status", "Progress", "Type", "Guidance", "Steps" and "Done when", and
+the values "todo", "0%" and "validation".
 
 ## Format of the plan
 

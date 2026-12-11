@@ -29,7 +29,7 @@ function ProviderForm({
   providers: SavedProvider[]
   onClose: () => void
 }) {
-  const [draft, setDraft] = useState<Draft>(provider ?? { name: '', alias: '', icon: 'generic' })
+  const [draft, setDraft] = useState<Draft>(provider ?? { name: '', alias: '', icon: 'claude' })
   const [error, setError] = useState<string | null>(null)
   const save = useSaveProviders()
   const showToast = useToastStore((state) => state.show)
@@ -70,9 +70,9 @@ function ProviderForm({
 
   return (
     <form onSubmit={submit} aria-describedby={errorId} className="mt-5 flex flex-col gap-4">
-      <div className="grid grid-cols-[4.5rem_minmax(0,1fr)] items-end gap-4">
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-4">
         <div className="flex flex-col gap-2">
-          <span className="text-sm font-medium">Icon</span>
+          <span className="text-sm font-medium">Tool</span>
           <IconPicker value={draft.icon} onChange={(icon) => change({ icon })} />
         </div>
         <div className="flex flex-col gap-2">

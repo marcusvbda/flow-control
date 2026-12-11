@@ -83,6 +83,11 @@ def approve_changes(project_id: str, flow_id: str) -> review.Review:
     return runs.approve_changes(project_id, flow_id)
 
 
+@router.post("/{flow_id}/review/changes")
+def add_changes(project_id: str, flow_id: str, data: runs.ChangesInput) -> Flow:
+    return runs.add_changes(project_id, flow_id, data)
+
+
 @router.put("/{flow_id}")
 def update(project_id: str, flow_id: str, data: FlowInput) -> Flow:
     return runs.as_it_runs(project_id, flows.update_flow(project_id, flow_id, data))

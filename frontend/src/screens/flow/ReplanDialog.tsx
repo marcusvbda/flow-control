@@ -4,10 +4,11 @@ import Icon, { sparkleShapes } from '../../components/Icon'
 import MarkdownEditor from '../../components/MarkdownEditor'
 import Modal from '../../components/Modal'
 
-// To reject a plan: the user writes what is wrong, chooses with what to plan again, and the
-// provider gets the project, the plan that is there and what was written.
-export default function RejectPlanDialog({
+// To plan again all of the flow, a wave or a task: the user writes what to change, chooses with
+// what to plan, and the provider gets the project, the plan that is there and what was written.
+export default function ReplanDialog({
   open,
+  title,
   feedback,
   onFeedback,
   settings,
@@ -16,6 +17,7 @@ export default function RejectPlanDialog({
   onClose,
 }: {
   open: boolean
+  title: string
   feedback: string
   onFeedback: (text: string) => void
   // The pickers of provider, model and effort (or why there are none).
@@ -25,14 +27,14 @@ export default function RejectPlanDialog({
   onClose: () => void
 }) {
   return (
-    <Modal open={open} extraWide title="What is wrong with this plan?" onClose={onClose}>
+    <Modal open={open} extraWide title={title} onClose={onClose}>
       <div className="mt-5 flex min-w-0 flex-col gap-4">
         <MarkdownEditor
-          label="What is wrong with the plan"
+          label="What should change in the plan"
           value={feedback}
           onChange={onFeedback}
           placeholder={
-            'Say what to change.\n\nFor example:\n- Task 1.2 should reuse the existing hook\n- Add tests as a wave of their own'
+            'Say what to change.\n\nFor example:\n- Reuse the existing hook\n- Add tests as a task of their own'
           }
         />
         <div className="flex min-w-0 flex-wrap items-center justify-between gap-3">

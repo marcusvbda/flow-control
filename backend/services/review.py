@@ -8,7 +8,7 @@ Each flow keeps in review.json:
 
     baseline   each file that a run changed, as it was before the first change
     open       the picture taken when each run that is going on started
-    reviewed   the files that the user marked as reviewed, and which version of each
+    reviewed   the files that the user marked as viewed, and which version of each
     approved   the plan and the picture that the user approved
     error      why the changes could not be followed
 """
@@ -432,7 +432,7 @@ def file_diff(project_id: str, folder: Path, live: set[str], path: str) -> FileD
 
 
 def mark(project_id: str, folder: Path, live: set[str], data: ReviewMark) -> Review:
-    """Mark a file as reviewed, or not."""
+    """Mark a file as viewed, or not."""
     with _lock:
         try:
             _, saved, changed = _state(project_id, folder, live)
@@ -450,7 +450,7 @@ def mark(project_id: str, folder: Path, live: set[str], data: ReviewMark) -> Rev
 
 def approve(project_id: str, flow_id: str, folder: Path) -> Review:
     """Approve the changes of a flow whose tasks are all done. The caller made sure that no run
-    of the flow is going on."""
+    of the flow is going on. Which files were marked as viewed is only a note of the user."""
     waves = flows.get_flow(project_id, flow_id).waves
     tasks = [task for wave in waves for task in wave.tasks]
     if not tasks or any(task.status != "done" for task in tasks):
@@ -459,12 +459,18 @@ def approve(project_id: str, flow_id: str, folder: Path) -> Review:
         data = _read(folder)
         tree = None
         try:
-            pictures, data, changed = _state(project_id, folder, set())
-            if any(data["reviewed"].get(p) != _version(now) for p, (_, now) in changed.items()):
-                raise InvalidSettings("Review every file before approving.")
+            pictures, data, _ = _state(project_id, folder, set())
             tree = pictures.take()
         except ReviewError:
             pass  # The changes cannot be followed: there is nothing to look at here.
         data["approved"] = {"plan": plan_version(waves), "tree": tree}
         _write(folder, data)
     return view(project_id, folder, set())
+
+
+def reopen(folder: Path) -> None:
+    """The flow got more work to do: what was approved is not approved anymore."""
+    with _lock:
+        data = _read(folder)
+        if data.pop("approved", None):
+            _write(folder, data)

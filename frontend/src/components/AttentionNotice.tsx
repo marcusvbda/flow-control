@@ -8,15 +8,14 @@ import Icon, { arrowRightPath, warningShapes } from './Icon'
 // What waits, in the words of the screens.
 function what(run: ActiveRun) {
   if (run.kind === 'action') return `Action ${run.title}`
-  if (run.kind === 'changes') return `Changes · ${run.flowId}`
   return `${run.task ? `Task ${run.task}` : 'Planning'} · ${run.flowId}`
 }
 
-// The screen of a run: of its flow (or of its code review), or, for an action, of its project.
+// The screen of a run: of its flow, or, for an action, of its project.
 function screenOf(run: ActiveRun) {
   const project = `/projects/${run.projectId}`
   if (!run.flowId) return project
-  return `${project}/flows/${run.flowId}${run.kind === 'changes' ? '/review' : ''}`
+  return `${project}/flows/${run.flowId}`
 }
 
 // Shown while a provider waits for the user on another screen (its own screen says it where the

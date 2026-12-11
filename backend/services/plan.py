@@ -44,6 +44,12 @@ class Task(Camel):
     guidance: str = ""
     steps: list[Step] = []
     done_when: list[str] = []
+    # "validation": it checks the work of the others. "change request": asked in the code review.
+    type: str = ""
+    # Of a task that a validation added: "new finding", or "rework of task 1.2".
+    origin: str = ""
+    # What a validation found: "approved" or "rejected".
+    result: str = ""
 
 
 class Wave(Camel):
@@ -55,8 +61,11 @@ class Wave(Camel):
 
 WAVE = re.compile(r"^##\s+Wave\s+(\d+)\s*[:.\-–—]?\s*(.*?)\s*$", re.IGNORECASE)
 TASK = re.compile(r"^###\s+Task\s+(\d+(?:\.\d+)*)\s*[:.\-–—]?\s*(.*?)\s*$", re.IGNORECASE)
-FIELD = re.compile(r"^\s*[-*]\s+\*\*(Status|Progress):?\*\*:?\s*(.*?)\s*$", re.IGNORECASE)
+FIELD = re.compile(
+    r"^\s*[-*]\s+\*\*(Status|Progress|Type|Origin|Result):?\*\*:?\s*(.*?)\s*$", re.IGNORECASE
+)
 GOAL = re.compile(r"^\*\*Goal:?\*\*:?\s*(.*)$", re.IGNORECASE)
+SUMMARY = re.compile(r"^##\s+Summary\s*$", re.IGNORECASE)
 SECTION = re.compile(r"^\*\*(Guidance|Steps|Done when):?\*\*:?\s*$", re.IGNORECASE)
 STEP = re.compile(r"^\s*[-*]\s+\[([ xX])\]\s+(.*?)\s*$")
 BULLET = re.compile(r"^\s*[-*]\s+(.*?)\s*$")
@@ -83,12 +92,16 @@ class _Builder:
         self.guidance: list[str] = []
         self.steps: list[Step] = []
         self.done_when: list[str] = []
+        self.fields = {"type": "", "origin": "", "result": ""}
         self.section = ""
 
     def line(self, line: str) -> None:
         if match := FIELD.match(line):
-            if match.group(1).lower() == "status":
+            name = match.group(1).lower()
+            if name == "status":
                 self.status = _status(match.group(2))
+            elif name in self.fields:
+                self.fields[name] = match.group(2).strip().lower()
             elif number := re.search(r"\d+", match.group(2)):
                 self.progress = min(int(number.group()), 100)
         elif match := SECTION.match(line.strip()):
@@ -117,7 +130,19 @@ class _Builder:
             guidance="\n".join(self.guidance).strip(),
             steps=self.steps,
             done_when=self.done_when,
+            tags=_tags(**self.fields),
+            **self.fields,
         )
+
+
+def _tags(type: str, origin: str, result: str) -> list[str]:
+    """What the card of a task says about it."""
+    tags = [type[:1].upper() + type[1:]] if type in ("validation", "change request") else []
+    if origin:
+        tags.append(origin[:1].upper() + origin[1:])
+    if result in ("approved", "rejected"):
+        tags.append(result.capitalize())
+    return tags
 
 
 def parse_plan(text: str) -> list[Wave]:
@@ -214,3 +239,107 @@ def plan_version(waves: list[Wave]) -> str:
         for wave in waves
     ]
     return hashlib.sha256(json.dumps(content, ensure_ascii=False).encode()).hexdigest()[:16]
+
+
+def all_tasks(waves: list[Wave]) -> list[Task]:
+    return [task for wave in waves for task in wave.tasks]
+
+
+def is_validation(waves: list[Wave], task: Task) -> bool:
+    """Whether the task checks the work of the others. Plans that were written before tasks had a
+    type end with a wave of one task, which is that check."""
+    if task.type:
+        return task.type == "validation"
+    if any(item.type for item in all_tasks(waves)) or len(waves) < 2:
+        return False
+    last = waves[-1].tasks
+    return len(last) == 1 and last[0].id == task.id
+
+
+def plan_summary(text: str) -> str:
+    """The "Summary" section of the plan: what the flow delivers and how."""
+    found: list[str] = []
+    inside = False
+    for line in text.splitlines():
+        if line.startswith(("## ", "# ")):
+            if inside:
+                break
+            inside = bool(SUMMARY.match(line))
+        elif inside:
+            found.append(line)
+    return "\n".join(found).strip()
+
+
+# A change that the user asked for in the code review: what to do, and the files it is about.
+Change = tuple[str, list[str]]
+
+
+def _title(text: str) -> str:
+    """The first line of what was asked, short enough to be the title of a task."""
+    first = next((line for line in text.splitlines() if line.strip(" #>*-`~\t")), "Change")
+    first = " ".join(first.strip(" #>*-`~\t").replace("**", "").split())
+    return first if len(first) <= 80 else f"{first[:77].rstrip()}..."
+
+
+def _change_task(task_id: str, text: str, files: list[str]) -> str:
+    # Quoted: nothing that the user wrote is read as a heading or a field of the plan.
+    quoted = "\n".join(f"> {line}".rstrip() for line in text.strip().splitlines())
+    about = ""
+    if files:
+        listed = "\n".join(f"- `{' '.join(path.split())}`" for path in files)
+        about = f"\n\nThe request is about these files:\n\n{listed}"
+    return f"""### Task {task_id}: {_title(text)}
+
+- **Status:** todo
+- **Progress:** 0%
+- **Type:** change request
+
+**Guidance**
+
+The user asked for this change in the code review:
+
+{quoted}{about}
+
+**Steps**
+
+- [ ] Make the requested change
+- [ ] Run the checks of the project that cover it
+
+**Done when**
+
+- What the user asked for is in the code, and nothing else changed
+- The checks of the project pass
+"""
+
+
+def append_changes(text: str, changes: list[Change], validation: bool) -> str:
+    """The plan with one more wave, which does the changes that were asked for: one task for each
+    and, with "validation", a last one that checks them."""
+    number = max((int(wave.id) for wave in parse_plan(text)), default=0) + 1
+    tasks = [
+        _change_task(f"{number}.{index}", request, files)
+        for index, (request, files) in enumerate(changes, 1)
+    ]
+    if validation:
+        checked = ", ".join(f"{number}.{index}" for index in range(1, len(changes) + 1))
+        tasks.append(f"""### Task {number}.{len(changes) + 1}: Validate the requested changes
+
+- **Status:** todo
+- **Progress:** 0%
+- **Type:** validation
+
+**Guidance**
+
+Check that each change that the user asked for in tasks {checked} is in the code, as asked, and
+that nothing else was broken.
+
+**Done when**
+
+- Each requested change was verified in the code
+- The checks of the project pass
+""")
+    wave = (
+        f"## Wave {number}: Review adjustments\n\n"
+        "**Goal:** The changes that were asked for in the code review are in the code.\n\n"
+    )
+    return f"{text.rstrip()}\n\n{wave}" + "\n".join(tasks)

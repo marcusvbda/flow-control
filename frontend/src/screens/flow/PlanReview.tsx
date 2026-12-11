@@ -1,5 +1,10 @@
 import Button from '../../components/Button'
-import Icon, { checkCirclePath, documentShapes, warningShapes } from '../../components/Icon'
+import Icon, {
+  checkCirclePath,
+  documentShapes,
+  sparkleShapes,
+  warningShapes,
+} from '../../components/Icon'
 import Spinner from '../../components/Spinner'
 
 // Where the plan stands: waiting for the user to approve or reject it, being rewritten, or
@@ -11,6 +16,8 @@ export default function PlanReview({
   onRead,
   onApprove,
   onReject,
+  replanBlocked,
+  findings,
 }: {
   approved: boolean
   replanning: boolean
@@ -18,6 +25,10 @@ export default function PlanReview({
   onRead: () => void
   onApprove: () => void
   onReject: () => void
+  // The plan cannot be changed while something runs.
+  replanBlocked: boolean
+  // How many tasks the validation added, when it rejected the work.
+  findings: number
 }) {
   if (replanning) {
     return (
@@ -49,6 +60,16 @@ export default function PlanReview({
           <Icon className="size-4">{documentShapes}</Icon>
           Read plan
         </Button>
+        <Button
+          variant="secondary"
+          onClick={onReject}
+          disabled={replanBlocked}
+          title={replanBlocked ? 'Something is running in this flow' : undefined}
+          className="gap-2! px-3! py-1! text-sm"
+        >
+          <Icon className="size-4">{sparkleShapes}</Icon>
+          Replan flow
+        </Button>
       </div>
     )
   }
@@ -63,10 +84,14 @@ export default function PlanReview({
       </span>
       <div className="min-w-0 flex-1 basis-60">
         <h2 id="review-title" className="font-semibold">
-          This plan is waiting for your review
+          {findings > 0
+            ? 'The validation rejected the work'
+            : 'This plan is waiting for your review'}
         </h2>
         <p className="text-sm text-white/75">
-          Nothing runs until you approve it. Open the tasks to read what they will do.
+          {findings > 0
+            ? `${findings === 1 ? '1 task was' : `${findings} tasks were`} added to fix what it found. Approve the plan to run ${findings === 1 ? 'it' : 'them'}.`
+            : 'Nothing runs until you approve it. Open the tasks to read what they will do.'}
         </p>
       </div>
       <div className="ml-auto flex flex-wrap justify-end gap-3">
@@ -74,7 +99,12 @@ export default function PlanReview({
           <Icon className="size-4">{documentShapes}</Icon>
           Read plan
         </Button>
-        <Button variant="dangerOutline" onClick={onReject} className="px-5 py-2.5 max-sm:px-3">
+        <Button
+          variant="dangerOutline"
+          onClick={onReject}
+          disabled={replanBlocked}
+          className="px-5 py-2.5 max-sm:px-3"
+        >
           Reject
         </Button>
         <Button onClick={onApprove} disabled={approving} className="px-5 py-2.5 max-sm:px-3">

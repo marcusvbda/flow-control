@@ -137,6 +137,15 @@ export default function TaskDialog({
         </span>
         <ProgressBar value={task.progress} className="min-w-0 flex-1" />
       </div>
+      {task.tags.length > 0 && (
+        <ul aria-label="About this task" className="mt-3 flex shrink-0 flex-wrap gap-2">
+          {task.tags.map((tag) => (
+            <li key={tag} className="rounded-md bg-line/70 px-2.5 py-0.5 text-sm">
+              {tag}
+            </li>
+          ))}
+        </ul>
+      )}
 
       <Body key={task.id} task={task} terminal={terminal} />
 

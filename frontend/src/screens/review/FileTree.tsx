@@ -49,7 +49,7 @@ const count = (folder: Folder): number =>
 const isCode = (path: string) =>
   !/\.(md|mdx|txt|json|ya?ml|toml|lock|csv|svg|png|jpe?g)$/i.test(path)
 
-// The files that changed, in their folders, with a search. A dot says which were reviewed.
+// The files that changed, in their folders, with a search. A dot says which were viewed.
 export default function FileTree({
   files,
   selected,
@@ -93,7 +93,7 @@ export default function FileTree({
           <span
             className={`size-2.5 shrink-0 rounded-full ${file.reviewed ? 'bg-emerald-400' : 'border border-muted'}`}
           />
-          <span className="sr-only">{file.reviewed ? 'Reviewed' : 'Not reviewed'}</span>
+          <span className="sr-only">{file.reviewed ? 'Viewed' : 'Not viewed'}</span>
         </button>
       </li>
     )
@@ -142,7 +142,7 @@ export default function FileTree({
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <h2 className="font-semibold">Changed Files ({files.length})</h2>
         <p className="text-sm text-muted">
-          {reviewed} of {files.length} reviewed
+          {reviewed} of {files.length} viewed
         </p>
       </div>
       <SearchInput

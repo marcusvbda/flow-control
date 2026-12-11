@@ -1,5 +1,5 @@
 """Check the terminal of the app on this system: a program runs in it through the shell, receives
-the arguments as they are, answers what is typed, and can be stopped.
+the arguments as they are, answers what is typed, is told when the size changes, and can be stopped.
 
 Run from the project root: python scripts/check_terminal.py
 """
@@ -16,11 +16,16 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from backend.services import system, terminals
 
 # It echoes its argument and what is typed, then ends with a code of its own.
-CHILD = """import sys, time
+CHILD = """import signal, sys, time
+if sys.argv[1] == "resize" and hasattr(signal, "SIGWINCH"):
+    signal.signal(signal.SIGWINCH, lambda *_: print("RESIZED", flush=True))
 print("GOT[" + sys.argv[1] + "]", flush=True)
 if sys.argv[1] == "sleep":
     time.sleep(120)
 print("TYPED[" + input() + "]", flush=True)
+if sys.argv[1] == "resize":
+    import shutil
+    print("SIZE[%d]" % shutil.get_terminal_size().columns, flush=True)
 sys.exit(3)
 """
 ARGUMENT = "a b's $HOME ; (c)"
@@ -30,9 +35,9 @@ ESCAPES = re.compile(rb"\x1b\[[0-9;?]*[ -/]*[@-~]|\x1b\][^\x07]*\x07|\x1b[=>]")
 
 def wait_for(session: terminals.Session, text: str, seconds: float = 60) -> None:
     deadline = time.monotonic() + seconds
-    while text.encode() not in ESCAPES.sub(b"", bytes(session._buffer)):
+    while text.encode() not in ESCAPES.sub(b"", session.output):
         if time.monotonic() > deadline:
-            sys.exit(f"FAILED: {text!r} was not printed. Output: {bytes(session._buffer)!r}")
+            sys.exit(f"FAILED: {text!r} was not printed. Output: {session.output!r}")
         time.sleep(0.1)
 
 
@@ -55,6 +60,14 @@ def main() -> None:
             sys.exit("FAILED: the terminal did not end.")
         if session.exit_code != 3:
             sys.exit(f"FAILED: exit code {session.exit_code}, expected 3.")
+
+        session = start("resize")
+        wait_for(session, "GOT[resize]")
+        session.resize(20, 72)
+        if os.name != "nt":
+            wait_for(session, "RESIZED", 10)
+        session.write(b"go\r")
+        wait_for(session, "SIZE[72]")
 
         session = start("sleep")
         wait_for(session, "GOT[sleep]")

@@ -1,9 +1,11 @@
 """The terminal of a run (of a flow, or of an action), over a WebSocket: the screen receives what the provider prints and
 sends what the user types.
 
-Messages from the server: binary frames with the output, and one text frame with
+Messages from the server: binary frames with the output, and text frames:
+{"type": "size", "cols": N, "rows": N} before output that was printed at that size (only while what
+was printed before the screen connected is sent), {"type": "ready"} after all of it, and
 {"type": "exit", "code": N} when the provider ends. Messages from the screen: text frames with
-{"type": "input", "data": "..."} or {"type": "resize", "cols": N, "rows": N}.
+{"type": "input", "data": "..."}, {"type": "resize", "cols": N, "rows": N} or {"type": "redraw"}.
 """
 
 import asyncio
@@ -66,8 +68,10 @@ async def _serve(websocket: WebSocket, session: terminals.Session | None) -> Non
     await websocket.accept()
     subscriber, replay = session.subscribe(asyncio.get_running_loop())
     try:
-        if replay:
-            await websocket.send_bytes(replay)
+        for rows, cols, data in replay:
+            await websocket.send_text(json.dumps({"type": "size", "cols": cols, "rows": rows}))
+            await websocket.send_bytes(data)
+        await websocket.send_text(json.dumps({"type": "ready"}))
         sender = asyncio.create_task(_send(websocket, subscriber))
         receiver = asyncio.create_task(_receive(websocket, session))
         await asyncio.wait({sender, receiver}, return_when=asyncio.FIRST_COMPLETED)
@@ -100,6 +104,8 @@ async def _receive(websocket: WebSocket, session: terminals.Session) -> None:
                 continue
             if message.get("type") == "input" and isinstance(message.get("data"), str):
                 session.write(message["data"].encode())
+            elif message.get("type") == "redraw":
+                session.repaint()
             elif message.get("type") == "resize":
                 cols, rows = message.get("cols"), message.get("rows")
                 if isinstance(cols, int) and isinstance(rows, int) and 0 < cols < 1000:

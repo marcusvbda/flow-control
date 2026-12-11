@@ -1,5 +1,10 @@
 import Button from '../../components/Button'
-import Icon, { chevronRightPath, layersOutlineShapes, playPath } from '../../components/Icon'
+import Icon, {
+  chevronRightPath,
+  layersOutlineShapes,
+  playPath,
+  sparkleShapes,
+} from '../../components/Icon'
 import { AnimatePresence, motion } from 'motion/react'
 import { MotionItem } from '../../components/motion'
 import ProgressBar from '../../components/ProgressBar'
@@ -29,6 +34,7 @@ export default function WaveSection({
   onRun,
   onStop,
   onDismiss,
+  onReplan,
 }: {
   wave: Wave
   code: string
@@ -45,6 +51,8 @@ export default function WaveSection({
   onStop: (taskId: string) => void
   // Clears the notice of a task whose run stopped.
   onDismiss: (taskId: string) => void
+  // Opens the replan of the wave. None while the plan cannot be changed.
+  onReplan?: () => void
 }) {
   const { done, total, percent, status } = progressOf(wave.tasks)
   const name = `${code} · ${wave.title}`
@@ -99,6 +107,17 @@ export default function WaveSection({
               className="px-4! py-1.5! text-sm max-sm:px-3!"
             >
               Stop
+            </Button>
+          )}
+          {onReplan && (
+            <Button
+              variant="secondary"
+              onClick={onReplan}
+              aria-label={`Replan ${name}`}
+              className="px-4! py-1.5! text-sm max-sm:px-3!"
+            >
+              <Icon className="size-4">{sparkleShapes}</Icon>
+              Replan
             </Button>
           )}
           {runnable && (

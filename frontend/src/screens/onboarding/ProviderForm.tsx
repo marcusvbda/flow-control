@@ -29,7 +29,7 @@ export default function ProviderForm({
   onCancel: () => void
 }) {
   const [draft, setDraft] = useState<Draft>(
-    editing ?? { name: '', alias: '', icon: 'generic' as const },
+    editing ?? { name: '', alias: '', icon: 'claude' as const },
   )
   const [error, setError] = useState<string | null>(null)
   const nameId = useId()
@@ -50,7 +50,7 @@ export default function ProviderForm({
       return setError(`The command "${result.data.alias}" is already used by another provider.`)
     }
     onSave({ id: editing?.id ?? crypto.randomUUID(), ...result.data })
-    setDraft({ name: '', alias: '', icon: 'generic' })
+    setDraft({ name: '', alias: '', icon: 'claude' })
   }
 
   const actions = (
@@ -78,12 +78,12 @@ export default function ProviderForm({
       <div
         className={`grid gap-4 sm:items-end ${
           editing
-            ? 'sm:grid-cols-[4.5rem_minmax(0,1fr)_minmax(0,1.2fr)]'
-            : 'sm:grid-cols-[4.5rem_minmax(0,1fr)_minmax(0,1.2fr)_auto]'
+            ? 'sm:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)]'
+            : 'sm:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)_auto]'
         }`}
       >
-        <div className="flex flex-col gap-2">
-          <span className="text-sm font-medium">Icon</span>
+        <div className="col-span-full flex flex-col gap-2 sm:max-w-64">
+          <span className="text-sm font-medium">Tool</span>
           <IconPicker value={draft.icon} onChange={(icon) => change({ icon })} />
         </div>
 

@@ -21,6 +21,12 @@ export interface Task {
   guidance: string
   steps: Step[]
   doneWhen: string[]
+  // "validation", "change request" or empty.
+  type: string
+  // Of a task that a validation added: "new finding", or "rework of task 1.2".
+  origin: string
+  // What a validation found: "approved", "rejected" or empty.
+  result: string
 }
 
 export interface Wave {

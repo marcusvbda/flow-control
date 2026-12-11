@@ -8,7 +8,7 @@ import re
 from pathlib import Path
 
 from . import context, flows, projects
-from .plan import Task, Wave
+from .plan import Task, Wave, all_tasks, is_validation, plan_summary
 
 PROMPTS_FOLDER = Path(__file__).resolve().parent.parent / "prompts"
 PLACEHOLDER = re.compile(r"\{\{(\w+)\}\}")
@@ -76,6 +76,26 @@ def _outline(waves: list[Wave], task_id: str) -> str:
     return "\n\n".join(blocks)
 
 
+def _requirements(waves: list[Wave], task_id: str) -> str:
+    """What each of the other tasks had to deliver: what a validation checks."""
+    blocks = []
+    for task in all_tasks(waves):
+        if task.id == task_id or is_validation(waves, task):
+            continue
+        lines = [f"### Task {task.id}: {task.title} ({task.status})"]
+        lines += [f"- {condition}" for condition in task.done_when]
+        blocks.append("\n".join(lines))
+    return "\n\n".join(blocks) or "(There are no other tasks.)"
+
+
+def _plan_summary(plan_file: str) -> str:
+    try:
+        summary = plan_summary(Path(plan_file).read_text(encoding="utf-8"))
+    except OSError:
+        summary = ""
+    return summary or "(The plan has no summary.)"
+
+
 def _task_text(task: Task) -> str:
     parts = [f"### Task {task.id}: {task.title}"]
     if task.guidance:
@@ -106,25 +126,65 @@ def action_prompt(project_id: str, name: str, content: str, done_file: Path) -> 
 
 def task_prompt(project_id: str, flow_id: str, task_id: str) -> str:
     """The prompt that asks the AI to do one task of the plan. It stands alone: what the project
-    is, where the task is in the plan and what has to be done."""
+    is, what was planned, where the task is in the plan and what has to be done. A task that
+    validates the work has a prompt of its own."""
     waves = flows.get_flow(project_id, flow_id).waves
-    task = next(task for wave in waves for task in wave.tasks if task.id == task_id)
+    tasks = all_tasks(waves)
+    task = next(task for task in tasks if task.id == task_id)
     values = _common_values(project_id, flow_id)
-    return _render(
-        "task", {**values, "outline": _outline(waves, task_id), "task": _task_text(task)}
+    values |= {
+        "summary": _plan_summary(values["plan_file"]),
+        "outline": _outline(waves, task_id),
+        "task": _task_text(task),
+        "task_id": task.id,
+    }
+    if is_validation(waves, task):
+        wave = next(wave for wave in waves if task in wave.tasks)
+        last = max(int(item.id.rsplit(".", 1)[-1]) for item in wave.tasks)
+        return _render(
+            "validate",
+            {
+                **values,
+                "requirements": _requirements(waves, task_id),
+                "wave_id": wave.id,
+                "next_task_id": f"{wave.id}.{last + 1}",
+            },
+        )
+    # The task that a rework fixes: what it had to deliver.
+    reworked = re.search(r"(\d+(?:\.\d+)+)", task.origin)
+    original = next((item for item in tasks if reworked and item.id == reworked.group(1)), None)
+    if original:
+        values["task"] += (
+            f"\n\n### What task {original.id} had asked for (it was not met)\n\n"
+            f"{_task_text(original)}"
+        )
+    return _render("task", values)
+
+
+def _scope(waves: list[Wave], target: str) -> str:
+    """Which part of the plan is replanned."""
+    for wave in waves:
+        if wave.id == target:
+            return (
+                f"Replan only Wave {wave.id} ({wave.title}): its goal and its tasks. Copy every "
+                "other wave exactly as it is."
+            )
+        for task in wave.tasks:
+            if task.id == target:
+                return (
+                    f"Replan only Task {task.id} ({task.title}). Copy every other task and wave "
+                    "exactly as it is. If it has to become more than one task, add the new ones to "
+                    "the same wave, after its last task, without renumbering the others."
+                )
+    return (
+        "Change what the user asks for, and whatever that change affects. Keep the rest as it is."
     )
 
 
-def changes_prompt(project_id: str, flow_id: str, request: str, done_file: Path) -> str:
-    """The prompt that asks the AI to change what a flow did, as the user asked after reviewing
-    the code. "done_file" is what it writes when it ends."""
-    values = _common_values(project_id, flow_id)
-    return _render("changes", {**values, "request": request, "done_file": str(done_file)})
-
-
-def plan_prompt(project_id: str, flow_id: str, feedback: str = "") -> str:
+def plan_prompt(project_id: str, flow_id: str, feedback: str = "", target: str = "") -> str:
     """The prompt that asks the AI to split a flow into waves of tasks and to write the plan. With
-    "feedback", it asks to change the plan that is there, as the user says."""
+    "feedback", it asks to change the plan that is there, as the user says: all of it, or only the
+    wave or the task in "target"."""
     values = _common_values(project_id, flow_id)
     # The default content of the plan: the same shape for every flow.
     template = _render("plan-template", {"flow_name": values["flow_name"]})
@@ -133,5 +193,6 @@ def plan_prompt(project_id: str, flow_id: str, feedback: str = "") -> str:
     if not feedback or not plan_file.is_file():
         return prompt
     current = plan_file.read_text(encoding="utf-8").strip()
-    replan = _render("replan", {"feedback": feedback, "current_plan": current})
+    scope = _scope(flows.get_flow(project_id, flow_id).waves, target)
+    replan = _render("replan", {"feedback": feedback, "current_plan": current, "scope": scope})
     return f"{prompt.strip()}\n\n{replan}"

@@ -7,8 +7,13 @@ next one starts when plan.md says that the one before it is done, and the queue 
 one that is not. Any wave or task can be run, in whatever order the user wants, and more than one
 run can go at the same time (the screen warns about it first): only the same task cannot be in two.
 
-The provider works in a terminal inside the app (see terminals.py): the user sees it work, can
-answer what it asks, and the app closes the terminal by itself when the work is done.
+Every session is a new process of the provider, with an empty conversation and a prompt that has
+all it needs. The provider works in a terminal inside the app (see terminals.py): the user sees it
+work, can answer what it asks, and the app closes the terminal by itself when the work is done. It
+works on its own ("auto" mode), and what it should not do unless asked is in the prompts.
+
+A run does not go on when the plan stops being the one that the user approved: such as when the
+validation rejects the work and adds tasks to fix it.
 
 Each run leaves its files in a hidden folder inside the folder of the flow:
 
@@ -32,13 +37,13 @@ from collections.abc import Callable
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from pathlib import Path
-from typing import Literal
+from typing import Literal, get_args
 
 from pydantic import BaseModel, ConfigDict, Field
 from pydantic.alias_generators import to_camel
 
 from . import actions, flows, projects, prompts, review, settings, system, terminals
-from .plan import Task, Wave, mark_task, parse_plan
+from .plan import Task, Wave, all_tasks, append_changes, mark_task, parse_plan
 from .settings import InvalidSettings, Provider, find_provider
 
 RUN_FOLDER = ".run"
@@ -53,8 +58,22 @@ ACTION_QUIET_SECONDS = 5
 # What each provider is told to type to leave. It is typed only when the work is done.
 EXIT_COMMANDS = {"claude": "/exit", "codex": "/quit"}
 
-# "changes": what the user asked to change after reviewing the code of a flow.
-Kind = Literal["plan", "all", "wave", "task", "action", "changes"]
+# What Claude asks the user before doing, even in "auto" mode.
+CLAUDE_ASK_FIRST = [
+    "Bash(git commit *)",
+    "Bash(git push *)",
+    "Bash(git reset --hard *)",
+    "Bash(git clean *)",
+]
+# How Codex tells that it needs the user: a notification in the terminal (see terminals.py). The
+# values have no double quotes, which the PowerShell of Windows would not pass on.
+CODEX_NOTIFICATIONS = [
+    "tui.notifications=['approval-requested','agent-turn-complete']",
+    "tui.notification_method=osc9",
+    "tui.notification_condition=always",
+]
+
+Kind = Literal["plan", "all", "wave", "task", "action"]
 
 
 class RunRequest(BaseModel):
@@ -63,13 +82,26 @@ class RunRequest(BaseModel):
     model_config = ConfigDict(populate_by_name=True)
 
     kind: Kind
-    # The wave ("2") or the task ("2.1") to do. Empty to plan.
+    # The wave ("2") or the task ("2.1") to do. To plan, the one to replan: empty for all of it.
     target: str = Field(default="", max_length=40, pattern=r"^[0-9.]*$")
     provider_id: str = Field(alias="providerId", min_length=1, max_length=100)
     model: str = Field(default="", max_length=100, pattern=CHOICE_PATTERN)
     effort: str = Field(default="", max_length=100, pattern=CHOICE_PATTERN)
-    # What is wrong with the plan, to plan again, or with the code, to change it.
+    # What is wrong with the plan, to plan again.
     feedback: str = Field(default="", max_length=20_000)
+
+
+class ChangeRequest(BaseModel):
+    """One change asked for in the code review, which may be about some files."""
+
+    text: str = Field(min_length=1, max_length=5_000)
+    files: list[str] = Field(default=[], max_length=100)
+
+
+class ChangesInput(BaseModel):
+    requests: list[ChangeRequest] = Field(min_length=1, max_length=30)
+    # Whether the new wave ends with a task that checks the changes.
+    validation: bool = True
 
 
 class ActionRequest(BaseModel):
@@ -148,13 +180,13 @@ class _Run:
 
     @property
     def done_file(self) -> Path | None:
-        """What an action, or a request of changes, writes when it ends."""
-        return self.run_folder / "done" if self.request.kind in ("action", "changes") else None
+        """What an action writes when it ends."""
+        return self.run_folder / "done" if self.request.kind == "action" else None
 
     @property
     def changes_code(self) -> bool:
         """Whether what it changes is part of the code review of its flow."""
-        return self.request.kind in ("all", "wave", "task", "changes")
+        return self.request.kind in ("all", "wave", "task")
 
     @property
     def stopped(self) -> bool:
@@ -189,7 +221,8 @@ def _status(flow_folder: Path, run_folder: Path) -> RunStatus | None:
     live = run_folder.name in _live
     code = _exit_code(run_folder)
     state = _read_state(run_folder)
-    if "kind" not in state:
+    # Also the runs of kinds that an older version had.
+    if state.get("kind") not in get_args(Kind):
         return None
     if code is None and not live:
         code = 1
@@ -475,13 +508,9 @@ def _is_done(plan_file: Path, task_id: str) -> bool:
     )
 
 
-def _read_and_edit_settings(folder: Path) -> str:
-    """Claude settings that let it read and edit what is in the folder, without asking.
-
-    Not "--add-dir": with it, Claude stops at every start to ask whether to trust the folder.
-    Permission rules give the same access to the files, and nothing in the folder is run.
-    """
-    rules = []
+def _patterns(folder: Path) -> list[str]:
+    """How the rules of Claude say "everything in the folder"."""
+    found = []
     # The folder as it was saved, and where it really is if a link leads to it.
     for path in dict.fromkeys([folder, folder.resolve()]):
         posix = path.as_posix()
@@ -490,7 +519,23 @@ def _read_and_edit_settings(folder: Path) -> str:
         # Escaped: they are patterns, and a folder can have these in its name.
         pattern = re.sub(r"([*?\[\]])", r"\\\1", posix)
         # The second "/" says that the path starts at the root of the system.
-        rules += [f"Read(/{pattern}/**)", f"Edit(/{pattern}/**)"]
+        found.append(f"/{pattern}/**")
+    return found
+
+
+def _edit_rules(folder: Path) -> list[str]:
+    return [f"Edit({pattern})" for pattern in _patterns(folder)]
+
+
+def _read_and_edit_settings(folder: Path) -> str:
+    """Claude settings that let it read and edit what is in the folder, without asking.
+
+    Not "--add-dir": with it, Claude stops at every start to ask whether to trust the folder.
+    Permission rules give the same access to the files, and nothing in the folder is run.
+    """
+    rules = [
+        rule for pattern in _patterns(folder) for rule in (f"Read({pattern})", f"Edit({pattern})")
+    ]
     return json.dumps({"permissions": {"allow": rules}})
 
 
@@ -538,7 +583,12 @@ def _claude_settings_file(project_id: str, run_id: str) -> Path:
     file = settings.config_dir() / "claude" / f"{run_id}.json"
     file.parent.mkdir(parents=True, exist_ok=True)
     allowed = _read_and_edit_settings(projects.project_workspace_folder(project_id))
-    content = {**json.loads(allowed), "hooks": _claude_hooks(_asking_file(run_id))}
+    content = json.loads(allowed)
+    content["permissions"]["ask"] = CLAUDE_ASK_FIRST
+    content["permissions"]["deny"] = _edit_rules(file.parent)
+    content["hooks"] = _claude_hooks(_asking_file(run_id))
+    # A session knows only what its prompt gives it, not what other sessions saved.
+    content["autoMemoryEnabled"] = False
     file.write_text(json.dumps(content), encoding="utf-8")
     return file
 
@@ -554,10 +604,10 @@ def _provider_arguments(
 ) -> list[str]:
     """The arguments of the provider. The "instruction" is the first thing it is told."""
     if provider.icon == "claude":
-        # The flows and the context base are in the workspace, outside of the code folder, so it
-        # is allowed to read and edit there. Editing the code is allowed too, so that it can do
-        # the work. It still asks before it runs commands.
-        arguments = ["--permission-mode", "acceptEdits"]
+        # "auto": it works on its own, and a classifier stops what goes beyond what was asked. The
+        # flows and the context base are in the workspace, outside of the code folder, so the
+        # settings allow to read and edit there.
+        arguments = ["--permission-mode", "auto"]
         arguments += ["--settings", str(_claude_settings_file(project_id, run_id))]
         if model:
             arguments += ["--model", model]
@@ -565,17 +615,17 @@ def _provider_arguments(
             arguments += ["--effort", effort]
         # "--": the instruction is not the value of an option.
         return [*arguments, "--", instruction]
-    if provider.icon == "codex":
-        arguments = ["--sandbox", "workspace-write", "--add-dir", str(flow_folder)]
-        if model:
-            arguments += ["--model", model]
-        if effort:
-            # No quotes around the value: Codex takes what is not TOML as the text it is.
-            arguments += ["-c", f"model_reasoning_effort={effort}"]
-        return [*arguments, "--", instruction]
-    raise InvalidSettings(
-        f"{provider.name} cannot run flows yet: only Claude and Codex providers can."
-    )
+    # "--approve-for-me": it works in a sandbox that writes only in the code folder (and the one
+    # added here), and what needs more than that is reviewed by Codex itself.
+    arguments = ["--approve-for-me", "--add-dir", str(flow_folder)]
+    for setting in CODEX_NOTIFICATIONS:
+        arguments += ["-c", setting]
+    if model:
+        arguments += ["--model", model]
+    if effort:
+        # No quotes around the value: Codex takes what is not TOML as the text it is.
+        arguments += ["-c", f"model_reasoning_effort={effort}"]
+    return [*arguments, "--", instruction]
 
 
 def start(project_id: str, flow_id: str, request: RunRequest) -> RunStatus:
@@ -593,11 +643,11 @@ def start(project_id: str, flow_id: str, request: RunRequest) -> RunStatus:
         flow = flows.get_flow(project_id, flow_id)
         if request.kind != "plan" and not flow.plan_approved:
             raise InvalidSettings("Approve the plan before running it.")
-        if request.kind == "changes":
-            _check_changes(folder, flow, request)
+        if request.kind == "plan":
+            _check_replan(flow, request)
         tasks = (
             []
-            if request.kind in ("plan", "changes")
+            if request.kind == "plan"
             else _tasks_to_do(
                 _plan_waves(folder / flows.PLAN_FILE), request.kind, request.target, _taken(folder)
             )
@@ -609,10 +659,7 @@ def start(project_id: str, flow_id: str, request: RunRequest) -> RunStatus:
         # What ended is not needed anymore, unless it still says where something stopped.
         for old in _runs_in(folder):
             if old.status != "running" and (
-                old.status == "done"
-                or old.kind == "plan"
-                or old.task in queue
-                or old.kind == request.kind == "changes"
+                old.status == "done" or old.kind == "plan" or old.task in queue
             ):
                 _forget(folder, old.id)
 
@@ -636,17 +683,45 @@ def start(project_id: str, flow_id: str, request: RunRequest) -> RunStatus:
         return _begin(run, first, rest)
 
 
-def _check_changes(folder: Path, flow: flows.Flow, request: RunRequest) -> None:
-    """Changes are asked for at the end, when all the tasks are done and nothing is running."""
-    tasks = [task for wave in flow.waves for task in wave.tasks]
-    if not tasks or any(task.status != "done" for task in tasks):
-        raise InvalidSettings("Finish all the tasks before asking for changes.")
-    if flow.approved:
-        raise InvalidSettings("This flow is already approved.")
-    if any(run.folder == folder for run in _live.values()):
-        raise InvalidSettings("Something is running in this flow. Wait or stop it first.")
+def _check_replan(flow: flows.Flow, request: RunRequest) -> None:
+    """A wave or a task is replanned: it must be in the plan, and the user says what to change."""
+    if not request.target:
+        return
+    ids = [wave.id for wave in flow.waves] + [task.id for task in all_tasks(flow.waves)]
+    if flow.plan_version is None or request.target not in ids:
+        raise InvalidSettings("That part of the plan is not there anymore.")
     if not request.feedback.strip():
         raise InvalidSettings("Write what should change.")
+
+
+def add_changes(project_id: str, flow_id: str, data: ChangesInput) -> flows.Flow:
+    """Add to the plan a wave that does what was asked in the code review. The tasks are what the
+    user wrote, so a plan that was approved stays approved."""
+    folder = flows.flow_folder(project_id, flow_id)
+    plan_file = folder / flows.PLAN_FILE
+    with _lock:
+        if _live_in(folder):
+            raise InvalidSettings("Something is running in this flow. Wait or stop it first.")
+        flow = flows.get_flow(project_id, flow_id)
+        if flow.plan_version is None:
+            raise InvalidSettings("This flow has no plan to add to.")
+        changes = [(item.text.strip(), item.files) for item in data.requests if item.text.strip()]
+        if not changes:
+            raise InvalidSettings("Write what should change.")
+        try:
+            current = plan_file.read_text(encoding="utf-8")
+            text = append_changes(current, changes, data.validation)
+            # A plan with an unclosed block of code would swallow the new wave.
+            if len(parse_plan(text)) <= len(flow.waves):
+                raise InvalidSettings("The plan file cannot be changed: fix its format first.")
+            plan_file.write_text(text, encoding="utf-8")
+        except OSError as error:
+            raise InvalidSettings(f"The plan cannot be changed: {error.strerror}.") from error
+        review.reopen(folder)
+        updated = flows.get_flow(project_id, flow_id)
+        if flow.plan_approved and updated.plan_version:
+            updated = flows.approve_plan(project_id, flow_id, updated.plan_version)
+    return updated
 
 
 def _begin(run: _Run, task_id: str, rest: list[str]) -> RunStatus:
@@ -693,10 +768,8 @@ def _launch(run: _Run, task_id: str) -> Callable[[], int]:
         prompt = run.prompt
     elif task_id:
         prompt = prompts.task_prompt(run.project_id, run.flow_id, task_id)
-    elif run.request.kind == "changes":
-        prompt = prompts.changes_prompt(run.project_id, run.flow_id, feedback, run.done_file)
     else:
-        prompt = prompts.plan_prompt(run.project_id, run.flow_id, feedback)
+        prompt = prompts.plan_prompt(run.project_id, run.flow_id, feedback, run.request.target)
     try:
         prompt_file.write_text(prompt, encoding="utf-8")
     except OSError as error:
@@ -728,6 +801,10 @@ def _follow(run: _Run, task_id: str, wait: Callable[[], int], rest: list[str]) -
                     rest = rest[1:]
                 if code != 0 or not rest:
                     return
+                # The plan changed (such as tasks that the validation added): what is new in it
+                # runs only after the user approves it.
+                if not _still_approved(run):
+                    return
                 task_id, *rest = rest
                 run.pending = [task_id, *rest]
                 code = 1
@@ -740,6 +817,13 @@ def _follow(run: _Run, task_id: str, wait: Callable[[], int], rest: list[str]) -
                     review.stop_tracking(run.project_id, run.folder, run.id)
                 _write_exit_code(run.run_folder / "exit", code)
                 _live.pop(run.id, None)
+
+
+def _still_approved(run: _Run) -> bool:
+    try:
+        return flows.get_flow(run.project_id, run.flow_id).plan_approved
+    except flows.FlowNotFound:
+        return False
 
 
 def _write_exit_code(exit_file: Path, code: int) -> None:
@@ -763,6 +847,8 @@ def _start_in_app(run: _Run, arguments: list[str], task_id: str) -> Callable[[],
         # What the task before was asking is not asked anymore.
         _asking_file(run.id).unlink(missing_ok=True)
         session.asking = _asking_file(run.id)
+    else:
+        session.notifies = True
     threading.Thread(
         target=_end_when_done,
         args=(
@@ -825,7 +911,10 @@ def _end_when_done(
             ACTION_QUIET_SECONDS if done_file else TASK_QUIET_SECONDS if task_id else plan_quiet
         ):
             session.finished_well = True
-            session.write(f"{exit_command}\r".encode())
+            # Enter goes apart: Codex takes text that arrives at once with it as pasted text.
+            session.write(exit_command.encode())
+            time.sleep(0.5)
+            session.write(b"\r")
             if not terminals.wait_for_exit(session, 10):
                 session.stop()
             return

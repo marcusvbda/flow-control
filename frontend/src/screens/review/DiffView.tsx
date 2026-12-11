@@ -1,5 +1,6 @@
 import ActionMenu from '../../components/ActionMenu'
-import Icon, { codePath, copyShapes } from '../../components/Icon'
+import Button from '../../components/Button'
+import Icon, { codePath, copyShapes, messagePath } from '../../components/Icon'
 import Loading from '../../components/Loading'
 import { useFileDiff, type ReviewFile } from '../../services/review'
 import { highlight } from './highlight'
@@ -10,7 +11,8 @@ const rows = {
   context: { sign: ' ', background: '', mark: 'text-muted' },
 }
 
-// The changes of one file, line by line, with the box that marks it as reviewed.
+// The changes of one file, line by line, with the box that marks it as viewed. The box is only a
+// note for the user: approving does not need it.
 export default function DiffView({
   projectId,
   flowId,
@@ -18,6 +20,7 @@ export default function DiffView({
   readOnly,
   saving,
   onReviewed,
+  onRequestChange,
 }: {
   projectId: string
   flowId: string
@@ -26,6 +29,8 @@ export default function DiffView({
   readOnly: boolean
   saving: boolean
   onReviewed: (reviewed: boolean) => void
+  // Opens the window of change requests, with this file.
+  onRequestChange: () => void
 }) {
   const { data, error, isPlaceholderData } = useFileDiff(projectId, flowId, file)
   // The one of the file that was chosen before is not shown under the name of this one.
@@ -44,13 +49,23 @@ export default function DiffView({
         <label className="flex cursor-pointer items-center gap-2 text-sm font-medium text-emerald-300 has-disabled:cursor-default">
           <input
             type="checkbox"
-            checked={file.reviewed || readOnly}
+            checked={file.reviewed}
             disabled={readOnly || saving}
             onChange={(event) => onReviewed(event.target.checked)}
             className="size-4 cursor-pointer accent-emerald-500 disabled:cursor-default"
           />
-          Reviewed
+          Viewed
         </label>
+        <Button
+          variant="secondary"
+          onClick={onRequestChange}
+          className="gap-2! px-3! py-1! text-sm"
+        >
+          <Icon className="size-4">
+            <path d={messagePath} />
+          </Icon>
+          Request change
+        </Button>
         <ActionMenu
           label={`More options for ${file.path}`}
           items={[

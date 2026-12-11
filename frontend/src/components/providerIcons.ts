@@ -1,10 +1,7 @@
-// Icons that can be chosen for an AI provider. "generic" is for any other tool.
+// The tools that the app knows how to run. Each provider is one of them, with a command of its own.
 export const providerIcons = [
-  { id: 'codex', label: 'Codex' },
   { id: 'claude', label: 'Claude' },
-  { id: 'copilot', label: 'Copilot' },
-  { id: 'openrouter', label: 'OpenRouter' },
-  { id: 'generic', label: 'Other' },
+  { id: 'codex', label: 'Codex' },
 ] as const
 
 export type ProviderIconId = (typeof providerIcons)[number]['id']

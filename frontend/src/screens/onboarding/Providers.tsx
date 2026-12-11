@@ -82,13 +82,11 @@ export default function Providers() {
           {data.providers.length === 0 ? (
             <div className="flex flex-col items-center gap-3 rounded-xl border border-dashed border-muted/40 px-6 py-10 text-center">
               <span className="flex size-12 items-center justify-center rounded-full bg-brand/15 text-brand">
-                <ProviderIcon icon="generic" className="size-6" />
+                <ProviderIcon icon="claude" className="size-6" />
               </span>
               <div>
                 <p className="font-semibold">No providers yet</p>
-                <p className="mt-1 text-sm text-muted">
-                  Add at least one AI tool that you run from the terminal to continue.
-                </p>
+                <p className="mt-1 text-sm text-muted">Add Claude Code or Codex to continue.</p>
               </div>
             </div>
           ) : (
@@ -165,8 +163,8 @@ export default function Providers() {
             What is a Provider?
           </h2>
           <p className="leading-relaxed text-muted">
-            A provider is an AI tool you can run from the terminal, such as Claude, Codex, or
-            others.
+            A provider is Claude Code or Codex, as you run it in the terminal. Add one for each
+            account you use.
           </p>
           <p className="leading-relaxed text-muted">
             The alias is the command you will use when VibeFlow executes tasks.

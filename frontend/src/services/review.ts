@@ -1,6 +1,7 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useToastStore } from '../stores/toast'
 import { api, apiJson } from './backend'
+import type { Flow } from './flows'
 
 export interface ReviewFile {
   path: string
@@ -91,5 +92,27 @@ export function useApproveChanges(projectId: string, flowId: string) {
       showToast({ tone: 'error', title: 'Could not approve', description: error.message })
       return queryClient.invalidateQueries({ queryKey: reviewKey(projectId, flowId) })
     },
+  })
+}
+
+// A change asked for in the review, which may be about some files.
+export interface ChangeRequest {
+  text: string
+  files: string[]
+}
+
+// Adds to the plan a wave that does the changes: the tasks of the flow are no longer all done.
+export function useAddChanges(projectId: string, flowId: string) {
+  const queryClient = useQueryClient()
+  const showToast = useToastStore((state) => state.show)
+  return useMutation({
+    mutationFn: (changes: { requests: ChangeRequest[]; validation: boolean }) =>
+      apiJson<Flow>(`${reviewUrl(projectId, flowId)}/changes`, 'POST', changes),
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: ['flows', projectId] })
+      return queryClient.invalidateQueries({ queryKey: reviewKey(projectId, flowId) })
+    },
+    onError: (error) =>
+      showToast({ tone: 'error', title: 'Could not add the changes', description: error.message }),
   })
 }

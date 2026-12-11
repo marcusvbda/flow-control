@@ -55,7 +55,8 @@ class Provider(BaseModel):
     name: str = Field(min_length=1, max_length=40)
     # The terminal command that runs the provider.
     alias: str = Field(pattern=ALIAS_PATTERN, max_length=64)
-    icon: Literal["codex", "claude", "copilot", "openrouter", "generic"]
+    # Which tool the command is: it says how it is run and where its usage is read.
+    icon: Literal["codex", "claude"]
 
 
 class ProvidersUpdate(BaseModel):
@@ -79,9 +80,21 @@ def settings_path() -> Path:
     return folder / "settings.json"
 
 
+# The tools that the app knows how to run.
+SUPPORTED_PROVIDERS = ("claude", "codex")
+
+
 def load_settings() -> JsonData:
     """Return the content of settings.json, creating an empty one if missing."""
-    return get_json(settings_path())
+    data = get_json(settings_path())
+    # Providers of other tools, saved by an older version, cannot run anything: they are left out.
+    if isinstance(data.get("providers"), list):
+        data["providers"] = [
+            provider
+            for provider in data["providers"]
+            if isinstance(provider, dict) and provider.get("icon") in SUPPORTED_PROVIDERS
+        ]
+    return data
 
 
 def save_settings(update: SettingsUpdate) -> JsonData:

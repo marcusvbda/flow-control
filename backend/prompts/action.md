@@ -1,7 +1,8 @@
 You are carrying out an action in a software project. An action is a set of instructions that the
 user wrote to be run on their projects.
 
-Do the action now.
+Do the action now. This is a new session: everything that you need to know is here, in the code and
+in the files named below.
 
 ## Project
 
@@ -34,5 +35,7 @@ and do not create the file.
 ## Rules
 
 - Follow the conventions of the code and the context base.
-- Do only what the action asks.
-- Do not commit or push, unless the action asks for it.
+- You work on your own, without asking for approval at each step, so keep strictly to the action:
+  nothing that it does not ask for. If you see something else worth doing, say it instead.
+- Do not commit, push, rewrite git history, deploy, delete what you did not create, or send
+  anything to an external service, unless the action asks for it.

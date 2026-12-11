@@ -116,7 +116,7 @@ export default function Providers() {
       {providers.length === 0 ? (
         <div className="flex flex-col items-center gap-3 rounded-xl border border-dashed border-muted/40 px-6 py-12 text-center">
           <span className="flex size-12 items-center justify-center rounded-full bg-brand/15 text-brand">
-            <ProviderIcon icon="generic" className="size-6" />
+            <ProviderIcon icon="claude" className="size-6" />
           </span>
           <p className="font-semibold">No providers yet</p>
         </div>
