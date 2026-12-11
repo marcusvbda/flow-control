@@ -1,4 +1,3 @@
-import { AnimatePresence, MotionConfig, motion } from 'motion/react'
 import { useState } from 'react'
 import { Route, Routes } from 'react-router'
 import Layout from './Layout'
@@ -15,7 +14,7 @@ import { useBootstrap } from './services/bootstrap'
 import { usePermissions } from './services/permissions'
 import Loading from './components/Loading'
 import BackendError from './components/BackendError'
-import Toaster from './components/Toaster'
+import { GlassToaster } from './components/liquid-glass/glass-toast'
 
 export default function App() {
   const { isPending, isFetching, error, data, refetch } = useBootstrap()
@@ -46,15 +45,8 @@ export default function App() {
             : 'app'
 
   return (
-    <MotionConfig reducedMotion="user">
-      <AnimatePresence mode="wait">
-        <motion.div
-          key={phase}
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-          exit={{ opacity: 0 }}
-          transition={{ duration: 0.2 }}
-        >
+    <>
+      <div key={phase}>
           {phase === 'loading' ? (
             <Loading className="h-dvh" />
           ) : phase === 'error' ? (
@@ -83,9 +75,8 @@ export default function App() {
               </Route>
             </Routes>
           )}
-        </motion.div>
-      </AnimatePresence>
-      <Toaster />
-    </MotionConfig>
+      </div>
+      <GlassToaster aria-label="Notifications" />
+    </>
   )
 }

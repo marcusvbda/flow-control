@@ -3,7 +3,11 @@ import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { BrowserRouter } from 'react-router'
 import App from './App'
+import { setGlassTempo } from './components/liquid-glass'
 import './index.css'
+
+// Every glass of the app changes at the kit's quick tempo (labels, menus, dialogs, toasts).
+setGlassTempo('quick')
 
 const queryClient = new QueryClient({
   defaultOptions: {

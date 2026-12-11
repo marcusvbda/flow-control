@@ -26,7 +26,7 @@ export default function Stepper({ current }: { current: number }) {
             <span
               className={`flex size-8 items-center justify-center rounded-full border text-sm font-medium ${
                 active
-                  ? 'border-brand bg-brand text-white'
+                  ? 'border-brand bg-brand text-on-brand'
                   : done
                     ? 'border-brand bg-brand/20 text-white'
                     : 'border-muted/50 text-muted'
@@ -41,7 +41,7 @@ export default function Stepper({ current }: { current: number }) {
               )}
               {done && <span className="sr-only">(completed)</span>}
             </span>
-            <span className={`text-xs sm:text-sm ${active || done ? 'text-brand' : 'text-muted'}`}>
+            <span className={`text-xs sm:text-sm ${active || done ? 'text-brand-soft' : 'text-muted'}`}>
               {label}
             </span>
           </li>

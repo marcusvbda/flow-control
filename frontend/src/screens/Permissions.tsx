@@ -1,4 +1,3 @@
-import { motion } from 'motion/react'
 import BrandName from '../components/BrandName'
 import Button from '../components/Button'
 import Icon, {
@@ -46,10 +45,7 @@ export default function Permissions({
   return (
     <main className="flex h-dvh flex-col text-white">
       <div className="scroll-minimal min-h-0 flex-1 overflow-x-hidden overflow-y-auto px-4 sm:px-8">
-        <motion.div
-          initial={{ opacity: 0, y: 16 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.35, ease: 'easeOut' }}
+        <div
           className="mx-auto flex min-h-full w-full max-w-2xl flex-col justify-center gap-8 py-8 short:gap-3 short:py-3"
         >
           <header className="flex flex-col items-center text-center">
@@ -93,7 +89,7 @@ export default function Permissions({
                       onClick={() => request.mutate(permission.id)}
                       disabled={request.isPending}
                       aria-label={`${permission.status === 'denied' ? 'Check' : 'Allow'} ${permission.name}`}
-                      className="px-4! py-2! text-sm"
+                      size="sm"
                     >
                       {asking
                         ? 'Waiting...'
@@ -114,11 +110,7 @@ export default function Permissions({
                 Security, Files and Folders. If it still shows as not allowed, quit the app and open
                 it again.
               </p>
-              <Button
-                variant="secondary"
-                onClick={() => openSettings.mutate()}
-                className="px-4! py-2! text-sm"
-              >
+              <Button variant="secondary" onClick={() => openSettings.mutate()} size="sm">
                 Open System Settings
               </Button>
             </div>
@@ -129,7 +121,7 @@ export default function Permissions({
               {error.message}
             </p>
           )}
-        </motion.div>
+        </div>
       </div>
 
       <footer className="shrink-0 border-t border-line px-4 sm:px-8">
@@ -137,7 +129,7 @@ export default function Permissions({
           <p className="text-sm text-muted">
             {allowed ? 'Everything is allowed.' : 'Allow every folder to continue.'}
           </p>
-          <Button onClick={onContinue} disabled={!allowed} className="ml-auto px-6">
+          <Button onClick={onContinue} disabled={!allowed} className="ml-auto">
             Continue
             <Icon>
               <path d={arrowRightPath} />

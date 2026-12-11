@@ -5,6 +5,7 @@ import MarkdownEditor from '../../components/MarkdownEditor'
 import Modal from '../../components/Modal'
 import { useSaveContextItem, type ContextItem } from '../../services/context'
 import { useToastStore } from '../../stores/toast'
+import { GlassInput } from '../../components/liquid-glass/glass-input'
 
 function ItemForm({
   projectId,
@@ -53,21 +54,19 @@ function ItemForm({
         <label htmlFor={nameId} className="text-sm font-medium">
           Name
         </label>
-        <div className="flex min-h-11 items-center rounded-lg border border-muted/50 bg-canvas px-3 focus-within:border-brand">
-          <input
-            id={nameId}
-            type="text"
-            value={name}
-            maxLength={80}
-            autoFocus
-            onChange={(event) => {
-              setName(event.target.value)
-              setError(null)
-            }}
-            placeholder="Technical docs"
-            className="w-full bg-transparent py-2 outline-none placeholder:text-muted/70"
-          />
-        </div>
+        <GlassInput
+          id={nameId}
+          type="text"
+          value={name}
+          maxLength={80}
+          autoFocus
+          onChange={(event) => {
+            setName(event.target.value)
+            setError(null)
+          }}
+          placeholder="Technical docs"
+          className="w-full"
+        />
         <p className="text-sm text-muted">It is also the name of the file in the context folder.</p>
       </div>
 
@@ -96,7 +95,7 @@ function ItemForm({
             variant="dangerOutline"
             onClick={onDelete}
             disabled={save.isPending}
-            className="mr-auto px-5 py-2.5"
+            className="mr-auto"
           >
             <Icon>
               <path d={trashPath} />
@@ -104,15 +103,10 @@ function ItemForm({
             Delete
           </Button>
         )}
-        <Button
-          variant="secondary"
-          onClick={onCancel}
-          disabled={save.isPending}
-          className="px-5 py-2.5"
-        >
+        <Button variant="secondary" onClick={onCancel} disabled={save.isPending}>
           Cancel
         </Button>
-        <Button type="submit" disabled={save.isPending} className="px-5 py-2.5">
+        <Button type="submit" disabled={save.isPending}>
           <Icon>
             <path d="m5 12 5 5 9-10" />
           </Icon>

@@ -1,7 +1,6 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { useEffect, useState } from 'react'
 import { useNavigate, useParams } from 'react-router'
-import { MotionList } from '../components/motion'
 import NotFound from '../components/NotFound'
 import PageShell from '../components/PageShell'
 import ProjectActions from '../components/ProjectActions'
@@ -341,12 +340,12 @@ function FlowView({ project, flow }: { project: SavedProject; flow: Flow }) {
               Waiting for you: answer in the terminal.
             </p>
           ) : (
-            <p role="status" className="flex items-center gap-2 text-violet-200">
+            <p role="status" className="flex items-center gap-2 text-brand-soft">
               <Spinner />
               Running
             </p>
           )}
-          <Button variant="secondary" onClick={() => stopTask(taskId)} className="px-5 py-2.5">
+          <Button variant="secondary" onClick={() => stopTask(taskId)}>
             Stop
           </Button>
         </div>
@@ -360,7 +359,7 @@ function FlowView({ project, flow }: { project: SavedProject; flow: Flow }) {
       return <p className="text-emerald-300">This task is done.</p>
     }
     const replanButton = flow.planVersion && !replanBlocked && (
-      <Button variant="secondary" onClick={() => openReplan(taskId)} className="px-5 py-2.5">
+      <Button variant="secondary" onClick={() => openReplan(taskId)}>
         <Icon className="size-4">{sparkleShapes}</Icon>
         Replan task
       </Button>
@@ -393,7 +392,7 @@ function FlowView({ project, flow }: { project: SavedProject; flow: Flow }) {
             />
             <div className="ml-auto flex flex-wrap justify-end gap-3">
               {replanButton}
-              <Button onClick={() => askTask(taskId)} className="px-6 py-2.5">
+              <Button onClick={() => askTask(taskId)}>
                 <Icon className="size-4">
                   <path d={playPath} />
                 </Icon>
@@ -444,17 +443,13 @@ function FlowView({ project, flow }: { project: SavedProject; flow: Flow }) {
                 )}
               </Button>
             )}
-            <Button variant="secondary" onClick={() => setEditing(true)} className="px-5 py-2.5">
+            <Button variant="secondary" onClick={() => setEditing(true)}>
               <Icon className="size-4">
                 <path d={pencilPath} />
               </Icon>
               Edit
             </Button>
-            <Button
-              variant="dangerOutline"
-              onClick={() => setDeleting(true)}
-              className="px-5 py-2.5"
-            >
+            <Button variant="dangerOutline" onClick={() => setDeleting(true)}>
               <Icon className="size-4">
                 <path d={trashPath} />
               </Icon>
@@ -499,7 +494,7 @@ function FlowView({ project, flow }: { project: SavedProject; flow: Flow }) {
             variant="secondary"
             onClick={() => setStoppingId(allRun.id)}
             disabled={stopRun.isPending || finishRun.isPending}
-            className="ml-auto px-5 py-2.5"
+            className="ml-auto"
           >
             <Spinner />
             {allRun.finishing ? `Stopping after task ${allRun.task}` : 'Stop all waves'}
@@ -511,7 +506,7 @@ function FlowView({ project, flow }: { project: SavedProject; flow: Flow }) {
               onClick={askAll}
               disabled={runBlockedBy !== undefined || leftToRun.length === 0 || startRun.isPending}
               title={runBlockedBy}
-              className="ml-auto px-5 py-2.5"
+              className="ml-auto"
             >
               <Icon className="size-4">
                 <path d={playPath} />
@@ -548,7 +543,7 @@ function FlowView({ project, flow }: { project: SavedProject; flow: Flow }) {
             <p role="status" className="min-w-0 text-amber-200">
               All tasks are done. Review the changes to complete this flow.
             </p>
-            <Button onClick={() => navigate(reviewPath)} className="ml-auto px-5 py-2.5">
+            <Button onClick={() => navigate(reviewPath)} className="ml-auto">
               Review changes
             </Button>
           </div>
@@ -565,7 +560,7 @@ function FlowView({ project, flow }: { project: SavedProject; flow: Flow }) {
           />
         )
       ) : (
-        <MotionList className="flex flex-col gap-4">
+        <ul className="flex flex-col gap-4">
           {waves.map((wave, index) => (
             <WaveSection
               key={wave.id}
@@ -589,7 +584,7 @@ function FlowView({ project, flow }: { project: SavedProject; flow: Flow }) {
               }
             />
           ))}
-        </MotionList>
+        </ul>
       )}
 
       {/* Sticks to the bottom of the screen while the page scrolls under it. */}

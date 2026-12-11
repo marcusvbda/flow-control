@@ -5,8 +5,6 @@ import Icon, {
   playPath,
   sparkleShapes,
 } from '../../components/Icon'
-import { AnimatePresence, motion } from 'motion/react'
-import { MotionItem } from '../../components/motion'
 import ProgressBar from '../../components/ProgressBar'
 import type { TaskStatus, Wave } from '../../services/flows'
 import { progressOf, type TaskRun } from './progress'
@@ -65,7 +63,7 @@ export default function WaveSection({
   const stopped = wave.tasks.find((task) => runOf(task.id) === 'stopped')
 
   return (
-    <MotionItem className={`rounded-xl border ${borders[status]}`}>
+    <li className={`rounded-xl border ${borders[status]}`}>
       {/* A click anywhere in the header opens and closes the wave, except on its buttons. The
           keyboard does it with the button of the title. */}
       <div
@@ -104,18 +102,13 @@ export default function WaveSection({
               variant="secondary"
               onClick={() => running.forEach((task) => onStop(task.id))}
               aria-label={`Stop ${name}`}
-              className="px-4! py-1.5! text-sm max-sm:px-3!"
+              size="sm"
             >
               Stop
             </Button>
           )}
           {onReplan && (
-            <Button
-              variant="secondary"
-              onClick={onReplan}
-              aria-label={`Replan ${name}`}
-              className="px-4! py-1.5! text-sm max-sm:px-3!"
-            >
+            <Button variant="secondary" onClick={onReplan} aria-label={`Replan ${name}`} size="sm">
               <Icon className="size-4">{sparkleShapes}</Icon>
               Replan
             </Button>
@@ -127,7 +120,7 @@ export default function WaveSection({
               disabled={blockedBy !== undefined}
               aria-label={`Run ${name}`}
               title={blockedBy}
-              className="px-4! py-1.5! text-sm max-sm:px-3!"
+              size="sm"
             >
               <Icon className="size-4">
                 <path d={playPath} />
@@ -147,28 +140,15 @@ export default function WaveSection({
             <p role="alert" className="text-red-300">
               Task {stopped.id} stopped before finishing. Open it to see the terminal.
             </p>
-            <Button
-              variant="secondary"
-              onClick={() => onDismiss(stopped.id)}
-              className="px-4 py-1.5"
-            >
+            <Button variant="secondary" onClick={() => onDismiss(stopped.id)}>
               Dismiss
             </Button>
           </div>
         )}
       </div>
 
-      <AnimatePresence initial={false}>
-        {open && (
-          <motion.div
-            id={bodyId}
-            key="board"
-            initial={{ height: 0, opacity: 0 }}
-            animate={{ height: 'auto', opacity: 1 }}
-            exit={{ height: 0, opacity: 0 }}
-            transition={{ duration: 0.25, ease: 'easeInOut' }}
-            className="overflow-hidden"
-          >
+      {open && (
+        <div id={bodyId}>
             <div className="grid gap-4 border-t border-line p-4 lg:grid-cols-3">
               {statuses.map((taskStatus) => (
                 <TaskColumn
@@ -181,9 +161,8 @@ export default function WaveSection({
                 />
               ))}
             </div>
-          </motion.div>
-        )}
-      </AnimatePresence>
-    </MotionItem>
+        </div>
+      )}
+    </li>
   )
 }

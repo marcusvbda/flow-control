@@ -23,7 +23,7 @@ export default function PlanningWaves({
         The provider is working in the terminal below. When it finishes, the terminal closes and the
         waves and tasks of the plan appear here.
       </p>
-      <Button variant="secondary" onClick={onStop} disabled={stopping} className="mt-2 px-8">
+      <Button variant="secondary" onClick={onStop} disabled={stopping} className="mt-2">
         Stop waiting
       </Button>
     </section>

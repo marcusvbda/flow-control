@@ -1,4 +1,3 @@
-import { motion } from 'motion/react'
 import { useState } from 'react'
 import Icon, { chevronDownPath } from '../../components/Icon'
 import StatusDot, { type DotStatus } from '../../components/StatusDot'
@@ -59,17 +58,15 @@ export default function TerminalPanel({
         </button>
       </div>
       {/* The terminal keeps its size while the panel opens and closes, so it is not refitted. */}
-      <motion.div
-        initial={false}
-        animate={{ height: minimized ? 0 : PANEL_HEIGHT }}
-        transition={{ duration: 0.3, ease: 'easeInOut' }}
+      <div
+        style={{ height: minimized ? 0 : PANEL_HEIGHT }}
         className="overflow-hidden"
         aria-hidden={minimized}
       >
         <div style={{ height: PANEL_HEIGHT }} className="min-w-0 px-3 pb-3">
           <TerminalView path={runTerminalPath(projectId, flowId, runId)} className="h-full" />
         </div>
-      </motion.div>
+      </div>
     </section>
   )
 }

@@ -1,6 +1,5 @@
 import { useState } from 'react'
 import { useParams } from 'react-router'
-import { MotionList } from '../components/motion'
 import NotFound from '../components/NotFound'
 import PageShell from '../components/PageShell'
 import Loading from '../components/Loading'
@@ -98,7 +97,7 @@ function ProjectView({ project, workspaceDir }: { project: SavedProject; workspa
           placeholder="Search flows..."
           className="min-w-0 flex-1 basis-56 sm:max-w-sm"
         />
-        <Button className="ml-auto px-5" onClick={newFlow}>
+        <Button className="ml-auto" onClick={newFlow}>
           <Icon>
             <path d={plusPath} />
           </Icon>
@@ -137,7 +136,7 @@ function ProjectView({ project, workspaceDir }: { project: SavedProject; workspa
             icon={searchShapes}
             title={`No ${tab} flow matches "${search.trim()}"`}
             action={
-              <Button variant="secondary" onClick={() => setSearch('')} className="px-5 py-2.5">
+              <Button variant="secondary" onClick={() => setSearch('')}>
                 Clear search
               </Button>
             }
@@ -153,7 +152,7 @@ function ProjectView({ project, workspaceDir }: { project: SavedProject; workspa
             icon={nodesShapes}
             title={data?.length ? 'No open flows' : 'No flows yet'}
             action={
-              <Button onClick={newFlow} className="px-5 py-2.5">
+              <Button onClick={newFlow}>
                 <Icon className="size-4">
                   <path d={plusPath} />
                 </Icon>
@@ -168,7 +167,7 @@ function ProjectView({ project, workspaceDir }: { project: SavedProject; workspa
         )
       ) : (
         // "key": each tab is a list of its own, which appears again when it is chosen.
-        <MotionList key={tab} className="flex flex-col gap-4">
+        <ul key={tab} className="flex flex-col gap-4">
           {flows.map((flow) => (
             <FlowCard
               key={flow.id}
@@ -178,7 +177,7 @@ function ProjectView({ project, workspaceDir }: { project: SavedProject; workspa
               onDelete={() => setDeleting(flow)}
             />
           ))}
-        </MotionList>
+        </ul>
       )}
 
       <FlowDialog

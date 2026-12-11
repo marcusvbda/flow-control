@@ -80,7 +80,7 @@ export default function PrivacyNotice() {
         <button
           type="button"
           onClick={() => setOpen(true)}
-          className="mt-3 cursor-pointer font-semibold text-brand underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-brand"
+          className="mt-3 cursor-pointer font-semibold text-brand-soft underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-brand"
         >
           Why it is safe
         </button>

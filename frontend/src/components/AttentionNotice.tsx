@@ -1,4 +1,3 @@
-import { AnimatePresence, motion } from 'motion/react'
 import { Link, useLocation } from 'react-router'
 import type { ActiveRun } from '../services/actions'
 import { useBootstrap } from '../services/bootstrap'
@@ -28,14 +27,11 @@ export default function AttentionNotice() {
   const waiting = runs.filter((run) => run.waiting && screenOf(run) !== current)
 
   return (
-    <AnimatePresence>
+    <>
       {waiting.length > 0 && (
-        <motion.aside
+        <aside
           aria-label="Waiting for you"
-          initial={{ opacity: 0, y: 16 }}
-          animate={{ opacity: 1, y: 0 }}
-          exit={{ opacity: 0, y: 16 }}
-          className="fixed right-4 bottom-[calc(var(--dock-height,0px)+1rem)] z-40 flex max-h-[50dvh] w-80 max-w-[calc(100vw-2rem)] flex-col gap-2 overflow-x-hidden overflow-y-auto rounded-xl border border-amber-400/60 bg-surface p-3 shadow-lg shadow-black/50"
+          className="fixed right-4 bottom-[calc(var(--dock-height,0px)+1rem)] z-40 flex max-h-[50dvh] w-80 max-w-[calc(100vw-2rem)] flex-col gap-2 overflow-x-hidden overflow-y-auto rounded-xl border border-amber-400/60 bg-raised p-3 shadow-lg shadow-black/50"
         >
           <p role="status" className="flex items-center gap-2 font-semibold text-amber-300">
             <Icon className="size-5">{warningShapes}</Icon>
@@ -61,8 +57,8 @@ export default function AttentionNotice() {
               </li>
             ))}
           </ul>
-        </motion.aside>
+        </aside>
       )}
-    </AnimatePresence>
+    </>
   )
 }

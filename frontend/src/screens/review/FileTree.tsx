@@ -243,7 +243,8 @@ export default function FileTree({
         value={search}
         onChange={setSearch}
         placeholder="Search files..."
-        className="shrink-0 [&_input]:py-2 [&_input]:text-sm"
+        size="sm"
+        className="w-full shrink-0"
       />
       <div
         role="group"
@@ -278,7 +279,7 @@ export default function FileTree({
             onClick={() => mark(true)}
             title="Mark as viewed"
             disabled={saving || targets.every((file) => file.reviewed)}
-            className="flex-1 gap-1.5! px-2! py-1!"
+            className="flex-1 gap-1.5!"
           >
             <Icon className="size-3.5">
               <path d={checkPath} />
@@ -290,7 +291,7 @@ export default function FileTree({
             onClick={() => mark(false)}
             title="Mark as not viewed"
             disabled={saving || !targets.some((file) => file.reviewed)}
-            className="flex-1 px-2! py-1!"
+            className="flex-1"
           >
             {which ? `Unmark (${which})` : 'Unmark all'}
           </Button>
@@ -306,7 +307,7 @@ export default function FileTree({
             icon={searchShapes}
             title={`No file matches "${search.trim()}"`}
             action={
-              <Button variant="secondary" onClick={() => setSearch('')} className="px-4 py-1.5">
+              <Button variant="secondary" onClick={() => setSearch('')}>
                 Clear search
               </Button>
             }

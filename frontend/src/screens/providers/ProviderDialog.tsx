@@ -9,9 +9,7 @@ import type { SavedProvider } from '../../services/bootstrap'
 import { useSaveProviders } from '../../services/providers'
 import { useToastStore } from '../../stores/toast'
 import { isAliasTaken, providerFormSchema } from '../onboarding/schemas'
-
-const fieldClass =
-  'flex h-11 items-center gap-3 rounded-lg border border-muted/50 bg-canvas px-3 focus-within:border-brand'
+import { GlassInput } from '../../components/liquid-glass/glass-input'
 
 interface Draft {
   name: string
@@ -79,16 +77,14 @@ function ProviderForm({
           <label htmlFor={nameId} className="text-sm font-medium">
             Provider name
           </label>
-          <div className={fieldClass}>
-            <input
-              id={nameId}
-              type="text"
-              value={draft.name}
-              onChange={(event) => change({ name: event.target.value })}
-              placeholder="Claude Work"
-              className="w-full bg-transparent outline-none placeholder:text-muted/70"
-            />
-          </div>
+          <GlassInput
+            id={nameId}
+            type="text"
+            value={draft.name}
+            onChange={(event) => change({ name: event.target.value })}
+            placeholder="Claude Work"
+            className="w-full"
+          />
         </div>
       </div>
 
@@ -102,21 +98,21 @@ function ProviderForm({
             text="The command VibeFlow runs in the terminal to start this provider, such as claude-work."
           />
         </div>
-        <div className={fieldClass}>
-          <Icon className="size-5 shrink-0 text-brand">
-            <path d={terminalPath} />
-          </Icon>
-          <input
-            id={aliasId}
-            aria-describedby={aliasTipId}
-            type="text"
-            value={draft.alias}
-            onChange={(event) => change({ alias: event.target.value })}
-            spellCheck={false}
-            placeholder="claude-work"
-            className="w-full bg-transparent outline-none placeholder:text-muted/70"
-          />
-        </div>
+        <GlassInput
+          id={aliasId}
+          aria-describedby={aliasTipId}
+          type="text"
+          value={draft.alias}
+          onChange={(event) => change({ alias: event.target.value })}
+          spellCheck={false}
+          placeholder="claude-work"
+          start={
+            <Icon className="text-brand">
+              <path d={terminalPath} />
+            </Icon>
+          }
+          className="w-full"
+        />
       </div>
 
       <p id={errorId} role="alert" className="min-h-5 text-sm text-red-400">
@@ -124,15 +120,10 @@ function ProviderForm({
       </p>
 
       <div className="flex justify-end gap-3">
-        <Button
-          variant="secondary"
-          onClick={onClose}
-          disabled={save.isPending}
-          className="px-5 py-2.5"
-        >
+        <Button variant="secondary" onClick={onClose} disabled={save.isPending}>
           Cancel
         </Button>
-        <Button type="submit" disabled={save.isPending} className="px-5 py-2.5">
+        <Button type="submit" disabled={save.isPending}>
           <Icon>
             <path d="m5 12 5 5 9-10" />
           </Icon>

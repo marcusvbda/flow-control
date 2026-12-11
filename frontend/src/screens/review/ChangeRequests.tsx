@@ -181,11 +181,11 @@ export default function ChangeRequests({
 
           <div className="flex justify-end gap-3">
             {(form.id || written) && (
-              <Button variant="secondary" onClick={() => onForm(emptyChange)} className="px-4 py-2">
+              <Button variant="secondary" onClick={() => onForm(emptyChange)}>
                 Clear
               </Button>
             )}
-            <Button variant="secondary" onClick={keep} disabled={!written} className="px-4 py-2">
+            <Button variant="secondary" onClick={keep} disabled={!written}>
               <Icon className="size-4">
                 <path d={plusPath} />
               </Icon>
@@ -206,7 +206,7 @@ export default function ChangeRequests({
             <Button
               onClick={() => setAsking(true)}
               disabled={count === 0 || blockedBy !== undefined || addChanges.isPending}
-              className="ml-auto px-5 py-2.5"
+              className="ml-auto"
             >
               {addChanges.isPending ? 'Adding...' : 'Create adjustments wave'}
             </Button>

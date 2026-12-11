@@ -23,7 +23,7 @@ export default function NoProvider({ hasProviders }: { hasProviders: boolean }) 
             : 'Add a provider to run this flow.'}
         </span>
       </p>
-      <Button variant="secondary" onClick={() => navigate('/providers')} className="px-5 py-2.5">
+      <Button variant="secondary" onClick={() => navigate('/providers')}>
         {hasProviders ? 'Manage providers' : 'Add a provider'}
       </Button>
     </div>

@@ -7,12 +7,33 @@
   }
 }
 
+/* The app is always dark. The kit's "dark:" classes follow this class, not the system's theme. */
+@custom-variant dark (&:where(.dark, .dark *));
+
 @theme {
-  --color-brand: #9870fb;
-  --color-canvas: #13151c;
-  --color-surface: #181a22;
-  --color-line: #2b2e3b;
-  --color-muted: #9a9daa;
+  /* The colours of a 2026 silver-arrow F1 car: carbon blacks, Petronas teal for what matters,
+     cold silver for the rest. The teal reads on the page as text too (6:1). */
+  --color-brand: #00a19c;
+  /* Text on a solid brand fill: carbon, as on the car (6:1; white on this teal does not read). */
+  --color-on-brand: #06100f;
+  /* The brand as small text on the page (links, labels, a status): a touch lighter than the fill. */
+  --color-brand-soft: #4fc2bb;
+  /* Success (done, online, approved) is Tailwind's emerald in the screens. Here it is retuned to
+     the same teal family, a little brighter than the brand, so that a finished flow is still the
+     car's colours and not a second, louder green. */
+  --color-emerald-300: #7dd8d0;
+  --color-emerald-400: #38bdb4;
+  --color-emerald-500: #14aaa2;
+  --color-canvas: #0d0e10;
+  /* Panels are a light veil over the page, not a flat colour: the page's light shows through
+     them, so the clear glass of the controls on a panel still has something to bend.
+     A veil of dark silver, not of white: the kit's menus and selects pick light or dark glass from
+     the colour of the panel under them with its alpha ignored, and white would read as light. */
+  --color-surface: rgb(112 122 130 / 0.13);
+  --color-line: rgb(255 255 255 / 0.09);
+  /* What floats over everything else (the terminal dock, notices): opaque, it hides the page. */
+  --color-raised: #17191c;
+  --color-muted: #959ba1;
 
   /* Compact density. Every padding, gap, height, width and icon size comes from this one
      step (Tailwind's default is 0.25rem), so changing it rescales the whole UI. */
@@ -37,9 +58,31 @@
   --text-4xl--line-height: calc(2.5 / 1.875);
 }
 
+html {
+  color-scheme: dark;
+  /* The colour of every clear glass: graphite. Without it the glass picks light or dark from the
+     colour of the panel under it, alpha ignored: a veil of white or of red reads as a light panel
+     and the glass turns into a light grey pill with dark text. The app is dark, so the glass is. */
+  --glass-tint: #2a2e33;
+}
+
 body {
   background-color: var(--color-canvas);
   color: white;
+}
+
+/* What the glass has to bend. Over one flat colour clear glass is just a grey pill, so the page
+   has soft light: teal from one corner, a cold studio light from the other, as on carbon. The
+   glass reads linear and radial gradients, and it needs them on a plain element (not on a
+   pseudo-element, and not under a filter). */
+#root {
+  min-height: 100dvh;
+  background:
+    radial-gradient(50rem 36rem at 0% 0%, rgb(0 161 156 / 0.2), transparent 65%),
+    radial-gradient(40rem 30rem at 92% 0%, rgb(214 222 230 / 0.08), transparent 65%),
+    radial-gradient(46rem 34rem at 100% 100%, rgb(0 110 106 / 0.22), transparent 65%),
+    linear-gradient(165deg, rgb(255 255 255 / 0.025), transparent 45%),
+    var(--color-canvas);
 }
 
 /* Minimal scrollbar: thin, with a transparent track. */

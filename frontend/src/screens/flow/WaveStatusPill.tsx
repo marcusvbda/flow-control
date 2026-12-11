@@ -9,7 +9,7 @@ const styles: Record<WaveStatus, { label: string; className: string }> = {
   },
   'in-progress': {
     label: 'In Progress',
-    className: 'border-brand/40 bg-brand/10 text-brand',
+    className: 'border-brand/40 bg-brand/10 text-brand-soft',
   },
   todo: { label: 'To Do', className: 'border-muted/40 bg-canvas/60 text-white' },
 }
@@ -38,7 +38,7 @@ export default function WaveStatusPill({
   }
   if (running.length > 0) {
     return (
-      <span role="status" className={`${pill} border-brand/40 bg-brand/10 text-violet-200`}>
+      <span role="status" className={`${pill} border-brand/40 bg-brand/10 text-brand-soft`}>
         <Spinner className="size-3.5" />
         Running {running.join(', ')}
       </span>

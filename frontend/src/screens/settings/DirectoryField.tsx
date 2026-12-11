@@ -2,6 +2,7 @@ import { useId } from 'react'
 import Button from '../../components/Button'
 import Icon, { folderPath } from '../../components/Icon'
 import { useDirectoryPicker } from '../../services/directoryPicker'
+import { GlassInput } from '../../components/liquid-glass/glass-input'
 
 // Read-only path with a button that opens the folder picker.
 export default function DirectoryField({
@@ -19,27 +20,28 @@ export default function DirectoryField({
   return (
     <div className="mt-3 md:pl-16">
       <div className="flex flex-wrap gap-4">
-        <div className="flex min-w-0 flex-1 basis-48 items-center gap-3 rounded-lg border border-line bg-canvas/60 px-4 focus-within:border-brand">
-          <Icon className="size-5 shrink-0 text-white/90">
-            <path d={folderPath} />
-          </Icon>
-          <label htmlFor={id} className="sr-only">
-            {label}
-          </label>
-          <input
-            id={id}
-            type="text"
-            value={value}
-            readOnly
-            spellCheck={false}
-            className="w-full min-w-0 cursor-default truncate bg-transparent py-3 text-lg outline-none"
-          />
-        </div>
+        <label htmlFor={id} className="sr-only">
+          {label}
+        </label>
+        <GlassInput
+          id={id}
+          type="text"
+          value={value}
+          readOnly
+          clearable={false}
+          spellCheck={false}
+          start={
+            <Icon>
+              <path d={folderPath} />
+            </Icon>
+          }
+          className="w-0 min-w-0 flex-1 basis-48"
+        />
         <Button
           variant="secondary"
           onClick={() => picker.mutate()}
           disabled={picker.isPending}
-          className="shrink-0 px-5 py-2.5"
+          className="shrink-0"
         >
           <Icon>
             <path d={folderPath} />

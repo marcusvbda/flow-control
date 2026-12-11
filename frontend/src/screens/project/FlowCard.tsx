@@ -15,7 +15,6 @@ import Icon, {
   warningShapes,
 } from '../../components/Icon'
 import IconTile from '../../components/IconTile'
-import { MotionItem } from '../../components/motion'
 import PendingTag from '../../components/PendingTag'
 import ProgressBar from '../../components/ProgressBar'
 import type { Flow } from '../../services/flows'
@@ -69,7 +68,7 @@ export default function FlowCard({
   const runs = active.filter((run) => run.projectId === projectId && run.flowId === flow.id)
 
   return (
-    <MotionItem
+    <li
       className={`flex flex-wrap items-center gap-x-8 gap-y-4 rounded-xl border p-4 ${
         flow.approved ? 'border-emerald-400/50 bg-emerald-400/10' : 'border-line bg-surface/60'
       }`}
@@ -112,7 +111,6 @@ export default function FlowCard({
         <Button
           variant="secondary"
           onClick={() => navigate(`/projects/${projectId}/flows/${encodeURIComponent(flow.id)}`)}
-          className="px-5 py-2.5 max-sm:px-3"
         >
           Open
           <Icon className="size-4">
@@ -127,6 +125,6 @@ export default function FlowCard({
           ]}
         />
       </div>
-    </MotionItem>
+    </li>
   )
 }

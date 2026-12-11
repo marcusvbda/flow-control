@@ -49,7 +49,7 @@ export default function TaskCard({
           </p>
         )}
         {run === 'running' && !waiting && (
-          <p role="status" className="mt-2 flex items-center gap-2 text-sm text-violet-200">
+          <p role="status" className="mt-2 flex items-center gap-2 text-sm text-brand-soft">
             <Spinner />
             Running · open to see the terminal
           </p>

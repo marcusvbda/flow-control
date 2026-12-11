@@ -21,7 +21,7 @@ const elements: ComponentProps<typeof ReactMarkdown>['components'] = {
   ),
   a: (props) => (
     <a
-      className="text-brand underline-offset-2 hover:underline"
+      className="text-brand-soft underline-offset-2 hover:underline"
       target="_blank"
       rel="noreferrer"
       {...props}
@@ -31,7 +31,7 @@ const elements: ComponentProps<typeof ReactMarkdown>['components'] = {
   // by opening a text. It is a link, to open if wanted.
   img: ({ src, alt }) => (
     <a
-      className="text-brand underline-offset-2 hover:underline"
+      className="text-brand-soft underline-offset-2 hover:underline"
       href={typeof src === 'string' ? src : undefined}
       target="_blank"
       rel="noreferrer"
@@ -52,7 +52,7 @@ const elements: ComponentProps<typeof ReactMarkdown>['components'] = {
       className={
         className
           ? `font-mono ${className}`
-          : 'rounded bg-white/7 px-1 py-px font-mono text-[0.85em] text-violet-200'
+          : 'rounded bg-white/7 px-1 py-px font-mono text-[0.85em] text-brand-soft'
       }
       {...props}
     />

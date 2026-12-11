@@ -39,11 +39,7 @@ export default function ReplanDialog({
         />
         <div className="flex min-w-0 flex-wrap items-center justify-between gap-3">
           {settings}
-          <Button
-            onClick={onReplan}
-            disabled={!canReplan || !feedback.trim()}
-            className="ml-auto px-6 py-2.5"
-          >
+          <Button onClick={onReplan} disabled={!canReplan || !feedback.trim()} className="ml-auto">
             <Icon className="size-4">{sparkleShapes}</Icon>
             Replan
           </Button>

@@ -5,9 +5,7 @@ import type { ProviderIconId } from '../../components/providerIcons'
 import IconPicker from '../../components/IconPicker'
 import InfoTip from '../../components/InfoTip'
 import { isAliasTaken, providerFormSchema, type Provider } from './schemas'
-
-const fieldClass =
-  'flex h-11 items-center gap-3 rounded-lg border border-muted/50 bg-canvas px-3 focus-within:border-brand'
+import { GlassInput } from '../../components/liquid-glass/glass-input'
 
 interface Draft {
   name: string
@@ -56,11 +54,11 @@ export default function ProviderForm({
   const actions = (
     <div className="flex gap-2">
       {editing && (
-        <Button variant="secondary" onClick={onCancel} className="h-11 px-4 py-0">
+        <Button variant="secondary" onClick={onCancel}>
           Cancel
         </Button>
       )}
-      <Button type="submit" className="h-11 px-5 py-0">
+      <Button type="submit">
         <Icon>
           <path d={editing ? 'm5 12 5 5 9-10' : 'M12 5v14M5 12h14'} />
         </Icon>
@@ -91,16 +89,14 @@ export default function ProviderForm({
           <label htmlFor={nameId} className="text-sm font-medium">
             Provider name
           </label>
-          <div className={fieldClass}>
-            <input
-              id={nameId}
-              type="text"
-              value={draft.name}
-              onChange={(event) => change({ name: event.target.value })}
-              placeholder="Claude Work"
-              className="w-full bg-transparent outline-none placeholder:text-muted/70"
-            />
-          </div>
+          <GlassInput
+            id={nameId}
+            type="text"
+            value={draft.name}
+            onChange={(event) => change({ name: event.target.value })}
+            placeholder="Claude Work"
+            className="w-full"
+          />
         </div>
 
         <div className="flex flex-col gap-2">
@@ -113,21 +109,21 @@ export default function ProviderForm({
               text="The command VibeFlow runs in the terminal to start this provider, such as claude-work."
             />
           </div>
-          <div className={fieldClass}>
-            <Icon className="size-5 shrink-0 text-brand">
-              <path d="m4 7 5 5-5 5M12 18h8" />
-            </Icon>
-            <input
-              id={aliasId}
-              aria-describedby={aliasTipId}
-              type="text"
-              value={draft.alias}
-              onChange={(event) => change({ alias: event.target.value })}
-              spellCheck={false}
-              placeholder="claude-work"
-              className="w-full bg-transparent outline-none placeholder:text-muted/70"
-            />
-          </div>
+          <GlassInput
+            id={aliasId}
+            aria-describedby={aliasTipId}
+            type="text"
+            value={draft.alias}
+            onChange={(event) => change({ alias: event.target.value })}
+            spellCheck={false}
+            placeholder="claude-work"
+            start={
+              <Icon className="text-brand">
+                <path d="m4 7 5 5-5 5M12 18h8" />
+              </Icon>
+            }
+            className="w-full"
+          />
         </div>
 
         {!editing && actions}

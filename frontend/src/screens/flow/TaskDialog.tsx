@@ -18,7 +18,7 @@ const statuses = {
 function Section({ title, children }: { title: string; children: ReactNode }) {
   return (
     <section className="border-t border-line pt-5">
-      <h3 className="mb-3 text-sm font-semibold tracking-wide text-brand uppercase">{title}</h3>
+      <h3 className="mb-3 text-sm font-semibold tracking-wide text-brand-soft uppercase">{title}</h3>
       {children}
     </section>
   )
@@ -31,7 +31,7 @@ function Details({ task }: { task: Task }) {
       tabIndex={0}
       className="relative min-h-24 min-w-0 overflow-x-hidden overflow-y-auto overscroll-contain pr-3 leading-7 text-white/85 outline-none focus-visible:ring-1 focus-visible:ring-brand/60"
     >
-      <Collapsible collapsedHeight={288} fadeClassName="from-surface">
+      <Collapsible collapsedHeight={288}>
         <div className="flex flex-col gap-6">
           {task.guidance && (
             <Section title="Guidance">
@@ -102,7 +102,7 @@ function Body({ task, terminal }: { task: Task; terminal: ReactNode }) {
               type="button"
               aria-pressed={shown === item}
               onClick={() => setView(item)}
-              className={`cursor-pointer rounded-md px-3 py-1 text-sm capitalize focus-visible:outline-2 focus-visible:outline-brand ${shown === item ? 'bg-brand font-semibold' : 'text-muted hover:text-white'}`}
+              className={`cursor-pointer rounded-md px-3 py-1 text-sm capitalize focus-visible:outline-2 focus-visible:outline-brand ${shown === item ? 'bg-brand font-semibold text-on-brand' : 'text-muted hover:text-white'}`}
             >
               {item}
             </button>

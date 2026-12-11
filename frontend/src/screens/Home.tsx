@@ -2,7 +2,6 @@ import { useState } from 'react'
 import Button from '../components/Button'
 import ConfirmDialog from '../components/ConfirmDialog'
 import Icon, { folderPath, plusPath, searchShapes } from '../components/Icon'
-import { MotionList } from '../components/motion'
 import PageShell from '../components/PageShell'
 import PageHeader from '../components/PageHeader'
 import ProvidersBar from '../components/ProvidersBar'
@@ -61,7 +60,7 @@ export default function Home() {
           placeholder="Search projects..."
           className="min-w-0 flex-1 basis-56 sm:max-w-sm"
         />
-        <Button onClick={() => setDialog({ project: null })} className="ml-auto px-5">
+        <Button onClick={() => setDialog({ project: null })} className="ml-auto">
           <Icon>
             <path d={plusPath} />
           </Icon>
@@ -74,7 +73,7 @@ export default function Home() {
           icon={<path d={folderPath} />}
           title="No projects yet"
           action={
-            <Button onClick={() => setDialog({ project: null })} className="px-5 py-2.5">
+            <Button onClick={() => setDialog({ project: null })}>
               <Icon className="size-4">
                 <path d={plusPath} />
               </Icon>
@@ -89,7 +88,7 @@ export default function Home() {
           icon={searchShapes}
           title={`No project matches "${search.trim()}"`}
           action={
-            <Button variant="secondary" onClick={() => setSearch('')} className="px-5 py-2.5">
+            <Button variant="secondary" onClick={() => setSearch('')}>
               Clear search
             </Button>
           }
@@ -97,7 +96,7 @@ export default function Home() {
           Try another name or a word of its description.
         </EmptyState>
       ) : (
-        <MotionList className="flex flex-col gap-4">
+        <ul className="flex flex-col gap-4">
           {visible.map((project) => (
             <ProjectCard
               key={project.id}
@@ -108,7 +107,7 @@ export default function Home() {
               onDelete={() => setDeleting(project)}
             />
           ))}
-        </MotionList>
+        </ul>
       )}
 
       <ProjectDialog

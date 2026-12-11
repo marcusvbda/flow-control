@@ -116,7 +116,7 @@ function ReviewView({ project, flow }: { project: SavedProject; flow: Flow }) {
             ]}
           />
           <ProjectActions projectId={project.id}>
-            <Button variant="secondary" onClick={() => navigate(flowPath)} className="px-5 py-2.5">
+            <Button variant="secondary" onClick={() => navigate(flowPath)}>
               <Icon className="size-4">
                 <path d={arrowLeftPath} />
               </Icon>
@@ -142,12 +142,7 @@ function ReviewView({ project, flow }: { project: SavedProject; flow: Flow }) {
         </div>
         <div className="ml-auto flex flex-col items-end gap-2">
           <div className="flex flex-wrap justify-end gap-3">
-            <Button
-              variant="secondary"
-              onClick={() => requestChange()}
-              aria-haspopup="dialog"
-              className="px-5 py-2.5"
-            >
+            <Button variant="secondary" onClick={() => requestChange()} aria-haspopup="dialog">
               <Icon className="size-4">
                 <path d={messagePath} />
               </Icon>
@@ -157,7 +152,6 @@ function ReviewView({ project, flow }: { project: SavedProject; flow: Flow }) {
               <Button
                 onClick={() => setApproving(true)}
                 disabled={!allowed || !review || approve.isPending}
-                className="px-5 py-2.5"
               >
                 <Icon className="size-4">
                   <path d={checkPath} />
@@ -204,7 +198,8 @@ function ReviewView({ project, flow }: { project: SavedProject; flow: Flow }) {
           variant="secondary"
           onClick={() => openShell.mutate({ projectId: project.id })}
           disabled={openShell.isPending}
-          className="ml-auto px-4! py-1.5! text-sm"
+          size="sm"
+          className="ml-auto"
         >
           <Icon className="size-4">
             <path d={terminalPath} />
@@ -229,7 +224,7 @@ function ReviewView({ project, flow }: { project: SavedProject; flow: Flow }) {
           icon={<path d={codePath} />}
           title={review?.notice ? 'No changes to show' : 'No file changed yet'}
           action={
-            <Button variant="secondary" onClick={() => navigate(flowPath)} className="px-5 py-2.5">
+            <Button variant="secondary" onClick={() => navigate(flowPath)}>
               <Icon className="size-4">
                 <path d={arrowLeftPath} />
               </Icon>

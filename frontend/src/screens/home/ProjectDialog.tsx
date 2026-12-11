@@ -6,9 +6,7 @@ import type { SavedProject } from '../../services/bootstrap'
 import { useDirectoryPicker } from '../../services/directoryPicker'
 import { useSaveProject } from '../../services/projects'
 import { useToastStore } from '../../stores/toast'
-
-const fieldClass =
-  'flex min-h-11 items-center gap-3 rounded-lg border border-muted/50 bg-canvas px-3 focus-within:border-brand'
+import { GlassInput } from '../../components/liquid-glass/glass-input'
 
 function ProjectForm({ project, onClose }: { project: SavedProject | null; onClose: () => void }) {
   const [name, setName] = useState(project?.name ?? '')
@@ -51,38 +49,34 @@ function ProjectForm({ project, onClose }: { project: SavedProject | null; onClo
         <label htmlFor={nameId} className="text-sm font-medium">
           Project name
         </label>
-        <div className={fieldClass}>
-          <input
-            id={nameId}
-            type="text"
-            value={name}
-            maxLength={60}
-            autoFocus
-            onChange={(event) => {
-              setName(event.target.value)
-              setError(null)
-            }}
-            placeholder="VibeFlow"
-            className="w-full bg-transparent py-2 outline-none placeholder:text-muted/70"
-          />
-        </div>
+        <GlassInput
+          id={nameId}
+          type="text"
+          value={name}
+          maxLength={60}
+          autoFocus
+          onChange={(event) => {
+            setName(event.target.value)
+            setError(null)
+          }}
+          placeholder="VibeFlow"
+          className="w-full"
+        />
       </div>
 
       <div className="flex flex-col gap-2">
         <label htmlFor={descriptionId} className="text-sm font-medium">
           Description <span className="font-normal text-muted">(optional)</span>
         </label>
-        <div className={fieldClass}>
-          <input
-            id={descriptionId}
-            type="text"
-            value={description}
-            maxLength={200}
-            onChange={(event) => setDescription(event.target.value)}
-            placeholder="Core application, flows and automation tools."
-            className="w-full bg-transparent py-2 outline-none placeholder:text-muted/70"
-          />
-        </div>
+        <GlassInput
+          id={descriptionId}
+          type="text"
+          value={description}
+          maxLength={200}
+          onChange={(event) => setDescription(event.target.value)}
+          placeholder="Core application, flows and automation tools."
+          className="w-full"
+        />
       </div>
 
       <div className="flex flex-col gap-2">
@@ -90,26 +84,27 @@ function ProjectForm({ project, onClose }: { project: SavedProject | null; onClo
           Project folder
         </label>
         <div className="flex gap-3">
-          <div className={`${fieldClass} min-w-0 flex-1`}>
-            <Icon className="size-5 shrink-0 text-white/90">
-              <path d={folderPath} />
-            </Icon>
-            <input
-              id={pathId}
-              type="text"
-              value={path}
-              readOnly
-              spellCheck={false}
-              placeholder="Choose a folder..."
-              title={path}
-              className="w-full cursor-default truncate bg-transparent py-2 outline-none placeholder:text-muted/70"
-            />
-          </div>
+          <GlassInput
+            id={pathId}
+            type="text"
+            value={path}
+            readOnly
+            clearable={false}
+            spellCheck={false}
+            placeholder="Choose a folder..."
+            title={path}
+            start={
+              <Icon className="text-brand">
+                <path d={folderPath} />
+              </Icon>
+            }
+            className="w-0 min-w-0 flex-1"
+          />
           <Button
             variant="secondary"
             onClick={() => picker.mutate()}
             disabled={picker.isPending}
-            className="shrink-0 px-4 py-0"
+            className="shrink-0"
           >
             {picker.isPending ? 'Choosing...' : path ? 'Change...' : 'Choose...'}
           </Button>
@@ -130,15 +125,10 @@ function ProjectForm({ project, onClose }: { project: SavedProject | null; onClo
       </p>
 
       <div className="flex justify-end gap-3">
-        <Button
-          variant="secondary"
-          onClick={onClose}
-          disabled={save.isPending}
-          className="px-5 py-2.5"
-        >
+        <Button variant="secondary" onClick={onClose} disabled={save.isPending}>
           Cancel
         </Button>
-        <Button type="submit" disabled={save.isPending} className="px-5 py-2.5">
+        <Button type="submit" disabled={save.isPending}>
           <Icon>
             <path d="m5 12 5 5 9-10" />
           </Icon>

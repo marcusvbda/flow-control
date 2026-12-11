@@ -43,18 +43,13 @@ export default function Providers() {
       subtitle="Add the AI providers you use and define a terminal alias for each one."
       footer={
         <>
-          <Button variant="secondary" onClick={back} className="px-6">
+          <Button variant="secondary" onClick={back}>
             <Icon>
               <path d="M19 12H5m6-6-6 6 6 6" />
             </Icon>
             Back
           </Button>
-          <Button
-            onClick={next}
-            disabled={stepError !== null}
-            title={stepError ?? undefined}
-            className="px-6"
-          >
+          <Button onClick={next} disabled={stepError !== null} title={stepError ?? undefined}>
             Continue
             <Icon>
               <path d="M5 12h14m-6-6 6 6-6 6" />
@@ -114,7 +109,7 @@ export default function Providers() {
                         </span>
                       </td>
                       <td className="px-3 py-2">
-                        <code className="rounded border border-brand/40 bg-brand/15 px-2 py-0.5 font-mono text-sm break-all text-brand">
+                        <code className="rounded border border-brand/40 bg-brand/15 px-2 py-0.5 font-mono text-sm break-all text-brand-soft">
                           {provider.alias}
                         </code>
                       </td>

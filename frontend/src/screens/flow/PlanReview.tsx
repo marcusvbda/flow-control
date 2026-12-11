@@ -56,7 +56,7 @@ export default function PlanReview({
           </Icon>
           Plan approved
         </p>
-        <Button variant="secondary" onClick={onRead} className="gap-2! px-3! py-1! text-sm">
+        <Button variant="secondary" onClick={onRead} size="sm">
           <Icon className="size-4">{documentShapes}</Icon>
           Read plan
         </Button>
@@ -65,7 +65,7 @@ export default function PlanReview({
           onClick={onReject}
           disabled={replanBlocked}
           title={replanBlocked ? 'Something is running in this flow' : undefined}
-          className="gap-2! px-3! py-1! text-sm"
+          size="sm"
         >
           <Icon className="size-4">{sparkleShapes}</Icon>
           Replan flow
@@ -95,19 +95,14 @@ export default function PlanReview({
         </p>
       </div>
       <div className="ml-auto flex flex-wrap justify-end gap-3">
-        <Button variant="secondary" onClick={onRead} className="px-5 py-2.5 max-sm:px-3">
+        <Button variant="secondary" onClick={onRead}>
           <Icon className="size-4">{documentShapes}</Icon>
           Read plan
         </Button>
-        <Button
-          variant="dangerOutline"
-          onClick={onReject}
-          disabled={replanBlocked}
-          className="px-5 py-2.5 max-sm:px-3"
-        >
+        <Button variant="dangerOutline" onClick={onReject} disabled={replanBlocked}>
           Reject
         </Button>
-        <Button onClick={onApprove} disabled={approving} className="px-5 py-2.5 max-sm:px-3">
+        <Button onClick={onApprove} disabled={approving}>
           <Icon className="size-4">
             <path d="m5 12 5 5 9-10" />
           </Icon>

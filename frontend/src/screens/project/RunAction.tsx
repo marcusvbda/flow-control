@@ -1,9 +1,10 @@
-import { useId, useState } from 'react'
+import { useState } from 'react'
 import { Link } from 'react-router'
 import Button from '../../components/Button'
 import CollapsibleMarkdown from '../../components/CollapsibleMarkdown'
 import ConfirmDialog from '../../components/ConfirmDialog'
-import Icon, { boltPath, chevronDownPath, playPath, warningShapes } from '../../components/Icon'
+import Icon, { boltPath, playPath, warningShapes } from '../../components/Icon'
+import { GlassSelect } from '../../components/liquid-glass/glass-select'
 import Loading from '../../components/Loading'
 import MarkdownEditor from '../../components/MarkdownEditor'
 import Modal from '../../components/Modal'
@@ -72,7 +73,6 @@ function ActionRunner({
   const nothingToRun = !action && !draft.text.trim()
   // Running the provider can change the code and costs, so it is confirmed first.
   const [asking, setAsking] = useState<{ warning?: string } | null>(null)
-  const selectId = useId()
 
   async function ask() {
     // If it cannot be known what is running, the question is asked all the same.
@@ -100,27 +100,16 @@ function ActionRunner({
       ) : (
         <>
           <div className="flex flex-col gap-2">
-            <label htmlFor={selectId} className="text-sm font-medium">
-              Action
-            </label>
-            <div className="relative flex items-center rounded-xl border border-line bg-surface/60 focus-within:border-brand">
-              <select
-                id={selectId}
-                value={action?.id ?? CUSTOM}
-                onChange={(event) => onDraft({ ...draft, selected: event.target.value })}
-                className="w-full min-w-0 cursor-pointer appearance-none bg-transparent py-3 pr-10 pl-4 font-medium [color-scheme:dark] outline-none"
-              >
-                {actions.map((item) => (
-                  <option key={item.id} value={item.id}>
-                    {item.name}
-                  </option>
-                ))}
-                <option value={CUSTOM}>Custom</option>
-              </select>
-              <Icon className="pointer-events-none absolute right-4 size-4">
-                <path d={chevronDownPath} />
-              </Icon>
-            </div>
+            <GlassSelect
+              label="Action"
+              value={action?.id ?? CUSTOM}
+              onValueChange={(selected) => onDraft({ ...draft, selected: selected ?? CUSTOM })}
+              options={[
+                ...actions.map((item) => ({ value: item.id, label: item.name })),
+                { value: CUSTOM, label: 'Custom' },
+              ]}
+              className="w-full!"
+            />
             {action ? (
               // What will be run. "key": another action starts collapsed.
               <CollapsibleMarkdown
@@ -144,7 +133,7 @@ function ActionRunner({
                 />
                 <p className="text-sm text-muted">
                   Runs only this time. To use it again,{' '}
-                  <Link to="/actions" className="text-brand hover:underline">
+                  <Link to="/actions" className="text-brand-soft hover:underline">
                     save it as an action
                   </Link>
                   .
@@ -172,7 +161,7 @@ function ActionRunner({
               <Button
                 onClick={() => void ask()}
                 disabled={startAction.isPending || nothingToRun}
-                className="ml-auto px-6 py-2.5 max-sm:px-3"
+                className="ml-auto"
               >
                 <Icon className="size-4">
                   <path d={playPath} />
@@ -205,11 +194,7 @@ function ActionRunner({
             <p className="min-w-0 wrap-anywhere">
               {run.title} · {outcomes[run.status].label}
             </p>
-            <Button
-              variant="secondary"
-              onClick={() => stopRun.mutate(run.id)}
-              className="px-5 py-2"
-            >
+            <Button variant="secondary" onClick={() => stopRun.mutate(run.id)}>
               {run.status === 'running' ? 'Stop' : 'Clear'}
             </Button>
           </div>

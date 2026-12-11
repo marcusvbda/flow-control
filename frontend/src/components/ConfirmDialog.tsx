@@ -1,8 +1,16 @@
-import { useEffect, useId, useRef } from 'react'
-import Button from './Button'
+import { useId } from 'react'
+import {
+  GlassDialog,
+  GlassDialogClose,
+  GlassDialogContent,
+  GlassDialogDescription,
+  GlassDialogFooter,
+  GlassDialogTitle,
+} from './liquid-glass/glass-dialog'
 
-// Asks the user to confirm before an action; a destructive one (the default) is shown in red. It is the native <dialog>, so that the
-// focus stays inside it. Only its buttons close it. While "pending" it cannot be closed.
+// Asks the user to confirm before an action; a destructive one (the default) is shown in red. It is an
+// alert dialog, so that the focus starts on "Cancel". Only its buttons close it. While "pending" it
+// cannot be closed.
 export default function ConfirmDialog({
   open,
   title,
@@ -32,61 +40,44 @@ export default function ConfirmDialog({
   onConfirm: () => void
   onCancel: () => void
 }) {
-  const ref = useRef<HTMLDialogElement>(null)
   // A screen can have more than one of these.
   const id = useId()
 
-  useEffect(() => {
-    const dialog = ref.current
-    if (!dialog) return
-    if (open && !dialog.open) dialog.showModal()
-    if (!open && dialog.open) dialog.close()
-  }, [open])
-
   return (
-    <dialog
-      ref={ref}
-      aria-labelledby={`${id}title`}
-      aria-describedby={`${id}description`}
-      // Only the buttons close it: not Esc, and not a click outside.
-      onKeyDown={(event) => event.key === 'Escape' && event.preventDefault()}
-      onCancel={(event) => event.preventDefault()}
-      onClose={onCancel}
-      className={`m-auto w-[calc(100%-2rem)] ${other ? 'max-w-xl' : 'max-w-md'} rounded-xl border ${tone === 'danger' ? 'border-red-400/50' : 'border-brand/50'} bg-surface p-6 text-white backdrop:bg-black/60`}
-    >
-      <h2 id={`${id}title`} className="text-xl font-semibold">
-        {title}
-      </h2>
-      <p id={`${id}description`} className="mt-2 leading-relaxed text-white/85">
-        {description}
-      </p>
-      {warning && (
-        <p className="mt-3 rounded-lg border border-amber-400/40 bg-amber-400/10 px-3 py-2 text-sm leading-relaxed text-amber-200">
-          {warning}
-        </p>
-      )}
-      <p role="alert" className="mt-3 min-h-5 text-sm text-red-400">
-        {error}
-      </p>
-      <div className="mt-3 flex flex-wrap justify-end gap-3">
-        <Button
-          variant="secondary"
-          autoFocus
-          onClick={onCancel}
-          disabled={pending}
-          className="px-5 py-2.5"
-        >
-          Cancel
-        </Button>
-        {other && (
-          <Button onClick={other.onClick} disabled={pending} className="px-5 py-2.5">
-            {other.label}
-          </Button>
+    // The buttons run their own "onClick" and the dialog stays open until the caller says "open: false".
+    <GlassDialog alert open={open} dismissible={false} onOpenChange={() => {}}>
+      <GlassDialogContent
+        aria-describedby={`${id}description`}
+        className={`${other ? 'w-[min(34rem,calc(100%-2rem))]!' : 'w-[min(26rem,calc(100%-2rem))]!'} rounded-[28px]! p-5! text-sm!`}
+      >
+        <GlassDialogTitle>{title}</GlassDialogTitle>
+        <GlassDialogDescription id={`${id}description`}>{description}</GlassDialogDescription>
+        {warning && (
+          <p className="rounded-xl border border-amber-400/40 bg-amber-400/10 px-3 py-2 text-sm leading-relaxed text-amber-300">
+            {warning}
+          </p>
         )}
-        <Button variant={tone} onClick={onConfirm} disabled={pending} className="px-5 py-2.5">
-          {pending ? pendingLabel : confirmLabel}
-        </Button>
-      </div>
-    </dialog>
+        <p role="alert" className="-my-1 min-h-4 text-sm text-red-400">
+          {error}
+        </p>
+        <GlassDialogFooter>
+          <GlassDialogClose onClick={onCancel} disabled={pending}>
+            Cancel
+          </GlassDialogClose>
+          {other && (
+            <GlassDialogClose onClick={other.onClick} disabled={pending}>
+              {other.label}
+            </GlassDialogClose>
+          )}
+          <GlassDialogClose
+            variant={tone === 'danger' ? 'destructive' : 'solid'}
+            onClick={onConfirm}
+            disabled={pending}
+          >
+            {pending ? pendingLabel : confirmLabel}
+          </GlassDialogClose>
+        </GlassDialogFooter>
+      </GlassDialogContent>
+    </GlassDialog>
   )
 }

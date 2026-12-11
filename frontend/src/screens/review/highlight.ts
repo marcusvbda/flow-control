@@ -48,9 +48,9 @@ export function highlight(line: string, path: string): Token[] {
     if (quoted) {
       style = /^["'`]/.test(quoted) ? 'text-amber-300' : 'text-emerald-300/70 italic'
     } else if (number) style = 'text-sky-300'
-    else if (KEYWORDS.has(word)) style = 'text-pink-400'
+    else if (KEYWORDS.has(word)) style = 'text-brand'
     else if (/^[A-Z]/.test(word)) style = 'text-sky-300'
-    else if (called !== undefined) style = 'text-violet-300'
+    else if (called !== undefined) style = 'text-lime-200'
     if (!style) continue
     if (match.index > end) tokens.push({ text: line.slice(end, match.index), style: '' })
     tokens.push({ text, style })

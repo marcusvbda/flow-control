@@ -1,11 +1,15 @@
-import { useId, type ReactNode } from 'react'
-import Icon, { barChartPath, chevronDownPath, cubeShapes } from '../../components/Icon'
+import type { ReactNode } from 'react'
+import Icon, { barChartPath, cubeShapes } from '../../components/Icon'
+import { GlassSelect } from '../../components/liquid-glass/glass-select'
 import ProviderIcon from '../../components/ProviderIcon'
 import type { SavedProvider } from '../../services/bootstrap'
 import type { Option, RunChoice, RunOptions } from '../../services/runOptions'
 
-// A list to choose from, with an icon on the left. It is the native <select>, so that the
-// keyboard, the screen readers and the phones work as they always do.
+// The select of the kit does not take an empty value: "Default" is this one.
+const DEFAULT = '__default__'
+
+// A list to choose from: the glass of its button stretches into the list. The icon goes before
+// each option's name, so that it is also in the button.
 function Picker({
   label,
   icon,
@@ -26,37 +30,26 @@ function Picker({
   onChange: (value: string) => void
   className: string
 }) {
-  const id = useId()
   const empty = options.length === 0
 
   return (
-    <div
-      className={`relative flex min-w-0 items-center gap-3 px-3 py-2 focus-within:bg-line/40 ${className}`}
-    >
-      <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-brand/15 text-brand">
-        {icon}
-      </span>
-      <label htmlFor={id} className="sr-only">
-        {label}
-      </label>
-      <select
-        id={id}
-        value={empty ? '' : value}
-        disabled={disabled || empty}
-        onChange={(event) => onChange(event.target.value)}
-        className="min-w-0 flex-1 cursor-pointer appearance-none bg-transparent py-1 pr-7 font-medium [color-scheme:dark] outline-none disabled:cursor-not-allowed disabled:text-muted"
-      >
-        {empty && <option value="">{placeholder}</option>}
-        {options.map((option) => (
-          <option key={option.value} value={option.value}>
-            {option.label}
-          </option>
-        ))}
-      </select>
-      <Icon className="pointer-events-none absolute right-5 size-4 text-white/90">
-        <path d={chevronDownPath} />
-      </Icon>
-    </div>
+    <GlassSelect
+      label={label}
+      value={empty ? null : value === '' ? DEFAULT : value}
+      placeholder={placeholder}
+      disabled={disabled || empty}
+      onValueChange={(next) => onChange(next === DEFAULT || next === null ? '' : next)}
+      options={options.map((option) => ({
+        value: option.value === '' ? DEFAULT : option.value,
+        label: (
+          <span className="flex min-w-0 items-center gap-2">
+            {icon}
+            <span className="truncate">{option.label}</span>
+          </span>
+        ),
+      }))}
+      className={className}
+    />
   )
 }
 
@@ -82,29 +75,29 @@ export default function RunSettings({
     list.length > 0 ? [{ value: '', label: 'Default' }, ...list] : []
 
   return (
-    <div className="flex max-w-full min-w-0 flex-col divide-y divide-line overflow-hidden rounded-xl border border-line bg-surface/60 lg:flex-row lg:divide-x lg:divide-y-0">
+    <div className="flex max-w-full min-w-0 flex-wrap gap-4">
       <Picker
         label="Provider"
-        icon={<ProviderIcon icon={provider?.icon ?? 'claude'} className="size-5" />}
+        icon={<ProviderIcon icon={provider?.icon ?? 'claude'} className="size-4 shrink-0" />}
         value={choice.providerId}
         options={providers.map((item) => ({ value: item.id, label: item.name }))}
         placeholder="No providers"
         onChange={(providerId) => onChange({ providerId, model: '', effort: '' })}
-        className="lg:w-60"
+        className="w-full! sm:w-60!"
       />
       <Picker
         label="Model"
-        icon={<Icon className="size-5">{cubeShapes}</Icon>}
+        icon={<Icon className="size-4">{cubeShapes}</Icon>}
         value={choice.model}
         options={withDefault(options?.models ?? [])}
         placeholder={loading ? 'Loading…' : 'Provider default'}
         onChange={(model) => onChange({ ...choice, model })}
-        className="lg:w-52"
+        className="w-full! sm:w-52!"
       />
       <Picker
         label="Effort"
         icon={
-          <Icon className="size-5">
+          <Icon className="size-4">
             <path d={barChartPath} />
           </Icon>
         }
@@ -112,7 +105,7 @@ export default function RunSettings({
         options={withDefault(options?.efforts ?? [])}
         placeholder={loading ? 'Loading…' : 'Provider default'}
         onChange={(effort) => onChange({ ...choice, effort })}
-        className="lg:w-44"
+        className="w-full! sm:w-44!"
       />
     </div>
   )

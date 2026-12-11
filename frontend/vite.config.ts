@@ -1,6 +1,7 @@
 import babel from '@rolldown/plugin-babel'
 import tailwindcss from '@tailwindcss/vite'
 import react, { reactCompilerPreset } from '@vitejs/plugin-react'
+import { fileURLToPath, URL } from 'node:url'
 import { defineConfig } from 'vite'
 
 export default defineConfig({
@@ -9,6 +10,9 @@ export default defineConfig({
     babel({ presets: [reactCompilerPreset()] }), // React Compiler: automatic memoization
     tailwindcss(),
   ],
+  resolve: {
+    alias: { '@': fileURLToPath(new URL('./src', import.meta.url)) },
+  },
   clearScreen: false, // keep Rust errors visible under `tauri dev`
   build: {
     outDir: '../build/frontend',

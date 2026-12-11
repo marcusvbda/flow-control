@@ -23,7 +23,7 @@ export default function SettingsSection({
   return (
     <section
       className={`rounded-xl border p-5 ${
-        tone === 'danger' ? 'border-red-400/50 bg-red-400/5' : 'border-line bg-surface/60'
+        tone === 'danger' ? 'border-red-400/40 bg-red-500/[0.07]' : 'border-line bg-surface/60'
       }`}
     >
       <header className="flex flex-wrap items-center gap-x-5 gap-y-3">

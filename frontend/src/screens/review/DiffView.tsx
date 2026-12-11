@@ -57,11 +57,7 @@ export default function DiffView({
           />
           Viewed
         </label>
-        <Button
-          variant="secondary"
-          onClick={onRequestChange}
-          className="gap-2! px-3! py-1! text-sm"
-        >
+        <Button variant="secondary" onClick={onRequestChange} size="sm">
           <Icon className="size-4">
             <path d={messagePath} />
           </Icon>

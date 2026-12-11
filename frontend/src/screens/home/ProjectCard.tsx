@@ -10,7 +10,6 @@ import Icon, {
   warningShapes,
 } from '../../components/Icon'
 import IconTile from '../../components/IconTile'
-import { MotionItem } from '../../components/motion'
 import PendingTag from '../../components/PendingTag'
 import ProjectInfo from '../../components/ProjectInfo'
 import type { SavedProject } from '../../services/bootstrap'
@@ -35,7 +34,7 @@ export default function ProjectCard({
   const { attention = 0, plans = 0, changes = 0, stopped = 0 } = pending ?? {}
 
   return (
-    <MotionItem className="flex flex-wrap items-center gap-x-6 gap-y-4 rounded-xl border border-line bg-surface/60 p-4">
+    <li className="flex flex-wrap items-center gap-x-6 gap-y-4 rounded-xl border border-line bg-surface/60 p-4">
       <div className="flex min-w-0 flex-1 basis-72 items-center gap-4">
         <IconTile>
           <path d={folderPath} />
@@ -70,7 +69,7 @@ export default function ProjectCard({
       </div>
 
       <div className="flex flex-wrap items-center gap-3">
-        <Button variant="secondary" onClick={open} className="px-5 py-2">
+        <Button variant="secondary" onClick={open}>
           Open
           <Icon className="size-4">
             <path d={arrowRightPath} />
@@ -84,6 +83,6 @@ export default function ProjectCard({
           ]}
         />
       </div>
-    </MotionItem>
+    </li>
   )
 }

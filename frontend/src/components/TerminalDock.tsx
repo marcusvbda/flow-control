@@ -1,4 +1,3 @@
-import { motion } from 'motion/react'
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react'
 import { useBootstrap } from '../services/bootstrap'
 import {
@@ -109,7 +108,7 @@ export default function TerminalDock() {
   }
 
   return (
-    <section ref={dock} aria-label="Terminals" className="shrink-0 border-t border-line bg-surface">
+    <section ref={dock} aria-label="Terminals" className="shrink-0 border-t border-line bg-raised">
       {/* On a narrow screen the tabs get a line of their own, below the buttons. */}
       <div className="flex items-start gap-2 px-3 py-1.5 max-sm:flex-wrap">
         <Icon className="mt-1.5 size-5 text-muted max-sm:hidden">
@@ -224,11 +223,9 @@ export default function TerminalDock() {
         </button>
       </div>
       {/* Every terminal keeps its size while it is not shown, so it is not refitted. */}
-      <motion.div
-        initial={false}
-        animate={{ height: collapsed ? 0 : PANEL_HEIGHT }}
-        transition={{ duration: 0.3, ease: 'easeInOut' }}
-        className="overflow-hidden bg-[#0d0e13]"
+      <div
+        style={{ height: collapsed ? 0 : PANEL_HEIGHT }}
+        className="overflow-hidden bg-[#0b0c0e]"
         inert={collapsed}
       >
         <div style={{ height: PANEL_HEIGHT }} className="relative">
@@ -250,7 +247,7 @@ export default function TerminalDock() {
             </div>
           ))}
         </div>
-      </motion.div>
+      </div>
       <ConfirmDialog
         open={closing !== null}
         title={`Close "${closing?.title}"?`}

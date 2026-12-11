@@ -1,32 +1,30 @@
 import type { ReactNode } from 'react'
 import Icon from './Icon'
+import { GlassButton } from './liquid-glass'
 
-// Button that only has an icon: the label is for screen readers and the tooltip.
+// Button that only has an icon: the label is for screen readers and the tooltip. The kit draws
+// the icon at its own size, so the Icon here only brings the shapes.
 export default function IconButton({
   label,
-  bordered = false,
   disabled = false,
   onClick,
   children,
 }: {
   label: string
+  // Kept for the callers: every glass button already has an edge.
   bordered?: boolean
   disabled?: boolean
   onClick?: () => void
   children: ReactNode
 }) {
   return (
-    <button
-      type="button"
+    <GlassButton
       aria-label={label}
       title={label}
       onClick={onClick}
       disabled={disabled}
-      className={`flex size-10 shrink-0 cursor-pointer items-center justify-center rounded-lg text-white/90 transition hover:bg-line focus-visible:outline-2 focus-visible:outline-brand disabled:cursor-not-allowed disabled:opacity-50 ${
-        bordered ? 'border border-muted/50' : ''
-      }`}
-    >
-      <Icon className="size-5">{children}</Icon>
-    </button>
+      className="w-10 px-0!"
+      icon={<Icon>{children}</Icon>}
+    />
   )
 }

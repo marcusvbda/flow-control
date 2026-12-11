@@ -22,7 +22,6 @@ export default function ProjectActions({
         variant="secondary"
         onClick={() => openShell.mutate({ projectId })}
         disabled={openShell.isPending}
-        className="px-5 py-2.5"
       >
         <Icon>
           <path d={terminalPath} />

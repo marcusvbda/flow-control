@@ -53,7 +53,7 @@ export default function PlanReader({
             Could not read the plan: {error.message}
           </p>
         ) : data ? (
-          <Collapsible collapsedHeight={360} fadeClassName="from-surface">
+          <Collapsible collapsedHeight={360}>
             <Markdown className="[&_h2]:mt-8 [&_h2]:border-t [&_h2]:border-line [&_h2]:pt-6 [&_h3]:mt-6">
               {data.markdown}
             </Markdown>

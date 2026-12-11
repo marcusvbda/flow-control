@@ -36,7 +36,7 @@ export default function Welcome() {
       }
       subtitle="Let's set up your environment in a few simple steps."
       footer={
-        <Button onClick={next} className="ml-auto px-6">
+        <Button onClick={next} className="ml-auto">
           Get Started
           <Icon>
             <path d="M5 12h14m-6-6 6 6-6 6" />

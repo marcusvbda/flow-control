@@ -1,9 +1,14 @@
-import { useEffect, useId, useRef, type ReactNode } from 'react'
-import Icon from './Icon'
+import { useRef, type ReactNode } from 'react'
+import IconButton from './IconButton'
+import { GlassDialog, GlassDialogContent, GlassDialogTitle } from './liquid-glass/glass-dialog'
 
-// A window on top of the screen. It is the native <dialog>, so that the focus stays inside it. Only
-// its buttons close it, so that nothing is lost by accident. The content only exists while it is
-// open, so that a form starts empty each time. While "pending" it cannot be closed.
+// What gets the focus when it opens: the first field is where to type.
+const FIRST_FIELD = '[data-autofocus], input:not(:disabled), textarea'
+
+// A window on top of the screen: a pane of glass that rises over the page, which dims and waits.
+// Only its buttons close it, so that nothing is lost by accident (not Esc, and not a click
+// outside). The content only exists while it is open, so that a form starts empty each time.
+// While "pending" it cannot be closed.
 export default function Modal({
   open,
   title,
@@ -29,65 +34,43 @@ export default function Modal({
   onClose: () => void
   children: ReactNode
 }) {
-  const ref = useRef<HTMLDialogElement>(null)
-  const titleId = useId()
+  const body = useRef<HTMLDivElement>(null)
 
-  useEffect(() => {
-    const dialog = ref.current
-    if (!dialog) return
-    if (open && !dialog.open) {
-      dialog.showModal()
-      // The browser focuses the first button ("Close"): the first field is where to type, and
-      // without one the window itself, so that nothing looks selected.
-      const first = '[data-autofocus], input:not(:disabled), textarea'
-      ;(dialog.querySelector<HTMLElement>(first) ?? dialog).focus()
-    }
-    if (!open && dialog.open) dialog.close()
-  }, [open])
+  // "!": the kit gives the pane a width and corners of its own, and these are the ones to use.
+  const size = fullscreen
+    ? 'h-[calc(100dvh-2rem)]! w-[calc(100%-2rem)]!'
+    : extraWide
+      ? 'w-[min(56rem,calc(100%-2rem))]!'
+      : wide
+        ? 'w-[min(42rem,calc(100%-2rem))]!'
+        : 'w-[min(32rem,calc(100%-2rem))]!'
 
   return (
-    <dialog
-      ref={ref}
-      aria-labelledby={titleId}
-      tabIndex={-1}
-      // Only the buttons close it: not Esc, and not a click outside.
-      onKeyDown={(event) => event.key === 'Escape' && event.preventDefault()}
-      onCancel={(event) => event.preventDefault()}
-      // React lets "close" bubble: a window opened on top of this one must not close it too.
-      onClose={(event) => event.target === event.currentTarget && onClose()}
-      // The window never scrolls: only what is under the title does, so there is one scrollbar.
-      className={`flex-col overflow-hidden outline-none open:flex ${
-        fullscreen
-          ? 'm-0 h-dvh max-h-none w-full max-w-none p-4 sm:p-6'
-          : `m-auto max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] rounded-xl border border-brand/50 p-6 ${extraWide ? 'max-w-4xl' : wide ? 'max-w-2xl' : 'max-w-lg'}`
-      } bg-surface text-white backdrop:bg-black/60`}
-    >
-      <div className="flex shrink-0 items-center justify-between gap-4">
-        <h2 id={titleId} className="min-w-0 text-xl font-semibold wrap-break-word">
-          {title}
-        </h2>
-        <div className="flex shrink-0 items-center gap-2">
-          {actions}
-          <button
-            type="button"
-            aria-label="Close"
-            onClick={onClose}
-            disabled={pending}
-            className="cursor-pointer rounded p-1 text-muted transition hover:text-white focus-visible:outline-2 focus-visible:outline-brand disabled:cursor-not-allowed disabled:opacity-50"
-          >
-            <Icon className="size-5">
-              <path d="M6 6l12 12M18 6 6 18" />
-            </Icon>
-          </button>
-        </div>
-      </div>
-      {/* "relative": what is positioned inside (such as the text for screen readers) stays inside.
-          The padding leaves room for the focus ring of the fields. */}
-      <div
-        className={`relative -mx-1 flex min-h-0 flex-col overflow-y-auto overscroll-contain px-1 pb-1 ${fullscreen ? 'flex-1' : ''}`}
+    // The pane never asks to be closed: the buttons below call "onClose" themselves.
+    <GlassDialog open={open} dismissible={false} onOpenChange={() => {}}>
+      <GlassDialogContent
+        initialFocus={() => body.current?.querySelector<HTMLElement>(FIRST_FIELD)}
+        className={`${size} gap-3! rounded-[28px]! p-5! text-sm!`}
       >
-        {open && children}
-      </div>
-    </dialog>
+        <div className="flex shrink-0 items-center justify-between gap-4">
+          <GlassDialogTitle className="min-w-0 text-lg! wrap-break-word">{title}</GlassDialogTitle>
+          <div className="flex shrink-0 items-center gap-2">
+            {actions}
+            <IconButton label="Close" onClick={onClose} disabled={pending}>
+              <path d="M6 6l12 12M18 6 6 18" />
+            </IconButton>
+          </div>
+        </div>
+        {/* "relative": what is positioned inside (such as the text for screen readers) stays inside.
+            The padding leaves room for the focus ring of the fields. The pane is never a scroll
+            box (the glass is drawn past its edge), so this is the one that scrolls. */}
+        <div
+          ref={body}
+          className={`relative -mx-1 flex min-h-0 flex-col overflow-y-auto overscroll-contain px-1 pb-1 ${fullscreen ? 'flex-1' : ''}`}
+        >
+          {open && children}
+        </div>
+      </GlassDialogContent>
+    </GlassDialog>
   )
 }

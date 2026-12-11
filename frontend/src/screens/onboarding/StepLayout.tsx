@@ -1,4 +1,3 @@
-import { motion } from 'motion/react'
 import type { ReactNode } from 'react'
 import Icon from '../../components/Icon'
 import Stepper from '../../components/Stepper'
@@ -30,10 +29,7 @@ export default function StepLayout({
       </div>
 
       <div className="scroll-minimal min-h-0 flex-1 overflow-x-hidden overflow-y-auto px-4 sm:px-8">
-        <motion.div
-          initial={{ opacity: 0, y: 16 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.35, ease: 'easeOut' }}
+        <div
           className="mx-auto flex min-h-full w-full max-w-6xl flex-col py-8 short:py-4"
         >
           <header className="flex flex-col items-center text-center">
@@ -49,7 +45,7 @@ export default function StepLayout({
           <div className="mt-8 flex flex-1 flex-col items-center gap-8 short:mt-4 short:gap-5">
             {children}
           </div>
-        </motion.div>
+        </div>
       </div>
 
       {footer && (

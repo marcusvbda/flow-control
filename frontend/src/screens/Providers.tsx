@@ -74,7 +74,7 @@ export default function Providers() {
           subtitle="Manage your AI providers, aliases, usage and status."
         >
           <div className="flex items-center gap-3">
-            <Button onClick={() => setDialog({ provider: null })} className="px-5 py-2.5">
+            <Button onClick={() => setDialog({ provider: null })}>
               <Icon>
                 <path d={plusPath} />
               </Icon>
@@ -119,7 +119,7 @@ export default function Providers() {
           icon={<path d={terminalPath} />}
           title="No providers yet"
           action={
-            <Button onClick={() => setDialog({ provider: null })} className="px-5 py-2.5">
+            <Button onClick={() => setDialog({ provider: null })}>
               <Icon className="size-4">
                 <path d={plusPath} />
               </Icon>

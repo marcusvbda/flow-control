@@ -39,7 +39,7 @@ export default function Settings() {
           title="Settings"
           subtitle="Manage the core configuration defined in the onboarding."
         >
-          <Button className="px-5 py-2.5">
+          <Button>
             <Icon>
               <path d="m5 12 5 5 9-10" />
             </Icon>
@@ -79,11 +79,7 @@ export default function Settings() {
               Erases your workspace and providers settings and starts the onboarding again.
             </p>
           </div>
-          <Button
-            variant="dangerOutline"
-            onClick={() => setConfirmingReset(true)}
-            className="px-5 py-2.5"
-          >
+          <Button variant="dangerOutline" onClick={() => setConfirmingReset(true)}>
             Reset settings
           </Button>
         </div>

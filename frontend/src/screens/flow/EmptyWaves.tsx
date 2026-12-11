@@ -19,7 +19,7 @@ export default function EmptyWaves({
       icon={layersShapes}
       title="No waves in this flow yet"
       action={
-        <Button onClick={onPlan} disabled={disabled} className="px-8">
+        <Button onClick={onPlan} disabled={disabled}>
           <Icon>{sparkleShapes}</Icon>
           Plan Flow
         </Button>

@@ -10,7 +10,7 @@ import { useToastStore } from '../../stores/toast'
 import StepLayout from './StepLayout'
 import { useWizard } from './wizard'
 
-const chipClass = 'rounded-md border border-brand/40 bg-brand/15 px-2.5 py-1 font-mono text-brand'
+const chipClass = 'rounded-md border border-brand/40 bg-brand/15 px-2.5 py-1 font-mono text-brand-soft'
 
 function Row({ icon, label, children }: { icon: ReactNode; label: string; children: ReactNode }) {
   return (
@@ -60,7 +60,7 @@ export default function Finish() {
       subtitle="Your VibeFlow environment is ready to use."
       footer={
         <>
-          <Button variant="secondary" onClick={back} disabled={save.isPending} className="px-6">
+          <Button variant="secondary" onClick={back} disabled={save.isPending}>
             <Icon>
               <path d="M19 12H5m6-6-6 6 6 6" />
             </Icon>
@@ -70,7 +70,6 @@ export default function Finish() {
             onClick={() => save.mutate()}
             disabled={save.isPending}
             aria-busy={save.isPending}
-            className="px-6"
           >
             {save.isPending ? (
               <Loading onBrand classSpinner="size-5" />

@@ -5,7 +5,6 @@ import ConfirmDialog from '../components/ConfirmDialog'
 import Icon, { boltPath, pencilPath, plusPath, searchShapes, trashPath } from '../components/Icon'
 import IconTile from '../components/IconTile'
 import Loading from '../components/Loading'
-import { MotionItem, MotionList } from '../components/motion'
 import PageHeader from '../components/PageHeader'
 import PageShell from '../components/PageShell'
 import SearchInput from '../components/SearchInput'
@@ -49,7 +48,7 @@ export default function Actions() {
           title="Actions"
           subtitle="Instructions that you write once and run on any project."
         >
-          <Button onClick={() => setDialog({ action: null })} className="px-5 py-2.5">
+          <Button onClick={() => setDialog({ action: null })}>
             <Icon>
               <path d={plusPath} />
             </Icon>
@@ -69,7 +68,7 @@ export default function Actions() {
           icon={<path d={boltPath} />}
           title="No actions yet"
           action={
-            <Button onClick={() => setDialog({ action: null })} className="px-5 py-2.5">
+            <Button onClick={() => setDialog({ action: null })}>
               <Icon className="size-4">
                 <path d={plusPath} />
               </Icon>
@@ -93,7 +92,7 @@ export default function Actions() {
               icon={searchShapes}
               title={`No action matches "${search.trim()}"`}
               action={
-                <Button variant="secondary" onClick={() => setSearch('')} className="px-5 py-2.5">
+                <Button variant="secondary" onClick={() => setSearch('')}>
                   Clear search
                 </Button>
               }
@@ -101,9 +100,9 @@ export default function Actions() {
               Try another name or a word of its instructions.
             </EmptyState>
           )}
-          <MotionList className="flex flex-col gap-4">
+          <ul className="flex flex-col gap-4">
             {found.map((action) => (
-              <MotionItem
+              <li
                 key={action.id}
                 className="flex items-center gap-3 rounded-xl border border-line bg-surface/60 p-4 hover:border-brand/60 focus-within:border-brand"
               >
@@ -145,9 +144,9 @@ export default function Actions() {
                     },
                   ]}
                 />
-              </MotionItem>
+              </li>
             ))}
-          </MotionList>
+          </ul>
         </>
       )}
 

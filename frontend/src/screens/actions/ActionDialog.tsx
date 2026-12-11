@@ -6,6 +6,7 @@ import Modal from '../../components/Modal'
 import { useSaveAction, type SavedAction } from '../../services/savedActions'
 import { useToastStore } from '../../stores/toast'
 import { actionText } from './actionText'
+import { GlassInput } from '../../components/liquid-glass/glass-input'
 
 function ActionForm({
   action,
@@ -49,21 +50,19 @@ function ActionForm({
         <label htmlFor={nameId} className="text-sm font-medium">
           Name
         </label>
-        <div className="flex min-h-11 items-center rounded-lg border border-muted/50 bg-canvas px-3 focus-within:border-brand">
-          <input
-            id={nameId}
-            type="text"
-            value={name}
-            maxLength={80}
-            autoFocus
-            onChange={(event) => {
-              setName(event.target.value)
-              setError(null)
-            }}
-            placeholder="Review my changes"
-            className="w-full bg-transparent py-2 outline-none placeholder:text-muted/70"
-          />
-        </div>
+        <GlassInput
+          id={nameId}
+          type="text"
+          value={name}
+          maxLength={80}
+          autoFocus
+          onChange={(event) => {
+            setName(event.target.value)
+            setError(null)
+          }}
+          placeholder="Review my changes"
+          className="w-full"
+        />
       </div>
 
       <div className="flex flex-col gap-2">
@@ -85,15 +84,10 @@ function ActionForm({
       </p>
 
       <div className="flex flex-wrap items-center justify-end gap-3">
-        <Button
-          variant="secondary"
-          onClick={onCancel}
-          disabled={save.isPending}
-          className="px-5 py-2.5"
-        >
+        <Button variant="secondary" onClick={onCancel} disabled={save.isPending}>
           Cancel
         </Button>
-        <Button type="submit" disabled={save.isPending} className="px-5 py-2.5">
+        <Button type="submit" disabled={save.isPending}>
           <Icon>
             <path d="m5 12 5 5 9-10" />
           </Icon>

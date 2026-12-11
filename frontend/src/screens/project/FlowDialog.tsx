@@ -5,6 +5,7 @@ import MarkdownEditor from '../../components/MarkdownEditor'
 import Modal from '../../components/Modal'
 import { useSaveFlow, type Flow } from '../../services/flows'
 import { useToastStore } from '../../stores/toast'
+import { GlassInput } from '../../components/liquid-glass/glass-input'
 
 function FlowForm({
   projectId,
@@ -51,21 +52,19 @@ function FlowForm({
         <label htmlFor={nameId} className="text-sm font-medium">
           Flow name
         </label>
-        <div className="flex min-h-11 items-center rounded-lg border border-muted/50 bg-canvas px-3 focus-within:border-brand">
-          <input
-            id={nameId}
-            type="text"
-            value={name}
-            maxLength={80}
-            autoFocus
-            onChange={(event) => {
-              setName(event.target.value)
-              setError(null)
-            }}
-            placeholder="Core Application"
-            className="w-full bg-transparent py-2 outline-none placeholder:text-muted/70"
-          />
-        </div>
+        <GlassInput
+          id={nameId}
+          type="text"
+          value={name}
+          maxLength={80}
+          autoFocus
+          onChange={(event) => {
+            setName(event.target.value)
+            setError(null)
+          }}
+          placeholder="Core Application"
+          className="w-full"
+        />
       </div>
 
       <div className="flex flex-col gap-2">
@@ -86,15 +85,10 @@ function FlowForm({
       </p>
 
       <div className="flex justify-end gap-3">
-        <Button
-          variant="secondary"
-          onClick={onClose}
-          disabled={save.isPending}
-          className="px-5 py-2.5"
-        >
+        <Button variant="secondary" onClick={onClose} disabled={save.isPending}>
           Cancel
         </Button>
-        <Button type="submit" disabled={save.isPending} className="px-5 py-2.5">
+        <Button type="submit" disabled={save.isPending}>
           <Icon>
             <path d="m5 12 5 5 9-10" />
           </Icon>

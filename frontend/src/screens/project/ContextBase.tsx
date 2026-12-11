@@ -56,7 +56,6 @@ export default function ContextBase({ projectId }: { projectId: string }) {
         <Button
           variant="secondary"
           onClick={() => setDialog({ item: null })}
-          className="border-brand px-4 py-1.5 text-brand"
         >
           <Icon className="size-4">
             <path d={plusPath} />
@@ -77,11 +76,7 @@ export default function ContextBase({ projectId }: { projectId: string }) {
           icon={documentShapes}
           title="No context yet"
           action={
-            <Button
-              variant="secondary"
-              onClick={() => setDialog({ item: null })}
-              className="px-4 py-1.5 text-sm"
-            >
+            <Button variant="secondary" onClick={() => setDialog({ item: null })} size="sm">
               Add the first item
             </Button>
           }

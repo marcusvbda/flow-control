@@ -22,7 +22,7 @@ export default function BackendError({
         Your projects and providers are safe. Close the app completely and start it again.
       </p>
       <p className="max-w-md text-sm wrap-break-word text-muted/70">Details: {message}</p>
-      <Button onClick={onRetry} disabled={retrying} className="mt-2 px-8">
+      <Button onClick={onRetry} disabled={retrying} className="mt-2">
         {retrying ? 'Trying...' : 'Try again'}
       </Button>
     </main>

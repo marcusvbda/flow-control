@@ -56,7 +56,7 @@ export default function TerminalView({
       fontFamily: 'ui-monospace, SFMono-Regular, Menlo, Consolas, monospace',
       fontSize: 12,
       scrollback: 5000,
-      theme: { background: '#0d0e13', foreground: '#e6e6eb', cursor: '#9870fb' },
+      theme: { background: '#0b0c0e', foreground: '#e4e7ea', cursor: '#00a19c' },
     })
     const fit = new FitAddon()
     terminal.loadAddon(fit)
