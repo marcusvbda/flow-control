@@ -1,13 +1,19 @@
 from fastapi import APIRouter
 from pydantic import BaseModel
 
-from ..services import projects, system
+from ..services import projects, runs, system
 from ..services.filesystem import JsonData
 from ..services.projects import ProjectInput
 
 router = APIRouter(prefix="/projects", tags=["projects"])
 
 # Each one answers with the new content of settings.json, which has the list of projects.
+
+
+@router.get("/pending")
+def pending() -> list[runs.Pending]:
+    """What waits for the user in each project."""
+    return runs.pending()
 
 
 @router.post("")

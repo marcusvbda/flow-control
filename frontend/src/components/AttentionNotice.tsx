@@ -1,8 +1,8 @@
-import { useQuery } from '@tanstack/react-query'
 import { AnimatePresence, motion } from 'motion/react'
 import { Link, useLocation } from 'react-router'
-import { fetchActiveRuns, type ActiveRun } from '../services/actions'
+import type { ActiveRun } from '../services/actions'
 import { useBootstrap } from '../services/bootstrap'
+import { useActiveRuns } from '../services/run'
 import Icon, { arrowRightPath, warningShapes } from './Icon'
 
 // What waits, in the words of the screens.
@@ -21,11 +21,7 @@ function screenOf(run: ActiveRun) {
 // Shown while a provider waits for the user on another screen (its own screen says it where the
 // run is, and this would cover its terminal). Each line goes there.
 export default function AttentionNotice() {
-  const { data: runs = [] } = useQuery({
-    queryKey: ['active-runs'],
-    queryFn: fetchActiveRuns,
-    refetchInterval: 3000,
-  })
+  const { data: runs = [] } = useActiveRuns()
   const { data: settings } = useBootstrap()
   const { pathname } = useLocation()
   const current = decodeURIComponent(pathname)

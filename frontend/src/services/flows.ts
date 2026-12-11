@@ -50,6 +50,8 @@ export interface Flow {
   planApproved: boolean
   // The user approved the code that the flow changed: only then it is completed.
   approved: boolean
+  // A run stopped with an error and nothing took it up again.
+  stoppedWithError: boolean
   createdAt: string
   updatedAt: string
 }
@@ -67,6 +69,8 @@ export function useFlows(projectId: string) {
   return useQuery({
     queryKey: flowsKey(projectId),
     queryFn: () => api<Flow[]>(flowsUrl(projectId)),
+    // Runs go on while the list is open: the status of each card follows them.
+    refetchInterval: 3000,
   })
 }
 

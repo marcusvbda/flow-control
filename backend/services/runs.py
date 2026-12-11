@@ -157,6 +157,20 @@ class ActiveRun(Camel):
     waiting: bool = False
 
 
+class Pending(Camel):
+    """What a project has that waits for the user."""
+
+    project_id: str
+    # Runs, of its flows or actions, whose provider waits for an answer.
+    attention: int = 0
+    # Flows whose plan waits to be approved, and flows with all tasks done that wait for the
+    # approval of their changes.
+    plans: int = 0
+    changes: int = 0
+    # Flows and actions with a run that stopped with an error.
+    stopped: int = 0
+
+
 @dataclass
 class _Run:
     id: str
@@ -275,6 +289,34 @@ def active_runs() -> list[ActiveRun]:
     ]
 
 
+def pending() -> list[Pending]:
+    """What waits for the user in each project, for the list of projects."""
+    active = active_runs()
+    # A plan that is being written cannot be approved yet.
+    planning = {(run.project_id, run.flow_id) for run in active if run.kind == "plan"}
+    found = []
+    for project in load_settings().get("projects", []):
+        project_id = project["id"]
+        item = Pending(
+            project_id=project_id,
+            attention=sum(run.waiting and run.project_id == project_id for run in active),
+        )
+        try:
+            listed = flows.list_flows(project_id)
+            item.stopped = sum(run.status == "failed" for run in list_action_runs(project_id))
+        except (OSError, InvalidSettings):
+            listed = []  # A project that cannot be read does not hide the others.
+        for flow in listed:
+            tasks = all_tasks(as_it_runs(project_id, flow).waves)
+            item.stopped += flow.stopped_with_error
+            if tasks and all(task.status == "done" for task in tasks):
+                item.changes += not flow.approved
+            elif flow.plan_version and not flow.plan_approved:
+                item.plans += (project_id, flow.id) not in planning
+        found.append(item)
+    return found
+
+
 def session_for(project_id: str, flow_id: str, run_id: str) -> terminals.Session | None:
     """The terminal of the run, if it has one."""
     return terminals.get(f"{flows.flow_folder(project_id, flow_id)}#{run_id}")
@@ -341,7 +383,20 @@ def as_it_runs(project_id: str, flow: flows.Flow) -> flows.Flow:
                 task.status = "doing"
                 task.progress = min(task.progress, 99)
                 flow.approved = False
+    flow.stopped_with_error = _stopped_with_error(folder, flow.waves)
     return flow
+
+
+def _stopped_with_error(folder: Path, waves: list[Wave]) -> bool:
+    """Whether the last try to plan failed, or a task that is left stopped with an error and no
+    run has it now."""
+    runs = _runs_in(folder)  # The oldest first.
+    plans = [run for run in runs if run.kind == "plan"]
+    if plans and plans[-1].status == "failed":
+        return True
+    taken = {task for run in list(_live.values()) if run.folder == folder for task in run.pending}
+    left = {task.id for task in all_tasks(waves) if task.status != "done"} - taken
+    return any(run.kind != "plan" and run.status == "failed" and run.task in left for run in runs)
 
 
 def _live_in(folder: Path) -> set[str]:

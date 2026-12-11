@@ -9,7 +9,7 @@ import ProvidersBar from '../components/ProvidersBar'
 import SearchInput from '../components/SearchInput'
 import { useDebouncedValue } from '../hooks/useDebouncedValue'
 import { useBootstrap, type SavedProject } from '../services/bootstrap'
-import { useDeleteProject } from '../services/projects'
+import { useDeleteProject, usePending } from '../services/projects'
 import { useToastStore } from '../stores/toast'
 import ProjectCard from './home/ProjectCard'
 import ProjectDialog from './home/ProjectDialog'
@@ -17,6 +17,7 @@ import ProjectDialog from './home/ProjectDialog'
 export default function Home() {
   const { data } = useBootstrap()
   const projects = data?.projects ?? []
+  const { data: pending = [] } = usePending()
   const [search, setSearch] = useState('')
   // The window to create or edit a project: closed (null), or open with the project to edit
   // (project: null to create a new one).
@@ -90,6 +91,7 @@ export default function Home() {
               key={project.id}
               project={project}
               workspaceDir={data?.workspaceDir ?? ''}
+              pending={pending.find((item) => item.projectId === project.id)}
               onEdit={() => setDialog({ project })}
               onDelete={() => setDeleting(project)}
             />

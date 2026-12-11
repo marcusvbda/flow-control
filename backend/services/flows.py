@@ -55,6 +55,8 @@ class Flow(BaseModel):
     # The user reviewed and approved what the flow changed. With all the tasks done, only this
     # makes it completed.
     approved: bool = False
+    # A run stopped with an error and nothing took it up again (the runs tell it, see runs.py).
+    stopped_with_error: bool = False
     created_at: str
     updated_at: str
 

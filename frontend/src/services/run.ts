@@ -3,6 +3,7 @@ import { useToastStore } from '../stores/toast'
 import {
   actions,
   fetchActionRuns,
+  fetchActiveRuns,
   fetchRuns,
   type ActionToRun,
   type RunKind,
@@ -72,6 +73,11 @@ export function useFinishRun(projectId: string, flowId: string) {
     onError: (error) =>
       showToast({ tone: 'error', title: 'Could not stop', description: error.message }),
   })
+}
+
+// What is running now, in every flow and project.
+export function useActiveRuns() {
+  return useQuery({ queryKey: ['active-runs'], queryFn: fetchActiveRuns, refetchInterval: 3000 })
 }
 
 const actionRunsKey = (projectId: string) => ['action-runs', projectId] as const

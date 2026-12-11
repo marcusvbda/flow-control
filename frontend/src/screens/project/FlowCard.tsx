@@ -16,25 +16,31 @@ import Icon, {
 } from '../../components/Icon'
 import IconTile from '../../components/IconTile'
 import { MotionItem } from '../../components/motion'
+import PendingTag from '../../components/PendingTag'
 import ProgressBar from '../../components/ProgressBar'
 import type { Flow } from '../../services/flows'
+import { useActiveRuns } from '../../services/run'
 import { timeAgo } from '../../services/time'
 import { flowStats } from '../flow/progress'
 import { summary } from './summary'
 
-// Where the flow is: waiting for its plan to be approved, to run, or for its code to be reviewed.
-function PlanStatus({ flow }: { flow: Flow }) {
+// Where the flow is: waiting for its plan to be approved, to run, or for the final approval.
+function PlanStatus({ flow, planning }: { flow: Flow; planning: boolean }) {
   const approved = 'border-emerald-400/40 bg-emerald-400/10 text-emerald-300'
-  const waiting = 'border-amber-400/50 bg-amber-400/10 text-amber-300'
+  const neutral = 'border-muted/40 bg-canvas/60 text-white/85'
+  const finished = !flow.approved && flowStats(flow.waves).finished
+
+  if (finished) return <PendingTag icon={clockShapes}>Awaiting final approval</PendingTag>
+  if (!flow.approved && !planning && flow.waves.length > 0 && !flow.planApproved) {
+    return <PendingTag icon={warningShapes}>Plan awaiting approval</PendingTag>
+  }
   const [label, className, shapes] = flow.approved
     ? ['Changes approved', approved, <path d={checkCirclePath} />]
-    : flowStats(flow.waves).finished
-      ? ['Awaiting review', waiting, clockShapes]
+    : planning
+      ? ['Planning', neutral, clockShapes]
       : flow.waves.length === 0
-        ? ['No plan yet', 'border-muted/40 bg-canvas/60 text-white/85', circleShapes]
-        : flow.planApproved
-          ? ['Plan approved', approved, <path d={checkCirclePath} />]
-          : ['Needs approval', waiting, warningShapes]
+        ? ['No plan yet', neutral, circleShapes]
+        : ['Plan approved', approved, <path d={checkCirclePath} />]
 
   return (
     <span
@@ -59,6 +65,8 @@ export default function FlowCard({
 }) {
   const navigate = useNavigate()
   const stats = flowStats(flow.waves)
+  const { data: active = [] } = useActiveRuns()
+  const runs = active.filter((run) => run.projectId === projectId && run.flowId === flow.id)
 
   return (
     <MotionItem
@@ -75,7 +83,17 @@ export default function FlowCard({
           <h2 className="truncate text-lg font-semibold">{flow.name}</h2>
           {flow.description.trim() && <p className="truncate">{summary(flow.description)}</p>}
           <div className="mt-2 flex flex-wrap items-center gap-3">
-            <PlanStatus flow={flow} />
+            {runs.some((run) => run.waiting) && (
+              <PendingTag tone="urgent" icon={warningShapes}>
+                Needs your attention
+              </PendingTag>
+            )}
+            {flow.stoppedWithError && (
+              <PendingTag tone="error" icon={warningShapes}>
+                Stopped with an error
+              </PendingTag>
+            )}
+            <PlanStatus flow={flow} planning={runs.some((run) => run.kind === 'plan')} />
             <Badge icon={layersOutlineShapes}>
               {stats.waves} {stats.waves === 1 ? 'wave' : 'waves'}
             </Badge>

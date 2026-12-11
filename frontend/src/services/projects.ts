@@ -1,4 +1,4 @@
-import { useMutation, useQueryClient } from '@tanstack/react-query'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { api, apiJson } from './backend'
 import { useToastStore } from '../stores/toast'
 import { bootstrapKey } from './bootstrap'
@@ -7,6 +7,26 @@ export interface ProjectFields {
   name: string
   description: string
   path: string
+}
+
+// What waits for the user in a project.
+export interface Pending {
+  projectId: string
+  // Providers that wait for an answer.
+  attention: number
+  // Flows whose plan, or whose finished work, waits to be approved.
+  plans: number
+  changes: number
+  // Flows and actions with a run that stopped with an error.
+  stopped: number
+}
+
+export function usePending() {
+  return useQuery({
+    queryKey: ['pending'],
+    queryFn: () => api<Pending[]>('/api/projects/pending'),
+    refetchInterval: 3000,
+  })
 }
 
 // Every call answers with the new settings, which replace the ones in the cache, so every
