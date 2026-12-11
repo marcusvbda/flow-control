@@ -13,6 +13,7 @@ export default function ConfirmDialog({
   pendingLabel = 'Working...',
   pending = false,
   error,
+  other,
   onConfirm,
   onCancel,
 }: {
@@ -26,6 +27,8 @@ export default function ConfirmDialog({
   pendingLabel?: string
   pending?: boolean
   error?: string
+  // A second way to say yes, offered beside the one that confirms.
+  other?: { label: string; onClick: () => void }
   onConfirm: () => void
   onCancel: () => void
 }) {
@@ -49,7 +52,7 @@ export default function ConfirmDialog({
       onKeyDown={(event) => event.key === 'Escape' && event.preventDefault()}
       onCancel={(event) => event.preventDefault()}
       onClose={onCancel}
-      className={`m-auto w-[calc(100%-2rem)] max-w-md rounded-xl border ${tone === 'danger' ? 'border-red-400/50' : 'border-brand/50'} bg-surface p-6 text-white backdrop:bg-black/60`}
+      className={`m-auto w-[calc(100%-2rem)] ${other ? 'max-w-xl' : 'max-w-md'} rounded-xl border ${tone === 'danger' ? 'border-red-400/50' : 'border-brand/50'} bg-surface p-6 text-white backdrop:bg-black/60`}
     >
       <h2 id={`${id}title`} className="text-xl font-semibold">
         {title}
@@ -65,7 +68,7 @@ export default function ConfirmDialog({
       <p role="alert" className="mt-3 min-h-5 text-sm text-red-400">
         {error}
       </p>
-      <div className="mt-3 flex justify-end gap-3">
+      <div className="mt-3 flex flex-wrap justify-end gap-3">
         <Button
           variant="secondary"
           autoFocus
@@ -75,6 +78,11 @@ export default function ConfirmDialog({
         >
           Cancel
         </Button>
+        {other && (
+          <Button onClick={other.onClick} disabled={pending} className="px-5 py-2.5">
+            {other.label}
+          </Button>
+        )}
         <Button variant={tone} onClick={onConfirm} disabled={pending} className="px-5 py-2.5">
           {pending ? pendingLabel : confirmLabel}
         </Button>

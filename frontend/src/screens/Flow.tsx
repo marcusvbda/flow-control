@@ -24,10 +24,11 @@ import ProgressBar from '../components/ProgressBar'
 import Spinner from '../components/Spinner'
 import { activeRunsWarning, fetchActiveRuns } from '../services/actions'
 import { useUnviewed } from '../services/review'
-import { useRuns, useStartRun, useStopRun, type RunOrder } from '../services/run'
+import { useFinishRun, useRuns, useStartRun, useStopRun, type RunOrder } from '../services/run'
 import { useSaveRunChoice, type RunChoice, type RunOptions } from '../services/runOptions'
 import { useBootstrap, type SavedProject } from '../services/bootstrap'
 import { useApprovePlan, useFlow, type Flow } from '../services/flows'
+import StopAllDialog from './flow/StopAllDialog'
 import { progressOf, waveCode, type TaskRun } from './flow/progress'
 import EmptyWaves from './flow/EmptyWaves'
 import NoProvider from './flow/NoProvider'
@@ -85,6 +86,10 @@ function FlowView({ project, flow }: { project: SavedProject; flow: Flow }) {
   const { data: runs = [] } = useRuns(project.id, flow.id)
   const startRun = useStartRun(project.id, flow.id)
   const stopRun = useStopRun(project.id, flow.id)
+  const finishRun = useFinishRun(project.id, flow.id)
+  // The "Run All Waves" that the user is being asked about stopping.
+  const [stoppingId, setStoppingId] = useState('')
+  const stopping = runs.find((item) => item.id === stoppingId && item.status === 'running')
   const running = runs.some((item) => item.status === 'running')
   useEffect(() => {
     if (!running) return
@@ -188,7 +193,10 @@ function FlowView({ project, flow }: { project: SavedProject; flow: Flow }) {
 
   function stopTask(taskId: string) {
     const target = runningRun(taskId) ?? stoppedRun(taskId)
-    if (target) stopRun.mutate(target.id)
+    if (!target) return
+    // Stopping "Run All Waves" is confirmed first, from wherever it is asked.
+    if (target.kind === 'all' && target.status === 'running') setStoppingId(target.id)
+    else stopRun.mutate(target.id)
   }
 
   // Running the provider changes the code and costs, so it is confirmed first.
@@ -487,12 +495,12 @@ function FlowView({ project, flow }: { project: SavedProject; flow: Flow }) {
         {allRun ? (
           <Button
             variant="secondary"
-            onClick={() => stopRun.mutate(allRun.id)}
-            disabled={stopRun.isPending}
+            onClick={() => setStoppingId(allRun.id)}
+            disabled={stopRun.isPending || finishRun.isPending}
             className="ml-auto px-5 py-2.5"
           >
             <Spinner />
-            Stop all waves
+            {allRun.finishing ? `Stopping after task ${allRun.task}` : 'Stop all waves'}
           </Button>
         ) : (
           percent < 100 &&
@@ -647,6 +655,19 @@ function FlowView({ project, flow }: { project: SavedProject; flow: Flow }) {
         confirmLabel={asking?.confirmLabel ?? ''}
         onConfirm={confirmRun}
         onCancel={() => setAsking(null)}
+      />
+
+      <StopAllDialog
+        run={stopping}
+        onStop={() => {
+          setStoppingId('')
+          stopRun.mutate(stoppingId)
+        }}
+        onFinish={() => {
+          setStoppingId('')
+          finishRun.mutate(stoppingId)
+        }}
+        onCancel={() => setStoppingId('')}
       />
 
       <DeleteFlowDialog

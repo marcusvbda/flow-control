@@ -53,6 +53,13 @@ const filesOf = (folder: Folder): ReviewFile[] => [
 const isCode = (path: string) =>
   !/\.(md|mdx|txt|json|ya?ml|toml|lock|csv|svg|png|jpe?g)$/i.test(path)
 
+// Which files the list shows. It starts with those that are still to be looked at.
+const views = [
+  { id: 'pending', label: 'Not viewed', has: (file: ReviewFile) => !file.reviewed },
+  { id: 'viewed', label: 'Viewed', has: (file: ReviewFile) => file.reviewed },
+  { id: 'all', label: 'All', has: () => true },
+] as const
+
 // Selects files. Half selected, such as a folder with only some of its files, it shows a dash.
 function Pick({
   label,
@@ -80,8 +87,8 @@ function Pick({
   )
 }
 
-// The files that changed, in their folders, with a search. A dot says which were viewed. They can
-// be marked as viewed, or not, all at once or those that are selected.
+// The files that changed, in their folders, with a search and a filter by what was viewed. A dot
+// says which were. They can be marked as viewed, or not, all at once or those that are selected.
 export default function FileTree({
   files,
   selected,
@@ -102,12 +109,14 @@ export default function FileTree({
   const [search, setSearch] = useState('')
   const [closed, setClosed] = useState<string[]>([])
   const [picked, setPicked] = useState<string[]>([])
+  const [view, setView] = useState<(typeof views)[number]['id']>('pending')
   const query = useDebouncedValue(search).trim().toLowerCase()
-  const shown = files.filter((file) => file.path.toLowerCase().includes(query))
+  const inView = files.filter(views.find((item) => item.id === view)?.has ?? (() => true))
+  const shown = inView.filter((file) => file.path.toLowerCase().includes(query))
   const tree = buildTree(shown)
   const reviewed = files.filter((file) => file.reviewed).length
-  // A file that left the changes is not selected anymore.
-  const chosen = files.filter((file) => picked.includes(file.path))
+  // A file that the filter hides, or that left the changes, is not selected anymore.
+  const chosen = inView.filter((file) => picked.includes(file.path))
   // What the buttons act on: the selected files, or else all that are shown.
   const targets = chosen.length > 0 ? chosen : shown
 
@@ -233,6 +242,26 @@ export default function FileTree({
         placeholder="Search files..."
         className="shrink-0 [&_input]:py-2 [&_input]:text-sm"
       />
+      <div
+        role="group"
+        aria-label="Show files"
+        className="flex shrink-0 flex-wrap gap-1 rounded-lg border border-line p-1 text-xs"
+      >
+        {views.map((item) => (
+          <button
+            key={item.id}
+            type="button"
+            aria-pressed={view === item.id}
+            onClick={() => {
+              setView(item.id)
+              setPicked([])
+            }}
+            className={`flex-auto cursor-pointer rounded-md px-1.5 py-1 font-medium whitespace-nowrap focus-visible:outline-2 focus-visible:outline-brand ${view === item.id ? 'bg-brand/40 text-white' : 'text-muted hover:bg-line'}`}
+          >
+            {item.label} ({files.filter(item.has).length})
+          </button>
+        ))}
+      </div>
       {!readOnly && shown.length > 0 && (
         <div className="flex flex-wrap items-center gap-2 pl-2 text-xs">
           <Pick
@@ -267,8 +296,14 @@ export default function FileTree({
       <ul className="flex max-h-80 min-h-0 flex-col gap-1 overflow-x-hidden overflow-y-auto @4xl:max-h-none">
         {children(tree, 0)}
       </ul>
-      {tree.folders.length + tree.files.length === 0 && (
-        <p className="text-sm text-muted">No files found.</p>
+      {shown.length === 0 && (
+        <p className="text-sm text-muted">
+          {query
+            ? 'No files found.'
+            : view === 'pending'
+              ? 'All files are viewed.'
+              : 'No viewed files yet.'}
+        </p>
       )}
     </section>
   )

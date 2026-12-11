@@ -140,6 +140,8 @@ class RunStatus(Camel):
     terminal: bool = False
     # The provider waits for the user: to answer a question, or to allow something.
     waiting: bool = False
+    # The user asked to stop after the task that is being done.
+    finishing: bool = False
 
 
 class ActiveRun(Camel):
@@ -240,6 +242,7 @@ def _status(flow_folder: Path, run_folder: Path) -> RunStatus | None:
         started_at=state.get("startedAt", ""),
         terminal=session is not None,
         waiting=live and session is not None and session.waiting,
+        finishing=live and bool(state.get("finishing")),
     )
 
 
@@ -306,6 +309,23 @@ def cancel(project_id: str, flow_id: str, run_id: str) -> list[RunStatus]:
                 review.stop_tracking(project_id, folder, run_id)
             if found.task and found.task not in _taken(folder):
                 _mark_todo(folder / flows.PLAN_FILE, found.task)
+    return _runs_in(folder)
+
+
+def finish_current(project_id: str, flow_id: str, run_id: str) -> list[RunStatus]:
+    """Let the task that is being done end, and start no other task after it."""
+    folder = flows.flow_folder(project_id, flow_id)
+    with _lock:
+        run = _live.get(run_id)
+        if run and run.folder == folder and run.changes_code:
+            task = run.state.get("task", "")
+            queue = run.state.get("queue", [])
+            if task in queue:
+                # The tasks after it are not waiting anymore: other runs can take them.
+                run.pending = [task]
+                run.state["queue"] = queue[: queue.index(task) + 1]
+                run.state["finishing"] = True
+                (run.run_folder / "run.json").write_text(json.dumps(run.state), encoding="utf-8")
     return _runs_in(folder)
 
 
@@ -819,6 +839,8 @@ def _tell_end(run: _Run, code: int, held: bool) -> None:
         notices.publish("A run stopped with an error", _about(run), urgent=True)
     elif held:
         notices.publish("New tasks wait for your approval", _about(run, ended=True), urgent=True)
+    elif run.state.get("finishing"):
+        notices.publish("A run stopped, as you asked", _about(run))
     elif run.request.kind == "plan":
         notices.publish("The plan is ready for your review", _about(run))
     else:
@@ -867,7 +889,7 @@ def _follow(run: _Run, task_id: str, wait: Callable[[], int], rest: list[str]) -
                 # One that was marked as done by hand while it waited is not done again.
                 while rest and _is_done(plan_file, rest[0]):
                     rest = rest[1:]
-                if code != 0 or not rest:
+                if code != 0 or not rest or run.state.get("finishing"):
                     return
                 # The plan changed (such as tasks that the validation added): what is new in it
                 # runs only after the user approves it.

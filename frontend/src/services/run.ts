@@ -62,6 +62,18 @@ export function useStopRun(projectId: string, flowId: string) {
   })
 }
 
+// Stops a run after the task that it is doing.
+export function useFinishRun(projectId: string, flowId: string) {
+  const queryClient = useQueryClient()
+  const showToast = useToastStore((state) => state.show)
+  return useMutation({
+    mutationFn: (runId: string) => actions.finish(projectId, flowId, runId),
+    onSuccess: (runs: RunStatus[]) => queryClient.setQueryData(runsKey(projectId, flowId), runs),
+    onError: (error) =>
+      showToast({ tone: 'error', title: 'Could not stop', description: error.message }),
+  })
+}
+
 const actionRunsKey = (projectId: string) => ['action-runs', projectId] as const
 
 // How the actions that were run on the project are going.

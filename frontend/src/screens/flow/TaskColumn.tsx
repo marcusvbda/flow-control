@@ -50,7 +50,8 @@ export default function TaskColumn({
         <h3 className="font-semibold">{column.label}</h3>
         <span className="rounded-full bg-line px-2.5 text-sm">{tasks.length}</span>
       </header>
-      <ul className="flex flex-col gap-3">
+      {/* A wave can have many tasks: the column scrolls by itself. The padding keeps the shadows. */}
+      <ul className="-m-1 flex max-h-[min(32rem,70dvh)] flex-col gap-3 overflow-x-hidden overflow-y-auto p-1 *:shrink-0">
         {tasks.map((task) => (
           <TaskCard
             key={task.id}

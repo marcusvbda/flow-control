@@ -44,6 +44,11 @@ def cancel_run(project_id: str, flow_id: str, run_id: str) -> list[runs.RunStatu
     return runs.cancel(project_id, flow_id, run_id)
 
 
+@router.post("/{flow_id}/runs/{run_id}/finish")
+def finish_run(project_id: str, flow_id: str, run_id: str) -> list[runs.RunStatus]:
+    return runs.finish_current(project_id, flow_id, run_id)
+
+
 class PlanDocument(BaseModel):
     markdown: str
 

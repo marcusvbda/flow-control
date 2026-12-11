@@ -22,6 +22,8 @@ export interface RunStatus {
   terminal: boolean
   // The terminal is waiting for the user: to answer a question, or to allow something.
   waiting: boolean
+  // The user asked to stop after the task that is being done.
+  finishing: boolean
 }
 
 // A run that is going on now, in any flow or project.
@@ -87,6 +89,10 @@ export const actions = {
 
   stopAction: (projectId: string, runId: string) =>
     api<RunStatus[]>(`${actionRunsUrl(projectId)}/${runId}`, { method: 'DELETE' }),
+
+  // Lets the task that is being done end, and starts no other task after it.
+  finish: (projectId: string, flowId: string, runId: string) =>
+    api<RunStatus[]>(`${runsUrl(projectId, flowId)}/${runId}/finish`, { method: 'POST' }),
 
   // Stops a run, or forgets how it ended.
   stop: (projectId: string, flowId: string, runId: string) =>

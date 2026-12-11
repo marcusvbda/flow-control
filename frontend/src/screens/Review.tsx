@@ -71,7 +71,9 @@ function ReviewView({ project, flow }: { project: SavedProject; flow: Flow }) {
 
   const stats = flowStats(flow.waves)
   const files = review?.files ?? []
-  const file = files.find((item) => item.path === selected) ?? files[0]
+  // Without a choice, the first that is still to be looked at: the list starts with those.
+  const file =
+    files.find((item) => item.path === selected) ?? files.find((item) => !item.reviewed) ?? files[0]
   const additions = files.reduce((total, item) => total + item.additions, 0)
   const deletions = files.reduce((total, item) => total + item.deletions, 0)
   const left = files.filter((item) => !item.reviewed).length
