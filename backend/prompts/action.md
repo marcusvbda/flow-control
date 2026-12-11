@@ -24,13 +24,14 @@ guidelines: follow them.
 
 ## When you finish
 
-When the action is done, create this file, with one or two lines that say what you did:
+When the action is done, tell the user here, in the terminal, what you did and what came out of
+it. Then create this file, with one or two lines that say what you did:
 
 {{done_file}}
 
-This must be the last thing you do: the app then closes this terminal. If you need to ask the user
-something, ask it and wait: do not create the file yet. If you cannot finish the action, say why,
-and do not create the file.
+It tells the app that the action is done. The terminal stays open, for the user to read your
+answer. If you need to ask the user something, ask it and wait: do not create the file yet. If you
+cannot finish the action, say why, and do not create the file.
 
 ## Rules
 

@@ -9,7 +9,8 @@ run can go at the same time (the screen warns about it first): only the same tas
 
 Every session is a new process of the provider, with an empty conversation and a prompt that has
 all it needs. The provider works in a terminal inside the app (see terminals.py): the user sees it
-work, can answer what it asks, and the app closes the terminal by itself when the work is done. It
+work, can answer what it asks, and the app closes the terminal by itself when the work is done. The
+one of an action stays open until the user closes it, so that its answer can be read. It
 works on its own ("auto" mode), and what it should not do unless asked is in the prompts.
 
 A run does not go on when the plan stops being the one that the user approved: such as when the
@@ -474,9 +475,13 @@ def start_action(project_id: str, request: ActionRequest, flow_id: str = "") -> 
         else projects.project_workspace_folder(project_id)
     )
     with _lock:
-        # The actions that ended are not needed anymore.
+        # The actions that ended are not needed anymore, except those whose terminal is still open:
+        # the user closes them after reading.
         for old in _runs_in(folder):
-            if old.kind == "action" and old.status != "running":
+            if old.kind != "action" or old.status == "running":
+                continue
+            session = terminals.get(f"{folder}#{old.id}")
+            if old.status == "failed" or session is None or session.finished.is_set():
                 _forget(folder, old.id)
 
         run = _Run(
@@ -1000,10 +1005,13 @@ def _write_exit_code(exit_file: Path, code: int) -> None:
 
 
 def _start_in_app(run: _Run, arguments: list[str], task_id: str) -> Callable[[], int]:
-    """Run the provider in a terminal of the app, which is ended when the work is done."""
+    """Run the provider in a terminal of the app, which is ended when the work is done (the one of
+    an action stays open)."""
     command = system.interactive_shell_command(run.provider.alias, arguments)
+    # The work of the session is over: the terminal ended, or an action said that it is done.
+    over = threading.Event()
     try:
-        session = terminals.start(run.key, command, run.code_folder, lambda *_: None)
+        session = terminals.start(run.key, command, run.code_folder, lambda *_: over.set())
     except OSError as error:
         raise InvalidSettings(f"The provider cannot be started: {error.strerror}.") from error
     if run.provider.icon == "claude":
@@ -1021,13 +1029,14 @@ def _start_in_app(run: _Run, arguments: list[str], task_id: str) -> Callable[[],
             REPLAN_QUIET_SECONDS if run.request.feedback else PLAN_QUIET_SECONDS,
             EXIT_COMMANDS[run.provider.icon],
             time.time(),
+            over,
             run.done_file,
         ),
         daemon=True,
     ).start()
 
     def wait() -> int:
-        session.finished.wait()
+        over.wait()
         if session.finished_well:
             return 0
         return session.exit_code if session.exit_code is not None else 1
@@ -1042,11 +1051,13 @@ def _end_when_done(
     plan_quiet: int,
     exit_command: str,
     started: float,
+    over: threading.Event,
     done_file: Path | None = None,
 ) -> None:
     """An interactive provider does not end by itself: when plan.md says that the work is done
-    (it has the waves of a new plan, or the task is done), or an action wrote "done_file", for a
-    moment, it is told to leave, and ended if it does not."""
+    (it has the waves of a new plan, or the task is done) for a moment, it is told to leave, and
+    ended if it does not. When an action wrote "done_file", it is only taken as done: the provider
+    stays, for the user to read what it says."""
     since: float | None = None
     last_seen = None
     while not session.finished.wait(1):
@@ -1074,6 +1085,9 @@ def _end_when_done(
             ACTION_QUIET_SECONDS if done_file else TASK_QUIET_SECONDS if task_id else plan_quiet
         ):
             session.finished_well = True
+            if done_file:
+                over.set()
+                return
             # Enter goes apart: Codex takes text that arrives at once with it as pasted text.
             session.write(exit_command.encode())
             time.sleep(0.5)
