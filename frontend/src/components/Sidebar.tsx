@@ -27,7 +27,7 @@ export default function Sidebar() {
 
   return (
     // On a narrow screen it is a bar with only the icons, so that the screen has room.
-    <aside className="flex w-16 shrink-0 flex-col gap-8 border-r border-line px-2 pt-10 pb-4 sm:w-56 sm:px-3 lg:w-64 lg:px-4">
+    <aside className="flex w-16 shrink-0 flex-col gap-8 border-r border-line px-2 pt-10 pb-4 [[data-mac-desktop]_&]:pt-16 sm:w-56 sm:px-3 lg:w-64 lg:px-4">
       <div className="flex justify-center sm:block sm:px-3">
         <Logo />
       </div>
