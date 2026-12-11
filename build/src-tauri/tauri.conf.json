@@ -19,8 +19,9 @@
         "resizable": true,
         "fullscreen": false,
         "theme": "Dark",
-        "titleBarStyle": "Transparent",
-        "backgroundColor": "#13151c"
+        "titleBarStyle": "Overlay",
+        "hiddenTitle": true,
+        "backgroundColor": "#0d0e10"
       }
     ],
     "security": {
