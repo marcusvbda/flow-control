@@ -16,9 +16,9 @@ that it answers what the user asks below.
 ### How to replan
 
 - {{scope}}
-- A task whose status is "done" is already in the code: keep it, with its status and progress,
-  unless the user asks to redo it. Every new or changed task starts with status "todo" and
-  progress "0%".
+- A task whose status is "done" is already in the code and is not replanned: copy it exactly as
+  it is, even if it is in the wave being replanned. If what the user asks changes what it did, add
+  a new task for that. Every new or changed task starts with status "todo" and progress "0%".
 - Keep the "Type", "Origin" and "Result" lines of the tasks that you keep.
 - The validation wave stays the last one: new waves go before it. If anything in the plan changed,
   the last validation task is to do again (status "todo", progress "0%", without a "Result" line)

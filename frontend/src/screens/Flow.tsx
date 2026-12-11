@@ -23,6 +23,7 @@ import ConfirmDialog from '../components/ConfirmDialog'
 import ProgressBar from '../components/ProgressBar'
 import Spinner from '../components/Spinner'
 import { activeRunsWarning, fetchActiveRuns } from '../services/actions'
+import { useUnviewed } from '../services/review'
 import { useRuns, useStartRun, useStopRun, type RunOrder } from '../services/run'
 import { useSaveRunChoice, type RunChoice, type RunOptions } from '../services/runOptions'
 import { useBootstrap, type SavedProject } from '../services/bootstrap'
@@ -92,8 +93,19 @@ function FlowView({ project, flow }: { project: SavedProject; flow: Flow }) {
     return () => {
       clearInterval(timer)
       reload()
+      // What the last session changed.
+      void queryClient.invalidateQueries({ queryKey: ['review', project.id, flow.id] })
     }
-  }, [running, queryClient, project.id])
+  }, [running, queryClient, project.id, flow.id])
+
+  // Files that wait to be looked at: a dot on "Code Review", until the code is approved.
+  const { data: unviewedCount = 0 } = useUnviewed(
+    project.id,
+    flow.id,
+    waves.length > 0 && !flow.approved,
+    running,
+  )
+  const unviewed = flow.approved ? 0 : unviewedCount
 
   // The oldest first: the last one is how the last try to plan went.
   const planRun = runs.filter((item) => item.kind === 'plan').at(-1)
@@ -334,20 +346,16 @@ function FlowView({ project, flow }: { project: SavedProject; flow: Flow }) {
     if (state === 'queued') {
       return <p className="text-muted">Waiting for its turn in a wave that is running.</p>
     }
+    // What is done is not planned again.
+    if (tasks.some((task) => task.id === taskId && task.status === 'done')) {
+      return <p className="text-emerald-300">This task is done.</p>
+    }
     const replanButton = flow.planVersion && !replanBlocked && (
       <Button variant="secondary" onClick={() => openReplan(taskId)} className="px-5 py-2.5">
         <Icon className="size-4">{sparkleShapes}</Icon>
         Replan task
       </Button>
     )
-    if (tasks.some((task) => task.id === taskId && task.status === 'done')) {
-      return (
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <p className="text-emerald-300">This task is done.</p>
-          {replanButton}
-        </div>
-      )
-    }
     if (!flow.planApproved) {
       return (
         <div className="flex flex-wrap items-center justify-between gap-3">
@@ -405,12 +413,26 @@ function FlowView({ project, flow }: { project: SavedProject; flow: Flow }) {
               <Button
                 variant="secondary"
                 onClick={() => navigate(reviewPath)}
-                className="px-5 py-2.5"
+                title={
+                  unviewed > 0
+                    ? `${unviewed} ${unviewed === 1 ? 'file' : 'files'} not viewed yet`
+                    : undefined
+                }
+                className="relative px-5 py-2.5"
               >
                 <Icon className="size-4">
                   <path d={codePath} />
                 </Icon>
                 Code Review
+                {unviewed > 0 && (
+                  <>
+                    <span
+                      aria-hidden="true"
+                      className="absolute -top-1 -right-1 size-3 rounded-full border-2 border-canvas bg-amber-400"
+                    />
+                    <span className="sr-only">: {unviewed} files not viewed yet</span>
+                  </>
+                )}
               </Button>
             )}
             <Button variant="secondary" onClick={() => setEditing(true)} className="px-5 py-2.5">
@@ -548,7 +570,13 @@ function FlowView({ project, flow }: { project: SavedProject; flow: Flow }) {
               onRun={() => askWave(wave.id, index)}
               onStop={stopTask}
               onDismiss={stopTask}
-              onReplan={flow.planVersion && !replanBlocked ? () => openReplan(wave.id) : undefined}
+              onReplan={
+                flow.planVersion &&
+                !replanBlocked &&
+                wave.tasks.some((task) => task.status !== 'done')
+                  ? () => openReplan(wave.id)
+                  : undefined
+              }
             />
           ))}
         </MotionList>

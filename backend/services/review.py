@@ -21,7 +21,7 @@ import subprocess
 import threading
 from pathlib import Path
 
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field
 from pydantic.alias_generators import to_camel
 
 from . import flows, projects
@@ -98,9 +98,15 @@ class FileDiff(Camel):
     truncated: bool = False
 
 
-class ReviewMark(BaseModel):
+class FileVersion(BaseModel):
     path: str
     version: str
+
+
+class ReviewMarks(BaseModel):
+    """Mark files as viewed, or not: one or many at once."""
+
+    files: list[FileVersion] = Field(min_length=1, max_length=MAX_FILES)
     reviewed: bool
 
 
@@ -379,6 +385,21 @@ def view(project_id: str, folder: Path, live: set[str]) -> Review:
         return Review(files=files, approved="approved" in data, busy=bool(live), notice=notice)
 
 
+def unviewed(project_id: str, folder: Path, live: set[str]) -> int:
+    """How many changed files the user has not marked as viewed, of a review that is still to be
+    approved. Cheaper than the whole review: nothing is counted line by line."""
+    with _lock:
+        try:
+            _, data, changed = _state(project_id, folder, live)
+        except ReviewError:
+            return 0
+        if "approved" in data:
+            return 0
+        return sum(
+            data["reviewed"].get(path) != _version(now) for path, (_, now) in changed.items()
+        )
+
+
 def file_diff(project_id: str, folder: Path, live: set[str], path: str) -> FileDiff:
     with _lock:
         try:
@@ -431,19 +452,23 @@ def file_diff(project_id: str, folder: Path, live: set[str], path: str) -> FileD
     return diff
 
 
-def mark(project_id: str, folder: Path, live: set[str], data: ReviewMark) -> Review:
-    """Mark a file as viewed, or not."""
+def mark(project_id: str, folder: Path, live: set[str], data: ReviewMarks) -> Review:
+    """Mark the files as viewed, or not. As viewed, only if all are still the versions that were
+    on the screen."""
     with _lock:
         try:
             _, saved, changed = _state(project_id, folder, live)
         except ReviewError as error:
             raise InvalidSettings(str(error)) from error
-        if data.path not in changed or _version(changed[data.path][1]) != data.version:
-            raise InvalidSettings("This file changed. Look at it again.")
         if data.reviewed:
-            saved["reviewed"][data.path] = data.version
-        else:
-            saved["reviewed"].pop(data.path, None)
+            for file in data.files:
+                if file.path not in changed or _version(changed[file.path][1]) != file.version:
+                    raise InvalidSettings(f"{file.path} changed. Look at it again.")
+        for file in data.files:
+            if data.reviewed:
+                saved["reviewed"][file.path] = file.version
+            else:
+                saved["reviewed"].pop(file.path, None)
         _write(folder, saved)
     return view(project_id, folder, live)
 

@@ -50,6 +50,18 @@ export function useReview(projectId: string, flowId: string) {
   })
 }
 
+// How many files of a review that is still to be approved were not marked as viewed. It is asked
+// again every moment while something runs in the flow.
+export function useUnviewed(projectId: string, flowId: string, enabled: boolean, running: boolean) {
+  return useQuery({
+    queryKey: [...reviewKey(projectId, flowId), 'unviewed'],
+    queryFn: () => api<number>(`${reviewUrl(projectId, flowId)}/unviewed`),
+    enabled,
+    refetchInterval: running ? 3000 : false,
+    refetchOnMount: 'always',
+  })
+}
+
 export function useFileDiff(projectId: string, flowId: string, file: ReviewFile | undefined) {
   return useQuery({
     // "version" is in the key, so that a file that changed again is read again.
@@ -64,15 +76,19 @@ export function useFileDiff(projectId: string, flowId: string, file: ReviewFile 
   })
 }
 
+// Marks files as viewed, or not: one or many at once.
 export function useMarkReviewed(projectId: string, flowId: string) {
   const queryClient = useQueryClient()
   const showToast = useToastStore((state) => state.show)
   return useMutation({
-    mutationFn: (mark: { path: string; version: string; reviewed: boolean }) =>
-      apiJson<Review>(`${reviewUrl(projectId, flowId)}/file`, 'PUT', mark),
+    mutationFn: ({ files, reviewed }: { files: ReviewFile[]; reviewed: boolean }) =>
+      apiJson<Review>(`${reviewUrl(projectId, flowId)}/viewed`, 'PUT', {
+        files: files.map(({ path, version }) => ({ path, version })),
+        reviewed,
+      }),
     onSuccess: (review) => queryClient.setQueryData(reviewKey(projectId, flowId), review),
     onError: (error) => {
-      showToast({ tone: 'error', title: 'Could not mark the file', description: error.message })
+      showToast({ tone: 'error', title: 'Could not mark the files', description: error.message })
       return queryClient.invalidateQueries({ queryKey: reviewKey(projectId, flowId) })
     },
   })

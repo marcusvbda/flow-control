@@ -1,5 +1,7 @@
 import { useState } from 'react'
+import Button from '../../components/Button'
 import Icon, {
+  checkPath,
   chevronDownPath,
   chevronRightPath,
   codePath,
@@ -43,38 +45,107 @@ function buildTree(files: ReviewFile[]) {
   return { ...root, folders: root.folders.map(join) }
 }
 
-const count = (folder: Folder): number =>
-  folder.files.length + folder.folders.reduce((total, item) => total + count(item), 0)
+const filesOf = (folder: Folder): ReviewFile[] => [
+  ...folder.files,
+  ...folder.folders.flatMap(filesOf),
+]
 
 const isCode = (path: string) =>
   !/\.(md|mdx|txt|json|ya?ml|toml|lock|csv|svg|png|jpe?g)$/i.test(path)
 
-// The files that changed, in their folders, with a search. A dot says which were viewed.
+// Selects files. Half selected, such as a folder with only some of its files, it shows a dash.
+function Pick({
+  label,
+  checked,
+  partial = false,
+  onChange,
+}: {
+  label: string
+  checked: boolean
+  partial?: boolean
+  onChange: (checked: boolean) => void
+}) {
+  return (
+    <input
+      type="checkbox"
+      aria-label={label}
+      title={label}
+      checked={checked}
+      ref={(input) => {
+        if (input) input.indeterminate = partial && !checked
+      }}
+      onChange={(event) => onChange(event.target.checked)}
+      className="size-4 shrink-0 cursor-pointer accent-brand"
+    />
+  )
+}
+
+// The files that changed, in their folders, with a search. A dot says which were viewed. They can
+// be marked as viewed, or not, all at once or those that are selected.
 export default function FileTree({
   files,
   selected,
   onSelect,
+  readOnly,
+  saving,
+  onMark,
 }: {
   files: ReviewFile[]
   selected: string
   onSelect: (path: string) => void
+  // An approved review is not marked anymore.
+  readOnly: boolean
+  saving: boolean
+  // "done" is called when they were saved.
+  onMark: (files: ReviewFile[], reviewed: boolean, done: () => void) => void
 }) {
   const [search, setSearch] = useState('')
   const [closed, setClosed] = useState<string[]>([])
+  const [picked, setPicked] = useState<string[]>([])
   const query = useDebouncedValue(search).trim().toLowerCase()
-  const tree = buildTree(files.filter((file) => file.path.toLowerCase().includes(query)))
+  const shown = files.filter((file) => file.path.toLowerCase().includes(query))
+  const tree = buildTree(shown)
   const reviewed = files.filter((file) => file.reviewed).length
+  // A file that left the changes is not selected anymore.
+  const chosen = files.filter((file) => picked.includes(file.path))
+  // What the buttons act on: the selected files, or else all that are shown.
+  const targets = chosen.length > 0 ? chosen : shown
+
+  const isPicked = (file: ReviewFile) => picked.includes(file.path)
+
+  function pick(items: ReviewFile[], on: boolean) {
+    const paths = items.map((item) => item.path)
+    const others = picked.filter((path) => !paths.includes(path))
+    setPicked(on ? [...others, ...paths] : others)
+  }
+
+  function mark(reviewed: boolean) {
+    onMark(targets, reviewed, () => setPicked([]))
+  }
+
+  // How many the buttons act on, when they are not all the files.
+  const which = chosen.length > 0 || query ? targets.length : 0
 
   function row(file: ReviewFile, depth: number) {
     return (
-      <li key={file.path}>
+      <li
+        key={file.path}
+        style={{ paddingLeft: `${depth * 1 + 0.5}rem` }}
+        className={`flex items-center gap-2 rounded-lg ${file.path === selected ? 'bg-brand/25' : 'hover:bg-line'}`}
+      >
+        {!readOnly && (
+          <Pick
+            label={`Select ${file.path}`}
+            checked={isPicked(file)}
+            onChange={(on) => pick([file], on)}
+          />
+        )}
         <button
           type="button"
           aria-current={file.path === selected}
           onClick={() => onSelect(file.path)}
           title={`${file.path} (${file.status})`}
-          style={{ paddingLeft: `${depth * 1 + 0.5}rem` }}
-          className={`flex w-full cursor-pointer items-center gap-2 rounded-lg py-1.5 pr-2 text-left focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-brand ${file.path === selected ? 'bg-brand/25' : 'hover:bg-line'}`}
+          className="flex min-w-0 flex-1 cursor-pointer items-center gap-2 rounded-lg py-1.5 pr-2 text-left focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-brand"
         >
           {isCode(file.path) ? (
             <Icon className="size-4">
@@ -102,26 +173,37 @@ export default function FileTree({
   function folder(item: Folder, depth: number) {
     // While searching, everything that was found is shown.
     const open = query !== '' || !closed.includes(item.path)
+    const inside = filesOf(item)
+    const on = inside.filter(isPicked).length
     return (
       <li key={item.path} className={depth === 0 ? 'border-t border-line pt-2 first:border-0' : ''}>
-        <button
-          type="button"
-          aria-expanded={open}
-          onClick={() =>
-            setClosed(open ? [...closed, item.path] : closed.filter((path) => path !== item.path))
-          }
-          style={{ paddingLeft: `${depth * 1}rem` }}
-          className="flex w-full cursor-pointer items-center gap-2 rounded-lg py-1.5 text-left text-sm focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-brand"
-        >
-          <Icon className="size-4">
-            <path d={open ? chevronDownPath : chevronRightPath} />
-          </Icon>
-          <Icon className="size-4 text-brand">
-            <path d={folderPath} />
-          </Icon>
-          <span className="min-w-0 truncate font-medium">{item.name}</span>
-          <span className="shrink-0 text-muted">({count(item)})</span>
-        </button>
+        <div style={{ paddingLeft: `${depth * 1}rem` }} className="flex items-center gap-2">
+          {!readOnly && (
+            <Pick
+              label={`Select the files of ${item.name}`}
+              checked={on === inside.length}
+              partial={on > 0}
+              onChange={(value) => pick(inside, value)}
+            />
+          )}
+          <button
+            type="button"
+            aria-expanded={open}
+            onClick={() =>
+              setClosed(open ? [...closed, item.path] : closed.filter((path) => path !== item.path))
+            }
+            className="flex min-w-0 flex-1 cursor-pointer items-center gap-2 rounded-lg py-1.5 text-left text-sm focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-brand"
+          >
+            <Icon className="size-4">
+              <path d={open ? chevronDownPath : chevronRightPath} />
+            </Icon>
+            <Icon className="size-4 text-brand">
+              <path d={folderPath} />
+            </Icon>
+            <span className="min-w-0 truncate font-medium">{item.name}</span>
+            <span className="shrink-0 text-muted">({inside.length})</span>
+          </button>
+        </div>
         {open && <ul className="flex flex-col gap-0.5">{children(item, depth + 1)}</ul>}
       </li>
     )
@@ -151,6 +233,37 @@ export default function FileTree({
         placeholder="Search files..."
         className="shrink-0 [&_input]:py-2 [&_input]:text-sm"
       />
+      {!readOnly && shown.length > 0 && (
+        <div className="flex flex-wrap items-center gap-2 pl-2 text-xs">
+          <Pick
+            label="Select all the files"
+            checked={shown.every(isPicked)}
+            partial={shown.some(isPicked)}
+            onChange={(on) => pick(shown, on)}
+          />
+          <Button
+            variant="secondary"
+            onClick={() => mark(true)}
+            title="Mark as viewed"
+            disabled={saving || targets.every((file) => file.reviewed)}
+            className="flex-1 gap-1.5! px-2! py-1!"
+          >
+            <Icon className="size-3.5">
+              <path d={checkPath} />
+            </Icon>
+            {which ? `Mark (${which})` : 'Mark all'}
+          </Button>
+          <Button
+            variant="secondary"
+            onClick={() => mark(false)}
+            title="Mark as not viewed"
+            disabled={saving || !targets.some((file) => file.reviewed)}
+            className="flex-1 px-2! py-1!"
+          >
+            {which ? `Unmark (${which})` : 'Unmark all'}
+          </Button>
+        </div>
+      )}
       <ul className="flex max-h-80 min-h-0 flex-col gap-1 overflow-x-hidden overflow-y-auto @4xl:max-h-none">
         {children(tree, 0)}
       </ul>

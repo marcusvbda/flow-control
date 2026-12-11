@@ -68,13 +68,18 @@ def read_review(project_id: str, flow_id: str) -> review.Review:
     return runs.review_changes(project_id, flow_id)
 
 
+@router.get("/{flow_id}/review/unviewed")
+def count_unviewed(project_id: str, flow_id: str) -> int:
+    return runs.review_unviewed(project_id, flow_id)
+
+
 @router.get("/{flow_id}/review/file")
 def read_review_file(project_id: str, flow_id: str, path: str) -> review.FileDiff:
     return runs.review_file(project_id, flow_id, path)
 
 
-@router.put("/{flow_id}/review/file")
-def mark_review_file(project_id: str, flow_id: str, data: review.ReviewMark) -> review.Review:
+@router.put("/{flow_id}/review/viewed")
+def mark_viewed(project_id: str, flow_id: str, data: review.ReviewMarks) -> review.Review:
     return runs.mark_reviewed(project_id, flow_id, data)
 
 

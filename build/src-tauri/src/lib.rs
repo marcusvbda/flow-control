@@ -1,7 +1,8 @@
 use std::net::TcpListener;
 use std::sync::Mutex;
 
-use tauri::{Manager, WebviewWindowBuilder};
+use tauri::{AppHandle, Manager, UserAttentionType, WebviewWindowBuilder};
+use tauri_plugin_notification::NotificationExt;
 use tauri_plugin_shell::{
     process::{CommandChild, CommandEvent},
     ShellExt,
@@ -11,6 +12,47 @@ use tauri_plugin_shell::{
 struct Backend {
     url: String,
     token: String,
+}
+
+// A line of the backend's output that starts with this is a notification (see server.py).
+const NOTICE: &str = "@@vibeflow-notice@@ ";
+
+#[derive(serde::Deserialize)]
+struct Notice {
+    title: String,
+    body: String,
+    // The work is stopped until the user does something.
+    urgent: bool,
+}
+
+// Shows it when the app is not in front: minimized, hidden or behind another window. When it is,
+// its screens already say it. The icon in the Dock or in the taskbar calls for attention too.
+fn notify(app: &AppHandle, notice: Notice) {
+    let window = app.get_webview_window("main");
+    if window
+        .as_ref()
+        .is_some_and(|window| window.is_focused().unwrap_or(false))
+    {
+        return;
+    }
+    let shown = app
+        .notification()
+        .builder()
+        .title(notice.title)
+        .body(notice.body)
+        .show();
+    if let Err(error) = shown {
+        println!("[notification] could not be shown: {error}");
+    }
+    if let Some(window) = window {
+        // "Critical" goes on until the app is opened.
+        let kind = if notice.urgent {
+            UserAttentionType::Critical
+        } else {
+            UserAttentionType::Informational
+        };
+        let _ = window.request_user_attention(Some(kind));
+    }
 }
 
 // Keeping the child alive keeps its stdin open. The backend exits when stdin
@@ -40,6 +82,7 @@ fn free_port() -> std::io::Result<u16> {
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
+        .plugin(tauri_plugin_notification::init())
         .plugin(tauri_plugin_shell::init())
         .setup(|app| {
             let token = new_token()?;
@@ -55,12 +98,20 @@ pub fn run() {
             }
             let (mut events, child) = command.spawn()?;
 
-            // Forward the backend logs to the terminal.
+            // Forward the backend logs to the terminal, and show the notifications that it asks.
+            let handle = app.handle().clone();
             tauri::async_runtime::spawn(async move {
                 while let Some(event) = events.recv().await {
                     match event {
                         CommandEvent::Stdout(line) | CommandEvent::Stderr(line) => {
-                            println!("[backend] {}", String::from_utf8_lossy(&line).trim_end());
+                            let line = String::from_utf8_lossy(&line);
+                            let notice = line
+                                .strip_prefix(NOTICE)
+                                .and_then(|json| serde_json::from_str(json).ok());
+                            match notice {
+                                Some(notice) => notify(&handle, notice),
+                                None => println!("[backend] {}", line.trim_end()),
+                            }
                         }
                         CommandEvent::Terminated(status) => {
                             println!("[backend] exited with code {:?}", status.code);

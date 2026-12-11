@@ -26,6 +26,7 @@ workspace. An action has no plan to tell when it ends, so the provider writes .r
 """
 
 import json
+import logging
 import os
 import re
 import shlex
@@ -42,9 +43,9 @@ from typing import Literal, get_args
 from pydantic import BaseModel, ConfigDict, Field
 from pydantic.alias_generators import to_camel
 
-from . import actions, flows, projects, prompts, review, settings, system, terminals
+from . import actions, flows, notices, projects, prompts, review, settings, system, terminals
 from .plan import Task, Wave, all_tasks, append_changes, mark_task, parse_plan
-from .settings import InvalidSettings, Provider, find_provider
+from .settings import InvalidSettings, Provider, find_provider, load_settings
 
 RUN_FOLDER = ".run"
 # What a model or an effort can look like. They go to the command of the provider.
@@ -333,12 +334,17 @@ def review_changes(project_id: str, flow_id: str) -> review.Review:
     return review.view(project_id, folder, _live_in(folder))
 
 
+def review_unviewed(project_id: str, flow_id: str) -> int:
+    folder = flows.flow_folder(project_id, flow_id)
+    return review.unviewed(project_id, folder, _live_in(folder))
+
+
 def review_file(project_id: str, flow_id: str, path: str) -> review.FileDiff:
     folder = flows.flow_folder(project_id, flow_id)
     return review.file_diff(project_id, folder, _live_in(folder), path)
 
 
-def mark_reviewed(project_id: str, flow_id: str, data: review.ReviewMark) -> review.Review:
+def mark_reviewed(project_id: str, flow_id: str, data: review.ReviewMarks) -> review.Review:
     folder = flows.flow_folder(project_id, flow_id)
     return review.mark(project_id, folder, _live_in(folder), data)
 
@@ -684,12 +690,19 @@ def start(project_id: str, flow_id: str, request: RunRequest) -> RunStatus:
 
 
 def _check_replan(flow: flows.Flow, request: RunRequest) -> None:
-    """A wave or a task is replanned: it must be in the plan, and the user says what to change."""
+    """A wave or a task is replanned: it must be in the plan and not done yet, and the user says
+    what to change."""
     if not request.target:
         return
     ids = [wave.id for wave in flow.waves] + [task.id for task in all_tasks(flow.waves)]
     if flow.plan_version is None or request.target not in ids:
         raise InvalidSettings("That part of the plan is not there anymore.")
+    # What is done is in the code already: it is changed by something new, not planned again.
+    for wave in flow.waves:
+        if wave.id == request.target and all(task.status == "done" for task in wave.tasks):
+            raise InvalidSettings("That wave is done, so it cannot be replanned.")
+        if any(task.id == request.target and task.status == "done" for task in wave.tasks):
+            raise InvalidSettings("That task is done, so it cannot be replanned.")
     if not request.feedback.strip():
         raise InvalidSettings("Write what should change.")
 
@@ -781,10 +794,65 @@ def _launch(run: _Run, task_id: str) -> Callable[[], int]:
     return wait
 
 
+def _about(run: _Run, ended: bool = False) -> str:
+    """The run in the words of the screens, with its project: "Task 2.1 · RP-1 · Demo". Of what
+    has ended, what was asked to run: a wave or all of them, and not the last task."""
+    name = next(
+        (p["name"] for p in load_settings().get("projects", []) if p["id"] == run.project_id),
+        run.project_id,
+    )
+    if run.request.kind == "action":
+        what = f"Action {run.state.get('title', '')}"
+    elif run.request.kind == "plan":
+        what = f"Planning · {run.flow_id}"
+    elif ended and run.request.kind != "task":
+        wave = f"Wave {run.request.target} · " if run.request.kind == "wave" else ""
+        what = f"{wave}{run.flow_id}"
+    else:
+        what = f"Task {run.state.get('task', '')} · {run.flow_id}"
+    return f"{what} · {name}"
+
+
+def _tell_end(run: _Run, code: int, held: bool) -> None:
+    if code != 0:
+        # Where it stopped matters: the task is named.
+        notices.publish("A run stopped with an error", _about(run), urgent=True)
+    elif held:
+        notices.publish("New tasks wait for your approval", _about(run, ended=True), urgent=True)
+    elif run.request.kind == "plan":
+        notices.publish("The plan is ready for your review", _about(run))
+    else:
+        notices.publish("A run finished", _about(run, ended=True))
+
+
+def watch_waiting() -> None:
+    """Tell when a provider starts to wait for the user. For the whole life of the process."""
+    waiting: set[str] = set()
+    told: dict[str, float] = {}
+    while True:
+        time.sleep(1)
+        try:
+            now = {
+                run.id: run
+                for run in list(_live.values())
+                if (session := terminals.get(run.key)) and session.waiting
+            }
+            for run_id, run in now.items():
+                # A provider that pauses and goes on again must not tell it over and over.
+                if run_id not in waiting and time.monotonic() - told.get(run_id, -60) >= 20:
+                    told[run_id] = time.monotonic()
+                    notices.publish("Needs your attention", _about(run), urgent=True)
+            waiting = set(now)
+        except Exception:  # A notice that fails must not end the watch.
+            logging.getLogger(__name__).exception("The runs could not be watched")
+
+
 def _follow(run: _Run, task_id: str, wait: Callable[[], int], rest: list[str]) -> None:
     """Wait for the session, and go through the tasks that are left, one at a time."""
     plan_file = run.folder / flows.PLAN_FILE
     code = 1
+    # Tasks are left that need the user's approval first.
+    held = False
     try:
         while True:
             code = wait()
@@ -804,6 +872,7 @@ def _follow(run: _Run, task_id: str, wait: Callable[[], int], rest: list[str]) -
                 # The plan changed (such as tasks that the validation added): what is new in it
                 # runs only after the user approves it.
                 if not _still_approved(run):
+                    held = True
                     return
                 task_id, *rest = rest
                 run.pending = [task_id, *rest]
@@ -816,6 +885,7 @@ def _follow(run: _Run, task_id: str, wait: Callable[[], int], rest: list[str]) -
                 if run.changes_code:
                     review.stop_tracking(run.project_id, run.folder, run.id)
                 _write_exit_code(run.run_folder / "exit", code)
+                _tell_end(run, code, held)
                 _live.pop(run.id, None)
 
 

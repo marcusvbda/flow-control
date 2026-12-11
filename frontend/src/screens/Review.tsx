@@ -226,7 +226,18 @@ function ReviewView({ project, flow }: { project: SavedProject; flow: Flow }) {
             <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] items-start gap-4 @4xl:grid-cols-[20rem_minmax(0,1fr)]">
               {/* Beside the diff, the list stays in view while a long file scrolls. */}
               <div className="flex min-w-0 flex-col @4xl:sticky @4xl:top-28 @4xl:max-h-[calc(100dvh-8rem)]">
-                <FileTree files={files} selected={file.path} onSelect={setSelected} />
+                <FileTree
+                  files={files}
+                  selected={file.path}
+                  onSelect={setSelected}
+                  readOnly={approved}
+                  saving={markReviewed.isPending}
+                  onMark={(marked, reviewed, done) => {
+                    // It stays on the file that is open.
+                    setSelected(file.path)
+                    markReviewed.mutate({ files: marked, reviewed }, { onSuccess: done })
+                  }}
+                />
               </div>
               <DiffView
                 key={file.path}
@@ -239,7 +250,7 @@ function ReviewView({ project, flow }: { project: SavedProject; flow: Flow }) {
                 onReviewed={(reviewed) => {
                   // It stays on this file, also if it was the one shown by default.
                   setSelected(file.path)
-                  markReviewed.mutate({ path: file.path, version: file.version, reviewed })
+                  markReviewed.mutate({ files: [file], reviewed })
                 }}
               />
             </div>
