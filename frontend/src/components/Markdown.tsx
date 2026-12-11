@@ -27,6 +27,18 @@ const elements: ComponentProps<typeof ReactMarkdown>['components'] = {
       {...props}
     />
   ),
+  // An image is not loaded: its address can be of any server, and nothing leaves this computer
+  // by opening a text. It is a link, to open if wanted.
+  img: ({ src, alt }) => (
+    <a
+      className="text-brand underline-offset-2 hover:underline"
+      href={typeof src === 'string' ? src : undefined}
+      target="_blank"
+      rel="noreferrer"
+    >
+      Image: {alt || 'open'}
+    </a>
+  ),
   hr: () => <hr className="my-4 border-line" />,
   pre: (props) => (
     <pre

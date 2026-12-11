@@ -1,8 +1,8 @@
 import type { ReactNode } from 'react'
 import { NavLink, useLocation } from 'react-router'
 import Icon, { boltPath, folderPath, gearShapes, terminalPath } from './Icon'
-import InfoTip from './InfoTip'
 import Logo from './Logo'
+import PrivacyNotice from './PrivacyNotice'
 
 // "also": other routes that belong to the item (a project is inside Projects).
 const items: { to: string; label: string; icon: ReactNode; end?: boolean; also?: string }[] = [
@@ -60,16 +60,7 @@ export default function Sidebar() {
         </ul>
       </nav>
 
-      <div className="mt-auto hidden rounded-xl border border-line p-3 text-xs sm:block">
-        <p className="flex items-center gap-2 font-semibold">
-          <span className="size-2.5 rounded-full bg-emerald-400" aria-hidden="true" />
-          Local · Private
-          <InfoTip id="privacy-tip" text="Everything runs on this machine." />
-        </p>
-        <p className="mt-2 leading-relaxed" aria-describedby="privacy-tip">
-          None of your project data is stored outside your machine.
-        </p>
-      </div>
+      <PrivacyNotice />
     </aside>
   )
 }
