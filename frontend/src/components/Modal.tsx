@@ -1,4 +1,4 @@
-import { useRef, type ReactNode } from 'react'
+import { useEffect, useRef, type ReactNode } from 'react'
 import IconButton from './IconButton'
 import { GlassDialog, GlassDialogContent, GlassDialogTitle } from './liquid-glass/glass-dialog'
 
@@ -35,6 +35,19 @@ export default function Modal({
   children: ReactNode
 }) {
   const body = useRef<HTMLDivElement>(null)
+
+  // The glass of the buttons is drawn over the page at the spot it measured. Going to or from full
+  // screen moves them without the kit noticing (their size is the same), which leaves a ghost of
+  // the button where it was. A resize makes the kit measure again, once the pane has settled.
+  useEffect(() => {
+    const ask = () => window.dispatchEvent(new Event('resize'))
+    const frame = requestAnimationFrame(ask)
+    const later = setTimeout(ask, 250)
+    return () => {
+      cancelAnimationFrame(frame)
+      clearTimeout(later)
+    }
+  }, [fullscreen])
 
   // "!": the kit gives the pane a width and corners of its own, and these are the ones to use.
   const size = fullscreen
