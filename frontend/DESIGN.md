@@ -63,6 +63,9 @@ DOM) and takes it again whenever a box that contains it scrolls. Tinted glass do
   Code Review, Run Action and Request changes keep their name as tooltip and for screen readers,
   so the title and the actions keep one row. The main action of the screen keeps its words, and so
   does Run Action while something runs or waits for the user.
+- **A card that opens is one target, edge to edge**: its link's `::after` covers the card, and
+  only the ⋯ menu sits above that cover. Nothing else in the card is a button (the path in a
+  project card is text; it is copied from the project screen), and the `›` arrow opens it too.
 - **Esc closes only what has nothing to lose**: the plan, a task, the privacy note. Forms and the
   windows with a terminal close from their buttons.
 - **The terminal dock is resizable** from its top edge (drag, or focus it and use the arrows;

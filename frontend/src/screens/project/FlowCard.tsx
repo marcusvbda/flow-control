@@ -131,14 +131,17 @@ export default function FlowCard({
         </p>
       </div>
 
-      <div className="relative z-10 flex shrink-0 items-center gap-1">
-        <ActionMenu
-          label={`More options for ${flow.name}`}
-          items={[
-            { label: 'Edit', icon: <path d={pencilPath} />, onSelect: onEdit },
-            { label: 'Delete', icon: <path d={trashPath} />, onSelect: onDelete, danger: true },
-          ]}
-        />
+      {/* Only the menu is above the link's cover: the arrow beside it opens the flow too. */}
+      <div className="flex shrink-0 items-center gap-1">
+        <div className="relative z-10">
+          <ActionMenu
+            label={`More options for ${flow.name}`}
+            items={[
+              { label: 'Edit', icon: <path d={pencilPath} />, onSelect: onEdit },
+              { label: 'Delete', icon: <path d={trashPath} />, onSelect: onDelete, danger: true },
+            ]}
+          />
+        </div>
         <Icon className="size-4 text-muted transition-transform duration-150 group-hover:translate-x-0.5 group-hover:text-ink-2">
           <path d={chevronRightPath} />
         </Icon>

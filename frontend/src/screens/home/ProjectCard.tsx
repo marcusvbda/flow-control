@@ -50,9 +50,9 @@ export default function ProjectCard({
         {project.description && (
           <p className="truncate text-sm text-muted">{project.description}</p>
         )}
-        {/* Above the link's cover, so that its copy button can be pressed. */}
-        <div className="relative z-10 -ml-2 mt-1 flex max-w-full">
-          <PathChip path={project.path} label={`${project.name} project folder`} />
+        {/* Only the path: a click on it opens the project too (it is copied from the project). */}
+        <div className="mt-1 max-w-full">
+          <PathChip path={project.path} label={`${project.name} project folder`} copy={false} />
         </div>
       </div>
 
@@ -81,14 +81,17 @@ export default function ProjectCard({
         </div>
       )}
 
-      <div className="relative z-10 flex items-center gap-1">
-        <ActionMenu
-          label={`More options for ${project.name}`}
-          items={[
-            { label: 'Edit', icon: <path d={pencilPath} />, onSelect: onEdit },
-            { label: 'Delete', icon: <path d={trashPath} />, onSelect: onDelete, danger: true },
-          ]}
-        />
+      {/* Only the menu is above the link's cover: the arrow beside it opens the project too. */}
+      <div className="flex items-center gap-1">
+        <div className="relative z-10">
+          <ActionMenu
+            label={`More options for ${project.name}`}
+            items={[
+              { label: 'Edit', icon: <path d={pencilPath} />, onSelect: onEdit },
+              { label: 'Delete', icon: <path d={trashPath} />, onSelect: onDelete, danger: true },
+            ]}
+          />
+        </div>
         <Icon className="size-4 text-muted transition-transform duration-150 group-hover:translate-x-0.5 group-hover:text-ink-2">
           <path d={chevronRightPath} />
         </Icon>
