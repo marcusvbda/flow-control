@@ -25,11 +25,11 @@ export default function MarkdownEditor({
   ]
 
   return (
-    <div className="rounded-lg border border-muted/50 bg-canvas focus-within:border-brand">
+    <div className="overflow-hidden rounded-2xl bg-well ring-1 ring-line-strong transition-shadow focus-within:ring-2 focus-within:ring-brand/70">
       <div
         role="tablist"
         aria-label={`${label} editor`}
-        className="flex flex-wrap gap-1 border-b border-line p-1"
+        className="flex flex-wrap items-center gap-0.5 border-b border-line p-1.5"
       >
         {tabs.map((tab) => (
           <button
@@ -41,8 +41,8 @@ export default function MarkdownEditor({
             aria-selected={tab.selected}
             aria-controls={id}
             onClick={tab.select}
-            className={`cursor-pointer rounded-md px-3 py-1 text-sm transition focus-visible:outline-2 focus-visible:outline-brand ${
-              tab.selected ? 'bg-line font-medium' : 'text-muted hover:text-white'
+            className={`cursor-pointer rounded-full px-3 py-1 text-xs font-medium transition-colors focus-visible:outline-2 focus-visible:outline-brand ${
+              tab.selected ? 'bg-[#262a30] text-ink' : 'text-muted hover:text-ink'
             }`}
           >
             {tab.name}
@@ -53,7 +53,7 @@ export default function MarkdownEditor({
 
       <div id={id} role="tabpanel">
         {preview ? (
-          <div className="h-[clamp(6rem,calc(100dvh-24rem),14rem)] overflow-y-auto px-3 py-2">
+          <div className="scroll-minimal h-[clamp(6rem,calc(100dvh-24rem),14rem)] overflow-y-auto px-4 py-3 text-ink-2">
             {value.trim() ? (
               <Markdown className={previewClassName}>{value}</Markdown>
             ) : (
@@ -67,7 +67,8 @@ export default function MarkdownEditor({
             onChange={(event) => onChange(event.target.value)}
             placeholder={placeholder}
             spellCheck
-            className="block h-[clamp(6rem,calc(100dvh-24rem),14rem)] w-full resize-y bg-transparent px-3 py-2 font-mono text-sm leading-relaxed outline-none placeholder:text-muted/70"
+            // The sans face: what is written here is prose (what a flow is for, what to change).
+            className="scroll-minimal block h-[clamp(6rem,calc(100dvh-24rem),14rem)] w-full resize-y bg-transparent px-4 py-3 text-sm leading-relaxed text-ink outline-none placeholder:text-muted"
           />
         )}
       </div>

@@ -15,8 +15,10 @@ import { usePermissions } from './services/permissions'
 import Loading from './components/Loading'
 import BackendError from './components/BackendError'
 import { GlassToaster } from './components/liquid-glass/glass-toast'
+import { useDockHeight } from './hooks/useDockHeight'
 
 export default function App() {
+  const dockHeight = useDockHeight()
   const { isPending, isFetching, error, data, refetch } = useBootstrap()
   const permissions = usePermissions()
 
@@ -47,36 +49,43 @@ export default function App() {
   return (
     <>
       <div key={phase}>
-          {phase === 'loading' ? (
-            <Loading className="h-dvh" />
-          ) : phase === 'error' ? (
-            <BackendError
-              message={readError?.message ?? ''}
-              retrying={isFetching || permissions.isFetching}
-              onRetry={() => {
-                void refetch()
-                void permissions.refetch()
-              }}
-            />
-          ) : phase === 'permissions' ? (
-            <Permissions permissions={permissions.data ?? []} onContinue={() => setAsking(false)} />
-          ) : phase === 'onboarding' ? (
-            <Onboarding />
-          ) : (
-            <Routes>
-              <Route element={<Layout />}>
-                <Route index element={<Home />} />
-                <Route path="projects/:projectId" element={<Project />} />
-                <Route path="projects/:projectId/flows/:flowId" element={<Flow />} />
-                <Route path="projects/:projectId/flows/:flowId/review" element={<Review />} />
-                <Route path="actions" element={<Actions />} />
-                <Route path="providers" element={<Providers />} />
-                <Route path="settings" element={<Settings />} />
-              </Route>
-            </Routes>
-          )}
+        {phase === 'loading' ? (
+          <Loading className="h-dvh" />
+        ) : phase === 'error' ? (
+          <BackendError
+            message={readError?.message ?? ''}
+            retrying={isFetching || permissions.isFetching}
+            onRetry={() => {
+              void refetch()
+              void permissions.refetch()
+            }}
+          />
+        ) : phase === 'permissions' ? (
+          <Permissions permissions={permissions.data ?? []} onContinue={() => setAsking(false)} />
+        ) : phase === 'onboarding' ? (
+          <Onboarding />
+        ) : (
+          <Routes>
+            <Route element={<Layout />}>
+              <Route index element={<Home />} />
+              <Route path="projects/:projectId" element={<Project />} />
+              <Route path="projects/:projectId/flows/:flowId" element={<Flow />} />
+              <Route path="projects/:projectId/flows/:flowId/review" element={<Review />} />
+              <Route path="actions" element={<Actions />} />
+              <Route path="providers" element={<Providers />} />
+              <Route path="settings" element={<Settings />} />
+            </Route>
+          </Routes>
+        )}
       </div>
-      <GlassToaster aria-label="Notifications" />
+      {/* At the bottom, in the middle, above the terminals: at the top right a toast covered the
+          buttons of the top bar, the very ones the user had just pressed. */}
+      <GlassToaster
+        aria-label="Notifications"
+        side="bottom"
+        align="center"
+        offset={dockHeight + 16}
+      />
     </>
   )
 }

@@ -1,17 +1,19 @@
 export type Status = 'ok' | 'error' | 'pending'
-// A dot can also ask for the user.
-export type DotStatus = Status | 'attention'
+// A dot can also mark work in motion (the accent) or ask for the user.
+export type DotStatus = Status | 'running' | 'attention'
 
 const colors: Record<DotStatus, string> = {
   ok: 'bg-emerald-400',
   error: 'bg-red-400',
   pending: 'bg-muted/60',
+  running: 'bg-brand',
   attention: 'bg-amber-400 animate-breathe',
 }
 
 // A small coloured dot for a real state. Give it a "label" when there is no text beside it, for
 // screen readers. Only "attention" moves (a soft ring that breathes): it is the one state that is
-// waiting for the user. A check in progress is a still grey dot.
+// waiting for the user. A check in progress is a still grey dot; work in progress a
+// still teal one.
 export default function StatusDot({
   status,
   label,

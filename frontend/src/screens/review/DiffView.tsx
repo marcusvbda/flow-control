@@ -55,7 +55,7 @@ export default function DiffView({
             checked={file.reviewed}
             disabled={readOnly || saving}
             onChange={(event) => onReviewed(event.target.checked)}
-            className="size-4 cursor-pointer accent-emerald-500 disabled:cursor-default"
+            className="size-4 cursor-pointer disabled:cursor-default"
           />
           Viewed
         </label>

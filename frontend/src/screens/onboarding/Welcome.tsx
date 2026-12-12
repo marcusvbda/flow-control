@@ -1,25 +1,28 @@
+import type { CSSProperties } from 'react'
 import BrandName from '../../components/BrandName'
-import type { ReactNode } from 'react'
 import Button from '../../components/Button'
-import Icon, { folderPath, layersShapes } from '../../components/Icon'
+import Icon, { arrowRightPath, layersShapes } from '../../components/Icon'
 import StepLayout from './StepLayout'
 import { useWizard } from './wizard'
 
-const features: { title: string; text: string; icon: ReactNode }[] = [
+// What a flow is, in the order the user will live it: the app's real cycle, numbered in mono as
+// the waves of a plan are (DESIGN.md, identity).
+const cycle = [
   {
-    title: 'Organize your work',
-    text: 'Use workspaces to separate contexts and areas of focus.',
-    icon: <path d={folderPath} />,
+    title: 'Describe',
+    text: 'Write what you want built in a project: a bug, a feature, a refactor. That is a flow.',
   },
   {
-    title: 'Run your flows',
-    text: 'Create flows and execute tasks with a single click.',
-    icon: <path d="M7 4.5v15l12-7.5Z" />,
+    title: 'Plan',
+    text: 'Your AI reads the code and the project notes, and splits the work into waves of tasks.',
   },
   {
-    title: 'Keep everything in sync',
-    text: 'A simple and visual way to control your projects and tasks.',
-    icon: layersShapes,
+    title: 'Approve and run',
+    text: 'Nothing runs until you approve the plan. Each task runs in a terminal you can watch.',
+  },
+  {
+    title: 'Review',
+    text: 'Read every changed file before you mark the flow done, or ask for changes.',
   },
 ]
 
@@ -34,25 +37,35 @@ export default function Welcome() {
           Welcome to <BrandName />
         </>
       }
-      subtitle="Let's set up your environment in a few simple steps."
+      subtitle="Plan and run work on your code with the Claude Code or Codex you already use."
       footer={
         <Button onClick={next} className="ml-auto">
-          Get Started
+          Set up VibeFlow
           <Icon>
-            <path d="M5 12h14m-6-6 6 6-6 6" />
+            <path d={arrowRightPath} />
           </Icon>
         </Button>
       }
     >
-      <ul className="grid w-full max-w-sm gap-4 md:max-w-none md:grid-cols-3 md:gap-5">
-        {features.map((feature) => (
-          <li key={feature.title} className="rounded-xl border border-line bg-surface p-5 lg:p-6">
-            <Icon className="size-7 text-brand">{feature.icon}</Icon>
-            <h2 className="mt-3 font-semibold">{feature.title}</h2>
-            <p className="mt-2 text-sm leading-relaxed text-muted">{feature.text}</p>
+      <ol className="stagger grid w-full max-w-sm gap-3 md:max-w-none md:grid-cols-4">
+        {cycle.map((step, index) => (
+          <li
+            key={step.title}
+            style={{ '--i': index } as CSSProperties}
+            className="relative rounded-2xl border border-line bg-surface p-5"
+          >
+            <span className="font-mono text-xs font-medium text-brand-soft">
+              {String(index + 1).padStart(2, '0')}
+            </span>
+            <h2 className="mt-2 font-semibold text-ink">{step.title}</h2>
+            <p className="mt-1.5 text-sm leading-relaxed text-muted">{step.text}</p>
           </li>
         ))}
-      </ul>
+      </ol>
+      <p className="text-center text-sm text-muted">
+        Setting up takes a minute: a folder for VibeFlow's files, and the AI command of your
+        terminal.
+      </p>
     </StepLayout>
   )
 }

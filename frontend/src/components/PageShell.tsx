@@ -54,7 +54,7 @@ export default function PageShell({
         }`}
       >
         <div className={`mx-auto flex w-full ${measure} flex-wrap items-center gap-x-6 gap-y-3`}>
-          <div className="min-w-0 flex-1 basis-64">
+          <div className="min-w-0 flex-1 basis-56">
             {crumbs && <Breadcrumb items={crumbs} />}
             <h1
               title={title}
@@ -65,7 +65,7 @@ export default function PageShell({
             {subtitle && <div className="mt-1 truncate text-sm text-muted">{subtitle}</div>}
           </div>
           {control && (
-            <div className="order-last w-full sm:order-none sm:w-64 lg:w-72">{control}</div>
+            <div className="order-last w-full sm:order-none sm:w-56 lg:w-64 xl:w-72">{control}</div>
           )}
           {actions && (
             <div className="ml-auto flex max-w-full flex-wrap items-center justify-end gap-2">

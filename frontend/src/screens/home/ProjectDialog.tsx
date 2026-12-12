@@ -6,7 +6,7 @@ import type { SavedProject } from '../../services/bootstrap'
 import { useDirectoryPicker } from '../../services/directoryPicker'
 import { useSaveProject } from '../../services/projects'
 import { useToastStore } from '../../stores/toast'
-import { GlassInput } from '../../components/liquid-glass/glass-input'
+import TextField from '../../components/TextField'
 
 function ProjectForm({ project, onClose }: { project: SavedProject | null; onClose: () => void }) {
   const [name, setName] = useState(project?.name ?? '')
@@ -44,12 +44,12 @@ function ProjectForm({ project, onClose }: { project: SavedProject | null; onClo
   }
 
   return (
-    <form onSubmit={submit} aria-describedby={errorId} className="mt-5 flex flex-col gap-4">
+    <form onSubmit={submit} aria-describedby={errorId} className="flex flex-col gap-4">
       <div className="flex flex-col gap-2">
         <label htmlFor={nameId} className="text-sm font-medium">
           Project name
         </label>
-        <GlassInput
+        <TextField
           id={nameId}
           type="text"
           value={name}
@@ -68,7 +68,7 @@ function ProjectForm({ project, onClose }: { project: SavedProject | null; onClo
         <label htmlFor={descriptionId} className="text-sm font-medium">
           Description <span className="font-normal text-muted">(optional)</span>
         </label>
-        <GlassInput
+        <TextField
           id={descriptionId}
           type="text"
           value={description}
@@ -84,7 +84,7 @@ function ProjectForm({ project, onClose }: { project: SavedProject | null; onClo
           Project folder
         </label>
         <div className="flex gap-3">
-          <GlassInput
+          <TextField
             id={pathId}
             type="text"
             value={path}
@@ -120,7 +120,7 @@ function ProjectForm({ project, onClose }: { project: SavedProject | null; onClo
         )}
       </div>
 
-      <p id={errorId} role="alert" className="min-h-5 text-sm text-red-400">
+      <p id={errorId} role="alert" className="text-sm text-red-300 empty:hidden">
         {error}
       </p>
 

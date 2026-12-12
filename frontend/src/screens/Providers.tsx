@@ -166,7 +166,7 @@ export default function Providers() {
         open={deleting !== null}
         title={`Delete ${deleting?.name ?? 'provider'}?`}
         description="The provider is removed from VibeFlow. The alias itself stays in your terminal, only VibeFlow stops using it."
-        confirmLabel="Yes, delete"
+        confirmLabel="Delete Provider"
         pendingLabel="Deleting..."
         pending={save.isPending}
         error={save.isError ? 'Could not delete the provider. Please try again.' : undefined}

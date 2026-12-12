@@ -13,7 +13,7 @@ export default function InfoTip({ text, id }: { text: string; id: string }) {
       <span
         id={id}
         role="tooltip"
-        className="pointer-events-none absolute bottom-full left-1/2 z-20 mb-2 hidden w-56 -translate-x-1/2 rounded-md border border-line bg-canvas px-3 py-2 text-xs leading-relaxed font-normal text-white shadow-lg shadow-black/40 group-hover:block"
+        className="pointer-events-none absolute bottom-full left-1/2 z-20 mb-2 hidden w-56 -translate-x-1/2 rounded-lg border border-line-strong bg-raised px-3 py-2 text-xs leading-relaxed font-normal text-ink-2 shadow-lg shadow-black/40 group-hover:block"
       >
         {text}
       </span>

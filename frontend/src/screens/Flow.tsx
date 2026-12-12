@@ -179,6 +179,17 @@ function FlowView({ project, flow }: { project: SavedProject; flow: Flow }) {
   // Whether the provider of the task is waiting for the user.
   const waitingOf = (taskId: string) => runningRun(taskId)?.waiting ?? false
 
+  // A wave with a task at work opens by itself (when the screen opens, or when the run starts):
+  // what is running, and above all what waits for the user, is never hidden in a closed wave.
+  const activeWaves = waves
+    .filter((wave) => wave.tasks.some((task) => runningRun(task.id)))
+    .map((wave) => wave.id)
+    .join('\n')
+  useEffect(() => {
+    if (!activeWaves) return
+    setOpenIds((current) => new Set([...current, ...activeWaves.split('\n')]))
+  }, [activeWaves])
+
   // What the runs are doing to each task.
   function runOf(taskId: string): TaskRun {
     if (runningRun(taskId)) return 'running'
@@ -381,7 +392,7 @@ function FlowView({ project, flow }: { project: SavedProject; flow: Flow }) {
         {working.length === 0 ? (
           <NoProvider hasProviders={providers.length > 0} />
         ) : (
-          <div className="flex min-w-0 flex-wrap items-center justify-between gap-3">
+          <div className="flex min-w-0 flex-wrap items-end justify-between gap-3">
             <RunSettings
               providers={working}
               choice={taskRunChoice.choice}
@@ -429,15 +440,17 @@ function FlowView({ project, flow }: { project: SavedProject; flow: Flow }) {
               onClick={() => navigate(reviewPath)}
               title={
                 unviewed > 0
-                  ? `${unviewed} ${unviewed === 1 ? 'file' : 'files'} not viewed yet`
-                  : undefined
+                  ? `Code Review: ${unviewed} ${unviewed === 1 ? 'file' : 'files'} not viewed yet`
+                  : 'Code Review'
               }
-              className="relative"
+              // Below xl the bar's secondary tools show their icon only (the name is the tooltip
+              // and is read out), so the title and the actions keep one row.
+              className={`relative ${unviewed > 0 ? 'max-xl:px-3!' : 'max-xl:w-10 max-xl:px-0!'}`}
             >
               <Icon className="size-4">
                 <path d={codePath} />
               </Icon>
-              Code Review
+              <span className="max-xl:sr-only">Code Review</span>
               {unviewed > 0 && (
                 <>
                   <span
@@ -476,7 +489,7 @@ function FlowView({ project, flow }: { project: SavedProject; flow: Flow }) {
       toolbar={
         <div className="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-3">
           {checking ? (
-            <Loading className="h-12 w-40" classSpinner="size-5" />
+            <Loading className="h-10 w-40" classSpinner="size-5" />
           ) : working.length === 0 ? (
             <NoProvider hasProviders={providers.length > 0} />
           ) : (
@@ -491,11 +504,10 @@ function FlowView({ project, flow }: { project: SavedProject; flow: Flow }) {
           )}
           {waves.length > 0 && percent < 100 && (
             <div className="ml-auto flex min-w-0 items-center gap-4">
-              <ProgressBar value={percent} className="hidden w-44 md:flex" />
+              <ProgressBar value={percent} className="hidden w-44 xl:flex" />
               {allRun ? (
                 <Button
                   variant="glass"
-                  size="lg"
                   onClick={() => setStoppingId(allRun.id)}
                   disabled={stopRun.isPending || finishRun.isPending}
                 >
@@ -505,7 +517,6 @@ function FlowView({ project, flow }: { project: SavedProject; flow: Flow }) {
               ) : (
                 percent < 100 && (
                   <Button
-                    size="lg"
                     onClick={askAll}
                     disabled={
                       runBlockedBy !== undefined || leftToRun.length === 0 || startRun.isPending

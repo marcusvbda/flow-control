@@ -1,4 +1,4 @@
-import { useEffect, useRef, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import IconButton from './IconButton'
 import { GlassDialog, GlassDialogContent, GlassDialogTitle } from './liquid-glass/glass-dialog'
 
@@ -11,8 +11,9 @@ export const PANE = { tint: 0.92, blur: 28, dim: 0.6 } as const
 
 // A window on top of the screen: a pane of glass that rises over the page, which dims and waits.
 // Only its buttons close it, so that nothing is lost by accident (not Esc, and not a click
-// outside). The content only exists while it is open, so that a form starts empty each time.
-// While "pending" it cannot be closed.
+// outside). A window that is only read ("closeOnEscape": a plan, a task) also closes with Esc,
+// as there is nothing in it to lose. The content only exists while it is open, so that a form
+// starts empty each time. While "pending" it cannot be closed.
 export default function Modal({
   open,
   title,
@@ -20,6 +21,7 @@ export default function Modal({
   wide = false,
   extraWide = false,
   fullscreen = false,
+  closeOnEscape = false,
   actions,
   onClose,
   children,
@@ -33,12 +35,63 @@ export default function Modal({
   extraWide?: boolean
   // Takes the whole window, whatever its width.
   fullscreen?: boolean
+  // Esc closes it too: only for a window with nothing to fill in.
+  closeOnEscape?: boolean
   // Buttons of the title bar, before "Close".
   actions?: ReactNode
   onClose: () => void
   children: ReactNode
 }) {
   const body = useRef<HTMLDivElement>(null)
+  // Whether the content is taller than the window. Measured from the content itself: the glass of
+  // the buttons draws its glow past their edge, and the browser counts that as overflow, which
+  // showed a scrollbar on forms that fit.
+  const [scrolls, setScrolls] = useState(false)
+
+  useEffect(() => {
+    const box = body.current
+    if (!open || !box) return
+    const measure = () => {
+      const bottom = Math.max(
+        0,
+        ...[...box.children].map((child) => {
+          const element = child as HTMLElement
+          return element.offsetTop + element.offsetHeight
+        }),
+      )
+      setScrolls(bottom > box.clientHeight + 1)
+    }
+    const sizes = new ResizeObserver(measure)
+    sizes.observe(box)
+    for (const child of box.children) sizes.observe(child)
+    const changes = new MutationObserver(() => {
+      for (const child of box.children) sizes.observe(child)
+      measure()
+    })
+    changes.observe(box, { childList: true })
+    measure()
+    return () => {
+      sizes.disconnect()
+      changes.disconnect()
+    }
+  }, [open])
+
+  useEffect(() => {
+    if (!open || !closeOnEscape || pending) return
+    const onKey = (event: KeyboardEvent) => {
+      // Only when the focus is in this window, and no list or menu of it is open: Esc closes
+      // that list, or a question asked over this window, and not this. (The kit marks every Esc
+      // in a dialog as handled, so "defaultPrevented" cannot tell.)
+      const pane = body.current?.closest('[role="dialog"]')
+      if (event.key !== 'Escape' || !pane) return
+      if (!(event.target instanceof Node) || !pane.contains(event.target)) return
+      const lists = document.querySelectorAll('[role="listbox"], [role="menu"]')
+      if ([...lists].some((list) => list.getClientRects().length > 0)) return
+      onClose()
+    }
+    document.addEventListener('keydown', onKey)
+    return () => document.removeEventListener('keydown', onKey)
+  }, [open, closeOnEscape, pending, onClose])
 
   // The glass of the buttons is drawn over the page at the spot it measured. Going to or from full
   // screen moves them without the kit noticing (their size is the same), which leaves a ghost of
@@ -88,9 +141,7 @@ export default function Modal({
             is the one that scrolls. */}
         <div
           ref={body}
-          // pb-4 and -mb-3: room for the glow that the glass of the last buttons draws below them,
-          // which would otherwise count as overflow and show a scrollbar on a form that fits.
-          className={`scroll-minimal relative -mx-2 -mb-3 flex min-h-0 flex-col overflow-x-hidden overflow-y-auto overscroll-contain px-2 pb-4 ${fullscreen ? 'flex-1' : ''}`}
+          className={`scroll-minimal relative -mx-2 -mb-2 flex min-h-0 flex-col overflow-x-hidden overscroll-contain px-2 pb-3 ${scrolls ? 'overflow-y-auto' : 'overflow-y-hidden'} ${fullscreen ? 'flex-1' : ''}`}
         >
           {open && children}
         </div>

@@ -113,11 +113,18 @@ function ReviewView({ project, flow }: { project: SavedProject; flow: Flow }) {
       actions={
         <>
           <TerminalButton projectId={project.id} />
-          <Button variant="glass" onClick={() => requestChange()} aria-haspopup="dialog">
+          <Button
+            variant="glass"
+            onClick={() => requestChange()}
+            aria-haspopup="dialog"
+            title="Request changes"
+            // Icon only below xl, so that the main action keeps its words and the bar one row.
+            className="max-xl:w-10 max-xl:px-0!"
+          >
             <Icon className="size-4">
               <path d={messagePath} />
             </Icon>
-            Request changes
+            <span className="max-xl:sr-only">Request changes</span>
             {drafts > 0 && (
               <span className="rounded-full bg-white/12 px-1.5 text-[0.65rem] leading-4 tabular-nums">
                 {drafts}
@@ -190,9 +197,9 @@ function ReviewView({ project, flow }: { project: SavedProject; flow: Flow }) {
       ) : (
         file && (
           <div className="@container min-w-0">
-            <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] items-start gap-4 @4xl:grid-cols-[20rem_minmax(0,1fr)]">
+            <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] items-start gap-4 @3xl:grid-cols-[18rem_minmax(0,1fr)] @4xl:grid-cols-[20rem_minmax(0,1fr)]">
               {/* Beside the diff, the list stays in view while a long file scrolls. */}
-              <div className="flex min-w-0 flex-col @4xl:sticky @4xl:top-2 @4xl:max-h-[calc(100dvh-10rem-var(--dock-height,0px))]">
+              <div className="flex min-w-0 flex-col @3xl:sticky @3xl:top-2 @3xl:max-h-[calc(100dvh-10rem-var(--dock-height,0px))]">
                 <FileTree
                   files={files}
                   selected={file.path}

@@ -100,7 +100,7 @@ export default function ChangeRequests({
   return (
     <>
       <Modal open={open} extraWide title="Request changes" onClose={onClose}>
-        <div className="mt-4 flex min-w-0 flex-col gap-4">
+        <div className="flex min-w-0 flex-col gap-4">
           {drafts.length > 0 && (
             <ul aria-label="Change requests" className="flex flex-col gap-2">
               {drafts.map((draft, index) => (
@@ -169,7 +169,7 @@ export default function ChangeRequests({
                               : form.files.filter((item) => item !== file),
                           })
                         }
-                        className="mt-0.5 size-4 shrink-0 accent-brand"
+                        className="mt-0.5 size-4 shrink-0"
                       />
                       <span className="min-w-0 font-mono wrap-anywhere">{file}</span>
                     </label>
@@ -199,7 +199,7 @@ export default function ChangeRequests({
                 type="checkbox"
                 checked={validation}
                 onChange={(event) => setValidation(event.target.checked)}
-                className="size-4 accent-brand"
+                className="size-4"
               />
               Validate the changes at the end
             </label>

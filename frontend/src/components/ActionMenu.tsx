@@ -37,7 +37,8 @@ export default function ActionMenu({
       >
         <Icon>{ellipsisShapes}</Icon>
       </GlassMenuTrigger>
-      <GlassMenuContent align="end">
+      {/* The app's text size (the kit's menus are 15px, a size above every other label here). */}
+      <GlassMenuContent align="end" className="min-w-40! text-sm!">
         {items.map((item) => (
           <GlassMenuItem key={item.label} destructive={item.danger} onSelect={item.onSelect}>
             <Icon className="size-4">{item.icon}</Icon>

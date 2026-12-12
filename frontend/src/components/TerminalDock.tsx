@@ -1,4 +1,10 @@
-import { useEffect, useRef, useState, type KeyboardEvent } from 'react'
+import {
+  useEffect,
+  useRef,
+  useState,
+  type KeyboardEvent,
+  type PointerEvent as ReactPointerEvent,
+} from 'react'
 import { useBootstrap } from '../services/bootstrap'
 import {
   SHELL_TITLE_LENGTH,
@@ -13,7 +19,21 @@ import ConfirmDialog from './ConfirmDialog'
 import Icon, { chevronDownPath, pencilPath, plusPath, terminalPath } from './Icon'
 import TerminalView from './TerminalView'
 
-const PANEL_HEIGHT = 'min(18rem, 40dvh)'
+// The height of the terminals until the user drags the dock's edge: about a quarter of a low
+// window, never more than 16rem. What the user chose is kept, and never covers more than 70% of
+// the window.
+const DEFAULT_HEIGHT = 'min(16rem, 28dvh)'
+const MIN_HEIGHT = 120
+const MAX_SHARE = 0.7
+const HEIGHT_KEY = 'vibeflow-dock-height'
+const STEP = 24
+
+function savedHeight() {
+  const value = Number(localStorage.getItem(HEIGHT_KEY))
+  return Number.isFinite(value) && value >= MIN_HEIGHT ? value : null
+}
+const clampHeight = (value: number) =>
+  Math.round(Math.min(Math.max(value, MIN_HEIGHT), window.innerHeight * MAX_SHARE))
 const closePath = 'M6 6l12 12M18 6 6 18'
 
 const iconButton =
@@ -31,6 +51,10 @@ export default function TerminalDock() {
   const [renamingId, setRenamingId] = useState<string | null>(null)
   const [closing, setClosing] = useState<Shell | null>(null)
   const dock = useRef<HTMLElement>(null)
+  const panel = useRef<HTMLDivElement>(null)
+  // px chosen by the user, or null for the default.
+  const [chosen, setChosen] = useState<number | null>(savedHeight)
+  const [dragging, setDragging] = useState(false)
   const tabs = useRef(new Map<string, HTMLButtonElement>())
 
   const active = shells.find((shell) => shell.id === activeId) ?? shells.at(-1)
@@ -58,6 +82,54 @@ export default function TerminalDock() {
   }, [activeTab])
 
   if (!active) return null
+
+  const panelHeight = chosen ? `min(${chosen}px, ${MAX_SHARE * 100}dvh)` : DEFAULT_HEIGHT
+
+  function choose(value: number | null) {
+    setChosen(value)
+    if (value === null) localStorage.removeItem(HEIGHT_KEY)
+    else localStorage.setItem(HEIGHT_KEY, String(value))
+  }
+
+  // Dragging the top edge of the dock: up makes the terminals taller.
+  function startResize(event: ReactPointerEvent<HTMLDivElement>) {
+    if (event.button !== 0 || !panel.current) return
+    event.preventDefault()
+    const handle = event.currentTarget
+    handle.setPointerCapture(event.pointerId)
+    const startY = event.clientY
+    const startHeight = panel.current.offsetHeight
+    setDragging(true)
+    // No text of the page is selected on the way, and the cursor stays the resize one.
+    const body = document.body.style
+    body.userSelect = 'none'
+    body.cursor = 'row-resize'
+    const move = (next: PointerEvent) => choose(clampHeight(startHeight + startY - next.clientY))
+    const end = () => {
+      setDragging(false)
+      body.userSelect = ''
+      body.cursor = ''
+      handle.removeEventListener('pointermove', move)
+      handle.removeEventListener('pointerup', end)
+      handle.removeEventListener('pointercancel', end)
+    }
+    handle.addEventListener('pointermove', move)
+    handle.addEventListener('pointerup', end)
+    handle.addEventListener('pointercancel', end)
+  }
+
+  function onResizeKey(event: KeyboardEvent) {
+    const current = panel.current?.offsetHeight ?? MIN_HEIGHT
+    const moves: Record<string, number> = {
+      ArrowUp: current + STEP,
+      ArrowDown: current - STEP,
+      Home: MIN_HEIGHT,
+      End: window.innerHeight * MAX_SHARE,
+    }
+    if (!(event.key in moves)) return
+    event.preventDefault()
+    choose(clampHeight(moves[event.key]))
+  }
 
   // What a terminal was opened for, to say it where the name of the tab may not.
   function origin(shell: Shell) {
@@ -111,8 +183,29 @@ export default function TerminalDock() {
     <section
       ref={dock}
       aria-label="Terminals"
-      className="shrink-0 animate-rise border-t border-line-strong bg-[#101215]"
+      className="relative shrink-0 animate-rise border-t border-line-strong bg-[#101215]"
     >
+      {/* The top edge resizes the terminals: drag it, or focus it and use the arrows.
+          A double click goes back to the default height. */}
+      {!collapsed && (
+        <div
+          role="separator"
+          aria-orientation="horizontal"
+          aria-label="Resize the terminals"
+          aria-valuemin={MIN_HEIGHT}
+          aria-valuenow={panel.current?.offsetHeight}
+          tabIndex={0}
+          title="Drag to resize. Double-click for the default height."
+          onPointerDown={startResize}
+          onDoubleClick={() => choose(null)}
+          onKeyDown={onResizeKey}
+          className="group absolute inset-x-0 -top-1.5 z-10 h-3 cursor-row-resize touch-none outline-none"
+        >
+          <span
+            className={`absolute inset-x-0 top-1/2 h-0.5 -translate-y-1/2 bg-brand transition-opacity duration-150 ${dragging ? 'opacity-100' : 'opacity-0 group-hover:opacity-60 group-focus-visible:opacity-100'}`}
+          />
+        </div>
+      )}
       {/* On a narrow screen the tabs get a line of their own, below the buttons. */}
       <div className="flex items-start gap-2 px-3 py-1.5 max-sm:flex-wrap">
         <Icon className="mt-1.5 size-5 text-muted max-sm:hidden">
@@ -228,12 +321,14 @@ export default function TerminalDock() {
       </div>
       {/* Every terminal keeps its size while it is not shown, so it is not refitted. */}
       <div
-        style={{ height: collapsed ? 0 : PANEL_HEIGHT }}
-        // The panel slides shut and open instead of jumping (the terminals keep their size).
-        className="overflow-hidden bg-well transition-[height] duration-260 ease-out-soft motion-reduce:transition-none"
+        ref={panel}
+        style={{ height: collapsed ? 0 : panelHeight }}
+        // The panel slides shut and open instead of jumping (the terminals keep their size). While
+        // its edge is dragged it follows the pointer, with no delay.
+        className={`overflow-hidden bg-well ease-out-soft motion-reduce:transition-none ${dragging ? '' : 'transition-[height] duration-260'}`}
         inert={collapsed}
       >
-        <div style={{ height: PANEL_HEIGHT }} className="relative">
+        <div style={{ height: panelHeight }} className="relative">
           {shells.map((shell) => (
             <div
               key={shell.id}

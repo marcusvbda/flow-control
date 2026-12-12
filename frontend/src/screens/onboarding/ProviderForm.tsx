@@ -5,7 +5,7 @@ import type { ProviderIconId } from '../../components/providerIcons'
 import IconPicker from '../../components/IconPicker'
 import InfoTip from '../../components/InfoTip'
 import { isAliasTaken, providerFormSchema, type Provider } from './schemas'
-import { GlassInput } from '../../components/liquid-glass/glass-input'
+import TextField from '../../components/TextField'
 
 interface Draft {
   name: string
@@ -71,7 +71,7 @@ export default function ProviderForm({
     <form
       onSubmit={submit}
       aria-describedby={errorId}
-      className="rounded-xl border border-line bg-surface p-4"
+      className="rounded-2xl border border-line bg-surface p-4"
     >
       <div
         className={`grid gap-4 sm:items-end ${
@@ -89,7 +89,7 @@ export default function ProviderForm({
           <label htmlFor={nameId} className="text-sm font-medium">
             Provider name
           </label>
-          <GlassInput
+          <TextField
             id={nameId}
             type="text"
             value={draft.name}
@@ -109,7 +109,7 @@ export default function ProviderForm({
               text="The command VibeFlow runs in the terminal to start this provider, such as claude-work."
             />
           </div>
-          <GlassInput
+          <TextField
             id={aliasId}
             aria-describedby={aliasTipId}
             type="text"
@@ -131,7 +131,7 @@ export default function ProviderForm({
 
       {editing && <div className="mt-4 flex justify-end">{actions}</div>}
 
-      <p id={errorId} role="alert" className="mt-2 min-h-5 text-sm text-red-400">
+      <p id={errorId} role="alert" className="mt-2 text-sm text-red-300 empty:hidden">
         {error}
       </p>
     </form>

@@ -9,7 +9,7 @@ import type { SavedProvider } from '../../services/bootstrap'
 import { useSaveProviders } from '../../services/providers'
 import { useToastStore } from '../../stores/toast'
 import { isAliasTaken, providerFormSchema } from '../onboarding/schemas'
-import { GlassInput } from '../../components/liquid-glass/glass-input'
+import TextField from '../../components/TextField'
 
 interface Draft {
   name: string
@@ -67,7 +67,7 @@ function ProviderForm({
   }
 
   return (
-    <form onSubmit={submit} aria-describedby={errorId} className="mt-5 flex flex-col gap-4">
+    <form onSubmit={submit} aria-describedby={errorId} className="flex flex-col gap-4">
       <div className="grid grid-cols-[minmax(0,1fr)] gap-4">
         <div className="flex flex-col gap-2">
           <span className="text-sm font-medium">Tool</span>
@@ -77,7 +77,7 @@ function ProviderForm({
           <label htmlFor={nameId} className="text-sm font-medium">
             Provider name
           </label>
-          <GlassInput
+          <TextField
             id={nameId}
             type="text"
             value={draft.name}
@@ -98,7 +98,7 @@ function ProviderForm({
             text="The command VibeFlow runs in the terminal to start this provider, such as claude-work."
           />
         </div>
-        <GlassInput
+        <TextField
           id={aliasId}
           aria-describedby={aliasTipId}
           type="text"
@@ -115,7 +115,7 @@ function ProviderForm({
         />
       </div>
 
-      <p id={errorId} role="alert" className="min-h-5 text-sm text-red-400">
+      <p id={errorId} role="alert" className="text-sm text-red-300 empty:hidden">
         {error}
       </p>
 

@@ -131,11 +131,11 @@ export const warningShapes = (
 
 export const circleShapes = <circle cx="12" cy="12" r="9" />
 
-// Circle with a part that is drawn: something in progress.
+// A circle half filled: started, not finished. (An open arc read as a loading spinner.)
 export const progressCircleShapes = (
   <>
-    <circle cx="12" cy="12" r="9" opacity="0.35" />
-    <path d="M12 3a9 9 0 0 1 9 9" />
+    <circle cx="12" cy="12" r="9" />
+    <path d="M12 7a5 5 0 0 1 0 10Z" fill="currentColor" stroke="none" />
   </>
 )
 

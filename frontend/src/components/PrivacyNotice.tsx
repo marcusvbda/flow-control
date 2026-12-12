@@ -51,7 +51,13 @@ export default function PrivacyNotice() {
         <span className="sr-only sm:not-sr-only">Local and private</span>
       </button>
 
-      <Modal open={open} title="Safe to use on your code" wide onClose={() => setOpen(false)}>
+      <Modal
+        open={open}
+        title="Safe to use on your code"
+        wide
+        closeOnEscape
+        onClose={() => setOpen(false)}
+      >
         <p className="leading-relaxed text-ink-2">
           Using VibeFlow is like using Claude Code or Codex yourself in a terminal. It only
           organizes the work: plans, tasks, runs and code review.

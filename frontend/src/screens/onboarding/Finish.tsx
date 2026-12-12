@@ -2,7 +2,8 @@ import { useMutation, useQueryClient } from '@tanstack/react-query'
 import type { ReactNode } from 'react'
 import { useNavigate } from 'react-router'
 import Button from '../../components/Button'
-import Icon, { folderPath, layersShapes } from '../../components/Icon'
+import Icon from '../../components/Icon'
+import ProviderIcon from '../../components/ProviderIcon'
 import Loading from '../../components/Loading'
 import { apiJson } from '../../services/backend'
 import { bootstrapKey } from '../../services/bootstrap'
@@ -10,14 +11,11 @@ import { useToastStore } from '../../stores/toast'
 import StepLayout from './StepLayout'
 import { useWizard } from './wizard'
 
-const chipClass = 'rounded-md border border-brand/40 bg-brand/15 px-2.5 py-1 font-mono text-brand-soft'
-
-function Row({ icon, label, children }: { icon: ReactNode; label: string; children: ReactNode }) {
+function Row({ label, children }: { label: string; children: ReactNode }) {
   return (
-    <div className="grid grid-cols-[auto_1fr] items-center gap-x-4 gap-y-2 border-t border-line py-4 first:border-t-0 sm:grid-cols-[auto_9rem_1fr]">
-      <Icon className="size-6 text-brand">{icon}</Icon>
-      <h3 className="font-semibold">{label}</h3>
-      <div className="col-span-2 sm:col-span-1">{children}</div>
+    <div className="grid items-center gap-x-6 gap-y-2 px-5 py-4 sm:grid-cols-[8rem_1fr]">
+      <h3 className="text-sm font-medium text-muted">{label}</h3>
+      <div className="min-w-0">{children}</div>
     </div>
   )
 }
@@ -52,12 +50,8 @@ export default function Finish() {
   return (
     <StepLayout
       icon={<path d="m5 12 5 5 9-10" />}
-      title={
-        <>
-          You're <span className="text-brand">all set!</span>
-        </>
-      }
-      subtitle="Your VibeFlow environment is ready to use."
+      title="Ready to go"
+      subtitle="Check what VibeFlow will use. You can change the providers later, in AI Providers."
       footer={
         <>
           <Button variant="secondary" onClick={back} disabled={save.isPending}>
@@ -71,13 +65,7 @@ export default function Finish() {
             disabled={save.isPending}
             aria-busy={save.isPending}
           >
-            {save.isPending ? (
-              <Loading onBrand classSpinner="size-5" />
-            ) : (
-              <Icon>
-                <path d="M4.5 16.5c-1.5 1.3-2 5-2 5s3.7-.5 5-2c.7-.8.7-2.1-.1-2.9a2.2 2.2 0 0 0-2.9-.1ZM12 15l-3-3a22 22 0 0 1 2-3.9A12.9 12.9 0 0 1 22 2c0 2.7-.8 7.5-6 11a22.4 22.4 0 0 1-4 2ZM9 12H4s.6-3 2-4c1.6-1.1 5 0 5 0M12 15v5s3-.6 4-2c1.1-1.6 0-5 0-5" />
-              </Icon>
-            )}
+            {save.isPending && <Loading onBrand classSpinner="size-4" />}
             {save.isPending ? 'Saving...' : 'Open VibeFlow'}
             {!save.isPending && (
               <Icon>
@@ -88,31 +76,27 @@ export default function Finish() {
         </>
       }
     >
-      <section className="w-full max-w-3xl rounded-xl border border-brand/40 bg-surface px-6 pt-5 pb-2">
-        <h2 className="flex items-center gap-3 text-lg font-semibold">
-          <Icon className="size-6 text-brand">{layersShapes}</Icon>
-          Setup summary
-        </h2>
-
-        <div className="mt-2">
-          <Row icon={<path d={folderPath} />} label="Workspace">
-            <code className="inline-block max-w-full rounded-md border border-muted/50 px-2.5 py-1 font-mono text-sm break-all">
-              {data.workspaceDir}
-            </code>
-          </Row>
-          <Row icon={<path d="m4 7 5 5-5 5M12 18h8" />} label="AI Providers">
-            <ul className="flex flex-wrap gap-3">
-              {data.providers.map((provider) => (
-                <li key={provider.id}>
-                  <code className={chipClass}>{provider.alias}</code>
-                </li>
-              ))}
-            </ul>
-          </Row>
-        </div>
+      <section className="w-full max-w-2xl divide-y divide-line rounded-2xl border border-line bg-surface">
+        <Row label="Workspace">
+          <code className="block font-mono text-sm break-all text-ink-2">{data.workspaceDir}</code>
+        </Row>
+        <Row label="AI providers">
+          <ul className="flex flex-wrap gap-2">
+            {data.providers.map((provider) => (
+              <li
+                key={provider.id}
+                className="flex items-center gap-2 rounded-full bg-well py-1 pr-3 pl-1.5 text-sm ring-1 ring-line"
+              >
+                <ProviderIcon icon={provider.icon} className="size-4" />
+                <span className="text-ink">{provider.name}</span>
+                <code className="font-mono text-xs text-muted">{provider.alias}</code>
+              </li>
+            ))}
+          </ul>
+        </Row>
       </section>
 
-      <p role="alert" className="min-h-5 text-sm text-red-400">
+      <p role="alert" className="text-sm text-red-300 empty:hidden">
         {save.isError && 'Could not save your settings. Please try again.'}
       </p>
     </StepLayout>

@@ -38,12 +38,35 @@ Measured, not guessed: clear glass paints a picture of the page behind it (a Can
 DOM) and takes it again whenever a box that contains it scrolls. Tinted glass does neither.
 
 - **Clear glass only in the fixed chrome**: the top bar of each screen (outside the scrolling
-  area), the sidebar's travelling lens, and the kit's popups (menus, selects), dialogs and toasts.
+  area), the sidebar's travelling lens (also on the Open / Completed and Terminal / Details
+  switches), the ⋯ menus, dialogs and toasts.
+- **Selects are solid** (`components/Select.tsx`, same UI SDK behaviour as the kit's): the kit's
+  GlassSelect is clear glass only, and its list showed the page through it with nothing behind
+  the options; inside a dialog its button bent the page behind the dialog.
+- **Text fields are tinted glass** (`components/TextField.tsx`) for the same reason, with no
+  clear-button droplet in forms. Search fields keep clear glass and the droplet.
+- **Toasts sit at the bottom centre, above the terminal dock**: at the top right they covered
+  the top bar's buttons that the user had just pressed.
 - **Inside scrolling content, buttons are tinted glass** (`primary` teal, `secondary` graphite):
   they keep the swell and press of the kit and cost no snapshot.
 - **Dense row tools are plain** (copy, row icons, dock tabs): glass on 30 small buttons is noise.
 - **Dialog panes are near-opaque glass** (tint 0.92, frost 28 px, dim 0.6): the page behind must
   never read through the text.
+
+## Controls
+
+- **Checkboxes are drawn, not glass** (`index.css`, base layer): a 16 px box on `well` that fills
+  teal with a carbon check, also for the "some of them" state. They sit in dense rows (the review's
+  file tree) and in read-only plans, where a glass cap per row would be noise. The steps of a task
+  use the same box.
+- **Secondary tools of the top bar are icon-only below xl** (1280 px, the window's default width):
+  Code Review, Run Action and Request changes keep their name as tooltip and for screen readers,
+  so the title and the actions keep one row. The main action of the screen keeps its words, and so
+  does Run Action while something runs or waits for the user.
+- **Esc closes only what has nothing to lose**: the plan, a task, the privacy note. Forms and the
+  windows with a terminal close from their buttons.
+- **The terminal dock is resizable** from its top edge (drag, or focus it and use the arrows;
+  double-click goes back to the default `min(16rem, 28dvh)`), and remembers the height.
 
 ## Shape, depth, type
 

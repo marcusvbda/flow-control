@@ -106,11 +106,14 @@ export default function FlowCard({
               Stopped with an error
             </Pill>
           )}
-          <PlanStatus
-            flow={flow}
-            planning={runs.some((run) => run.kind === 'plan')}
-            running={runs.some((run) => run.kind !== 'plan' && run.kind !== 'action')}
-          />
+          {/* While a provider waits for the user, "Needs you" says it all. */}
+          {!runs.some((run) => run.waiting) && (
+            <PlanStatus
+              flow={flow}
+              planning={runs.some((run) => run.kind === 'plan')}
+              running={runs.some((run) => run.kind !== 'plan' && run.kind !== 'action')}
+            />
+          )}
         </div>
         {description && <p className="mt-0.5 truncate text-sm text-ink-2">{description}</p>}
         <p className="mt-1 flex flex-wrap gap-x-3 text-xs text-muted tabular-nums">

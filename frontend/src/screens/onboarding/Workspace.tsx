@@ -4,7 +4,7 @@ import Icon, { folderPath } from '../../components/Icon'
 import { useDirectoryPicker } from '../../services/directoryPicker'
 import StepLayout from './StepLayout'
 import { useWizard } from './wizard'
-import { GlassInput } from '../../components/liquid-glass/glass-input'
+import TextField from '../../components/TextField'
 
 const filePath = 'M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8Zm0 0v5h5'
 
@@ -14,19 +14,20 @@ interface TreeItem {
   children?: TreeItem[]
 }
 
-// Example of what is created inside the workspace.
+// What the app really writes inside the workspace (one project shown, its name a placeholder).
 const tree: TreeItem = {
-  name: 'vibeflow/',
+  name: 'VibeFlow/',
   children: [
     {
       name: 'projects/',
       children: [
         {
-          name: 'amazing-project/',
-          children: [{ name: 'flows/' }, { name: 'config.yml', file: true }],
+          name: '<project>/',
+          children: [{ name: 'flows/' }, { name: 'context/' }],
         },
       ],
     },
+    { name: 'actions/' },
   ],
 }
 
@@ -47,14 +48,14 @@ function TreeNode({
 
   return (
     <li className={root ? '' : `relative pl-6 ${connector}`}>
-      <span className="flex items-center gap-2 py-1">
-        <Icon className="size-5 shrink-0 text-brand">
+      <span className="flex items-center gap-2 py-1 font-mono text-sm text-ink-2">
+        <Icon className="size-4 shrink-0 text-muted">
           <path d={item.file ? filePath : folderPath} />
         </Icon>
         {root ? (
           <span>
             {item.name.slice(0, -1)}
-            <span className="text-brand">/</span>
+            <span className="text-brand-soft">/</span>
           </span>
         ) : (
           item.name
@@ -80,11 +81,7 @@ export default function Workspace() {
   return (
     <StepLayout
       icon={<path d={folderPath} />}
-      title={
-        <>
-          Choose your <span className="text-brand">Workspace</span>
-        </>
-      }
+      title={<>Choose a workspace folder</>}
       subtitle="Select the folder where VibeFlow will store your projects, flows and files."
       footer={
         <>
@@ -109,7 +106,7 @@ export default function Workspace() {
             <label htmlFor={inputId} className="sr-only">
               Workspace folder
             </label>
-            <GlassInput
+            <TextField
               id={inputId}
               type="text"
               value={data.workspaceDir}
@@ -135,7 +132,7 @@ export default function Workspace() {
           </Button>
         </div>
 
-        <p id={`${inputId}-error`} role="alert" className="min-h-5 text-sm text-red-400">
+        <p id={`${inputId}-error`} role="alert" className="text-sm text-red-300 empty:hidden">
           {picker.isError
             ? 'Could not open the folder picker on this system.'
             : loadingDefaults
@@ -144,19 +141,14 @@ export default function Workspace() {
         </p>
       </div>
 
-      <section className="grid w-full gap-6 rounded-xl border border-brand/40 bg-surface p-6 md:grid-cols-[1fr_auto] md:gap-0">
-        <div className="flex gap-4 md:pr-8">
-          <Icon className="size-7 shrink-0 text-brand">
-            <circle cx="12" cy="12" r="9" />
-            <path d="M12 11v5M12 8h.01" />
-          </Icon>
-          <div>
-            <h2 className="text-lg font-semibold">What is a Workspace?</h2>
-            <p className="mt-2 max-w-md leading-relaxed text-muted">
-              It's the base folder where VibeFlow will organize your data, including projects,
-              flows, tasks and Markdown files.
-            </p>
-          </div>
+      <section className="grid w-full gap-6 rounded-2xl border border-line bg-surface p-6 md:grid-cols-[1fr_auto] md:gap-0">
+        <div className="md:pr-8">
+          <h2 className="font-semibold text-ink">What goes in it</h2>
+          <p className="mt-2 max-w-md text-sm leading-relaxed text-muted">
+            Plain folders and Markdown files: the flows of each project with their plans, the notes
+            every flow reads, and your saved actions. Your code stays where it is; a project only
+            points to it.
+          </p>
         </div>
 
         <ul className="md:border-l md:border-line md:pl-10" aria-hidden="true">

@@ -85,7 +85,7 @@ function Pick({
         if (input) input.indeterminate = partial && !checked
       }}
       onChange={(event) => onChange(event.target.checked)}
-      className="size-4 shrink-0 cursor-pointer accent-brand"
+      className="size-4 shrink-0 cursor-pointer"
     />
   )
 }
@@ -140,10 +140,11 @@ export default function FileTree({
 
   function row(file: ReviewFile, depth: number) {
     return (
+      // The boxes make one column at the left, as the one that picks them all; only the name is
+      // indented, with room for a folder's arrow, so that names and icons line up by level.
       <li
         key={file.path}
-        style={{ paddingLeft: `${depth * 1 + 0.5}rem` }}
-        className={`flex items-center gap-2 rounded-lg ${file.path === selected ? 'bg-white/8 text-ink' : 'text-ink-2 hover:bg-white/4'}`}
+        className={`flex items-center gap-2 rounded-lg pl-2 ${file.path === selected ? 'bg-white/8 text-ink' : 'text-ink-2 hover:bg-white/4'}`}
       >
         {!readOnly && (
           <Pick
@@ -157,8 +158,10 @@ export default function FileTree({
           aria-current={file.path === selected}
           onClick={() => onSelect(file.path)}
           title={`${file.path} (${file.status})`}
+          style={{ paddingLeft: `${depth}rem` }}
           className="flex min-w-0 flex-1 cursor-pointer items-center gap-2 rounded-lg py-1.5 pr-2 text-left focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-brand"
         >
+          <span aria-hidden className="size-4 shrink-0" />
           {isCode(file.path) ? (
             <Icon className="size-4">
               <path d={codePath} />
@@ -189,7 +192,7 @@ export default function FileTree({
     const on = inside.filter(isPicked).length
     return (
       <li key={item.path} className={depth === 0 ? 'border-t border-line pt-2 first:border-0' : ''}>
-        <div style={{ paddingLeft: `${depth * 1}rem` }} className="flex items-center gap-2">
+        <div className="flex items-center gap-2 pl-2">
           {!readOnly && (
             <Pick
               label={`Select the files of ${item.name}`}
@@ -204,6 +207,7 @@ export default function FileTree({
             onClick={() =>
               setClosed(open ? [...closed, item.path] : closed.filter((path) => path !== item.path))
             }
+            style={{ paddingLeft: `${depth}rem` }}
             className="flex min-w-0 flex-1 cursor-pointer items-center gap-2 rounded-lg py-1.5 text-left text-sm focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-brand"
           >
             <Icon className="size-4">
@@ -300,7 +304,7 @@ export default function FileTree({
           </Button>
         </div>
       )}
-      <ul className="scroll-minimal -mx-1 flex max-h-80 min-h-0 flex-col gap-0.5 overflow-x-hidden overflow-y-auto px-1 @4xl:max-h-none">
+      <ul className="scroll-minimal -mx-1 flex max-h-80 min-h-0 flex-col gap-0.5 overflow-x-hidden overflow-y-auto px-1 @3xl:max-h-none">
         {children(tree, 0)}
       </ul>
       {shown.length === 0 &&

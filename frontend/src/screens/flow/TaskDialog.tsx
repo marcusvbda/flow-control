@@ -1,5 +1,4 @@
 import { useState, type ReactNode } from 'react'
-import Collapsible from '../../components/Collapsible'
 import Icon from '../../components/Icon'
 import Markdown from '../../components/Markdown'
 import Modal from '../../components/Modal'
@@ -30,9 +29,10 @@ function Details({ task }: { task: Task }) {
     // Only the text scrolls, so the title, the close button and the run stay in view.
     <div
       tabIndex={0}
-      className="relative min-h-24 min-w-0 overflow-x-hidden overflow-y-auto overscroll-contain pr-3 leading-7 text-white/85 outline-none focus-visible:ring-1 focus-visible:ring-brand/60"
+      className="scroll-minimal relative min-h-24 min-w-0 overflow-x-hidden overflow-y-auto overscroll-contain pr-3 leading-7 text-ink-2 outline-none focus-visible:ring-1 focus-visible:ring-brand/60"
     >
-      <Collapsible collapsedHeight={288}>
+      {/* Whole, not collapsed: the window is opened to read the task, and this part scrolls. */}
+      <div>
         <div className="flex flex-col gap-6">
           {task.guidance && (
             <Section title="Guidance">
@@ -47,14 +47,15 @@ function Details({ task }: { task: Task }) {
                 {task.steps.map((step) => (
                   <li
                     key={step.text}
-                    className="flex gap-3 rounded-lg border border-line bg-canvas/50 px-3 py-2"
+                    className="flex gap-3 rounded-lg border border-line bg-well px-3 py-2"
                   >
                     <span
                       aria-hidden="true"
-                      className={`mt-1 flex size-5 shrink-0 items-center justify-center rounded border ${step.done ? 'border-emerald-400 bg-emerald-400/15 text-emerald-300' : 'border-muted/60'}`}
+                      // The same box as a checkbox of the app (index.css), as the plan shows it.
+                      className={`mt-1 flex size-4 shrink-0 items-center justify-center rounded-[5px] ${step.done ? 'bg-brand text-on-brand' : 'bg-canvas ring-1 ring-white/20 ring-inset'}`}
                     >
                       {step.done && (
-                        <Icon className="size-3.5">
+                        <Icon className="size-3 stroke-3">
                           <path d="M5 12.5 10 17.5 19 7" />
                         </Icon>
                       )}
@@ -83,7 +84,7 @@ function Details({ task }: { task: Task }) {
             </EmptyState>
           )}
         </div>
-      </Collapsible>
+      </div>
     </div>
   )
 }
@@ -133,7 +134,13 @@ export default function TaskDialog({
   const status = statuses[task.status]
 
   return (
-    <Modal open={open} extraWide title={`${task.id} · ${task.title}`} onClose={onClose}>
+    <Modal
+      open={open}
+      extraWide
+      closeOnEscape
+      title={`${task.id} · ${task.title}`}
+      onClose={onClose}
+    >
       <div className="flex shrink-0 items-center gap-4">
         <span
           className={`inline-flex h-6 shrink-0 items-center rounded-md px-2 text-xs font-medium ${status.style}`}

@@ -5,7 +5,7 @@ import MarkdownEditor from '../../components/MarkdownEditor'
 import Modal from '../../components/Modal'
 import { useSaveFlow, type Flow } from '../../services/flows'
 import { useToastStore } from '../../stores/toast'
-import { GlassInput } from '../../components/liquid-glass/glass-input'
+import TextField from '../../components/TextField'
 
 function FlowForm({
   projectId,
@@ -47,12 +47,12 @@ function FlowForm({
   }
 
   return (
-    <form onSubmit={submit} aria-describedby={errorId} className="mt-5 flex flex-col gap-4">
+    <form onSubmit={submit} aria-describedby={errorId} className="flex flex-col gap-4">
       <div className="flex flex-col gap-2">
         <label htmlFor={nameId} className="text-sm font-medium">
           Flow name
         </label>
-        <GlassInput
+        <TextField
           id={nameId}
           type="text"
           value={name}
@@ -62,7 +62,7 @@ function FlowForm({
             setName(event.target.value)
             setError(null)
           }}
-          placeholder="Core Application"
+          placeholder="Fix the login redirect"
           className="w-full"
         />
       </div>
@@ -80,7 +80,7 @@ function FlowForm({
         />
       </div>
 
-      <p id={errorId} role="alert" className="min-h-5 text-sm text-red-400">
+      <p id={errorId} role="alert" className="text-sm text-red-300 empty:hidden">
         {error}
       </p>
 

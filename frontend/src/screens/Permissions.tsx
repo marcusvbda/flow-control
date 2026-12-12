@@ -1,4 +1,5 @@
-import BrandName from '../components/BrandName'
+import type { ReactNode } from 'react'
+import Pill, { type PillTone } from '../components/Pill'
 import Button from '../components/Button'
 import Icon, {
   arrowRightPath,
@@ -13,18 +14,10 @@ import {
   type Permission,
 } from '../services/permissions'
 
-const statuses = {
-  granted: {
-    label: 'Allowed',
-    color: 'border-emerald-400/40 bg-emerald-400/10 text-emerald-300',
-    icon: <path d={checkCirclePath} />,
-  },
-  denied: {
-    label: 'Not allowed',
-    color: 'border-red-400/40 bg-red-400/10 text-red-300',
-    icon: warningShapes,
-  },
-  pending: { label: 'Not asked yet', color: 'border-line text-muted', icon: circleShapes },
+const statuses: Record<Permission['status'], { label: string; tone: PillTone; icon: ReactNode }> = {
+  granted: { label: 'Allowed', tone: 'done', icon: <path d={checkCirclePath} /> },
+  denied: { label: 'Not allowed', tone: 'danger', icon: warningShapes },
+  pending: { label: 'Not asked yet', tone: 'neutral', icon: circleShapes },
 }
 
 // Shown before everything else while the system has not allowed what the app needs. It can only be
@@ -43,11 +36,9 @@ export default function Permissions({
   const error = request.error ?? openSettings.error
 
   return (
-    <main className="flex h-dvh flex-col text-white">
+    <main className="flex h-dvh animate-rise flex-col text-ink">
       <div className="scroll-minimal min-h-0 flex-1 overflow-x-hidden overflow-y-auto px-4 sm:px-8">
-        <div
-          className="mx-auto flex min-h-full w-full max-w-2xl flex-col justify-center gap-8 py-8 short:gap-3 short:py-3"
-        >
+        <div className="mx-auto flex min-h-full w-full max-w-2xl flex-col justify-center gap-8 py-8 short:gap-3 short:py-3">
           <header className="flex flex-col items-center text-center">
             <span className="flex size-20 items-center justify-center rounded-2xl bg-brand/15 text-brand short:hidden">
               <Icon className="size-10">
@@ -58,8 +49,8 @@ export default function Permissions({
               Allow access to your folders
             </h1>
             <p className="mt-2 text-base text-balance text-muted sm:text-lg short:text-sm!">
-              macOS only lets <BrandName /> and the AI tools that it runs work in these folders
-              after you allow it.
+              macOS only lets VibeFlow and the AI tools that it runs work in these folders after you
+              allow it.
             </p>
           </header>
 
@@ -76,13 +67,9 @@ export default function Permissions({
                     <h2 className="font-semibold">{permission.name}</h2>
                     <p className="text-sm text-muted">{permission.description}</p>
                   </div>
-                  <span
-                    role="status"
-                    className={`flex items-center gap-2 rounded-full border px-3 py-1 text-sm ${status.color}`}
-                  >
-                    <Icon className="size-4">{status.icon}</Icon>
+                  <Pill role="status" tone={status.tone} icon={status.icon}>
                     {status.label}
-                  </span>
+                  </Pill>
                   {permission.status !== 'granted' && (
                     <Button
                       variant="secondary"

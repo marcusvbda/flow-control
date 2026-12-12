@@ -4,7 +4,7 @@ import Button from '../../components/Button'
 import CollapsibleMarkdown from '../../components/CollapsibleMarkdown'
 import ConfirmDialog from '../../components/ConfirmDialog'
 import Icon, { boltPath, playPath, warningShapes } from '../../components/Icon'
-import { GlassSelect } from '../../components/liquid-glass/glass-select'
+import Select from '../../components/Select'
 import Loading from '../../components/Loading'
 import MarkdownEditor from '../../components/MarkdownEditor'
 import Modal from '../../components/Modal'
@@ -21,8 +21,8 @@ import { useRunChoice } from '../flow/useRunChoice'
 import { useWorkingProviders } from '../flow/useWorkingProviders'
 import { actionText } from '../actions/actionText'
 
-const outcomes: Record<RunStatus['status'], { label: string; dot: 'ok' | 'error' | 'pending' }> = {
-  running: { label: 'Running', dot: 'pending' },
+const outcomes: Record<RunStatus['status'], { label: string; dot: 'ok' | 'error' | 'running' }> = {
+  running: { label: 'Running', dot: 'running' },
   done: { label: 'Finished', dot: 'ok' },
   failed: { label: 'Stopped with an error', dot: 'error' },
 }
@@ -90,7 +90,7 @@ function ActionRunner({
   const providerName = working.find((item) => item.id === choice.providerId)?.name ?? 'The provider'
 
   return (
-    <div className="mt-4 flex min-w-0 flex-col gap-4">
+    <div className="flex min-w-0 flex-col gap-4">
       {isPending ? (
         <Loading className="py-6" />
       ) : error ? (
@@ -100,7 +100,7 @@ function ActionRunner({
       ) : (
         <>
           <div className="flex flex-col gap-2">
-            <GlassSelect
+            <Select
               label="Action"
               value={action?.id ?? CUSTOM}
               onValueChange={(selected) => onDraft({ ...draft, selected: selected ?? CUSTOM })}
@@ -108,7 +108,7 @@ function ActionRunner({
                 ...actions.map((item) => ({ value: item.id, label: item.name })),
                 { value: CUSTOM, label: 'Custom' },
               ]}
-              className="w-full!"
+              className="w-full"
             />
             {action ? (
               // What will be run. "key": another action starts collapsed.
@@ -116,7 +116,7 @@ function ActionRunner({
                 key={action.id}
                 collapsedHeight={96}
                 scrollClassName="max-h-[clamp(8rem,calc(100dvh-30rem),20rem)] pr-2"
-                className={`rounded-xl border border-line bg-canvas px-4 py-3 text-sm text-white/85 ${actionText}`}
+                className={`rounded-2xl bg-well px-4 py-3 text-sm text-ink-2 ring-1 ring-line ${actionText}`}
               >
                 {action.content}
               </CollapsibleMarkdown>
@@ -147,7 +147,7 @@ function ActionRunner({
           ) : working.length === 0 ? (
             <NoProvider hasProviders={providers.length > 0} />
           ) : (
-            <div className="flex min-w-0 flex-wrap items-center justify-between gap-3">
+            <div className="flex min-w-0 flex-wrap items-end justify-between gap-3">
               <RunSettings
                 providers={working}
                 choice={choice}
@@ -223,6 +223,7 @@ export default function RunAction({ project, flow }: { project: SavedProject; fl
   const { data: runs = [] } = useActionRuns(project.id, flow?.id)
   const running = runs.filter((run) => run.status === 'running')
   const waiting = running.some((run) => run.waiting)
+  const idle = running.length === 0
 
   return (
     <>
@@ -232,7 +233,10 @@ export default function RunAction({ project, flow }: { project: SavedProject; fl
         variant={waiting ? 'attention' : 'glass'}
         onClick={() => setOpen(true)}
         aria-haspopup="dialog"
-        className="max-w-full min-w-0"
+        title={idle ? 'Run Action' : undefined}
+        // Idle, below xl, it shows its icon only (the name is the tooltip and is read out). What
+        // is running or waiting keeps its words: the bar is where it is told.
+        className={`max-w-full min-w-0 ${idle ? 'max-xl:w-10 max-xl:px-0!' : ''}`}
       >
         {waiting ? (
           <Icon className="size-4 shrink-0">{warningShapes}</Icon>
@@ -243,7 +247,7 @@ export default function RunAction({ project, flow }: { project: SavedProject; fl
             <path d={boltPath} />
           </Icon>
         )}
-        <span className="max-w-52 min-w-0 truncate">
+        <span className={`max-w-52 min-w-0 truncate ${idle ? 'max-xl:sr-only' : ''}`}>
           {waiting
             ? 'Action needs your attention'
             : running.length === 0

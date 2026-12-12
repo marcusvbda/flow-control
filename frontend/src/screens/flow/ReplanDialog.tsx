@@ -37,7 +37,7 @@ export default function ReplanDialog({
             'Say what to change.\n\nFor example:\n- Reuse the existing hook\n- Add tests as a task of their own'
           }
         />
-        <div className="flex min-w-0 flex-wrap items-center justify-between gap-3">
+        <div className="flex min-w-0 flex-wrap items-end justify-between gap-3">
           {settings}
           <Button onClick={onReplan} disabled={!canReplan || !feedback.trim()} className="ml-auto">
             <Icon className="size-4">{replanShapes}</Icon>

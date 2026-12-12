@@ -35,11 +35,7 @@ export default function Providers() {
   return (
     <StepLayout
       icon={<path d="m4 7 5 5-5 5M12 18h8" />}
-      title={
-        <>
-          Configure your <span className="text-brand">AI Providers</span>
-        </>
-      }
+      title={<>Add the AI you use</>}
       subtitle="Add the AI providers you use and define a terminal alias for each one."
       footer={
         <>
@@ -109,7 +105,7 @@ export default function Providers() {
                         </span>
                       </td>
                       <td className="px-3 py-2">
-                        <code className="rounded border border-brand/40 bg-brand/15 px-2 py-0.5 font-mono text-sm break-all text-brand-soft">
+                        <code className="rounded-md bg-well px-2 py-0.5 font-mono text-xs break-all text-ink-2 ring-1 ring-line">
                           {provider.alias}
                         </code>
                       </td>
@@ -145,28 +141,20 @@ export default function Providers() {
           )}
         </div>
 
-        <aside className="flex flex-col gap-3 rounded-xl border border-brand/40 bg-surface p-5 lg:col-start-2 lg:row-span-3 lg:row-start-2">
-          <h2 className="flex items-center gap-3 text-lg font-semibold">
-            <Icon className="size-6 shrink-0 text-brand">
-              <circle cx="12" cy="12" r="9" />
-              <path d="M12 11v5M12 8h.01" />
-            </Icon>
-            What is a Provider?
-          </h2>
-          <p className="leading-relaxed text-muted">
-            A provider is Claude Code or Codex, as you run it in the terminal. Add one for each
-            account you use.
+        <aside className="flex flex-col gap-3 rounded-2xl border border-line bg-surface p-5 lg:col-start-2 lg:row-span-3 lg:row-start-2">
+          <h2 className="font-semibold text-ink">What is a provider?</h2>
+          <p className="text-sm leading-relaxed text-muted">
+            Claude Code or Codex, as you run it in your terminal, with your own sign-in. Add one for
+            each account you use.
           </p>
-          <p className="leading-relaxed text-muted">
-            The alias is the command you will use when VibeFlow executes tasks.
+          <p className="text-sm leading-relaxed text-muted">
+            The alias is the command VibeFlow types to start it in a terminal.
           </p>
-          <div className="mt-1 rounded-lg border border-line bg-canvas p-3 text-sm">
+          <div className="mt-1 rounded-xl bg-well p-3 text-sm ring-1 ring-line">
             <p className="text-muted">Example:</p>
             <p className="mt-1 flex items-center gap-2 font-mono">
-              <Icon className="size-4 shrink-0 text-brand">
-                <path d="m9 6 6 6-6 6" />
-              </Icon>
-              <span>claude-work "implement the task"</span>
+              <span className="text-brand-soft">$</span>
+              <span className="text-ink-2">claude-work "implement the task"</span>
             </p>
           </div>
         </aside>
