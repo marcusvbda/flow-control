@@ -1,6 +1,6 @@
-import { useEffect, useRef } from 'react'
-import { Outlet, useLocation } from 'react-router'
+import { Outlet } from 'react-router'
 import AttentionNotice from './components/AttentionNotice'
+import CommandPalette from './components/CommandPalette'
 import Sidebar from './components/Sidebar'
 import TerminalDock from './components/TerminalDock'
 
@@ -9,30 +9,25 @@ import TerminalDock from './components/TerminalDock'
 // height of the title bar. Windows keeps its own title bar and needs none.
 const macDesktop = '__TAURI_INTERNALS__' in window && navigator.userAgent.includes('Mac')
 
-// Shared by all screens: the sidebar and the terminals at the bottom stay fixed and only the
-// current screen, in <Outlet />, scrolls. Each screen starts at the top.
+// Shared by all screens: the sidebar and the terminals at the bottom stay fixed. Each screen
+// (PageShell) has its own top bar and scrolls its own content, so a new screen starts at the top.
 export default function Layout() {
-  const { pathname } = useLocation()
-  const main = useRef<HTMLElement>(null)
-
-  useEffect(() => {
-    main.current?.scrollTo(0, 0)
-  }, [pathname])
-
   return (
-    <div data-mac-desktop={macDesktop || undefined} className="flex h-dvh text-white">
+    // "overflow-hidden": the window itself never scrolls (the screens do), also when the glow of
+    // a glass button at the right edge reaches a few pixels past it.
+    <div data-mac-desktop={macDesktop || undefined} className="flex h-dvh overflow-hidden text-ink">
       <Sidebar />
       <div className="flex min-w-0 flex-1 flex-col">
-        <main
-          ref={main}
-          className="scroll-minimal min-h-0 flex-1 overflow-x-hidden overflow-y-auto"
-        >
+        <main className="min-h-0 flex-1 overflow-hidden">
           <Outlet />
         </main>
         <TerminalDock />
       </div>
       <AttentionNotice />
-      {macDesktop && <div data-tauri-drag-region aria-hidden="true" className="fixed inset-x-0 top-0 z-50 h-7" />}
+      <CommandPalette />
+      {macDesktop && (
+        <div data-tauri-drag-region aria-hidden="true" className="fixed inset-x-0 top-0 z-50 h-7" />
+      )}
     </div>
   )
 }

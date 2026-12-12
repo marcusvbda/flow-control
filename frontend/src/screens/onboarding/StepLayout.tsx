@@ -23,14 +23,16 @@ export default function StepLayout({
   const { step } = useWizard()
 
   return (
-    <main className="flex h-dvh flex-col text-white">
+    <main className="flex h-dvh flex-col text-ink">
       <div className="flex shrink-0 justify-center px-4 pt-10 sm:px-8 short:pt-4">
         <Stepper current={step} />
       </div>
 
       <div className="scroll-minimal min-h-0 flex-1 overflow-x-hidden overflow-y-auto px-4 sm:px-8">
+        {/* "key": each step rises into place as it comes, so the move forward is seen. */}
         <div
-          className="mx-auto flex min-h-full w-full max-w-6xl flex-col py-8 short:py-4"
+          key={step}
+          className="mx-auto flex min-h-full w-full max-w-6xl animate-rise flex-col py-8 short:py-4"
         >
           <header className="flex flex-col items-center text-center">
             <span className="flex size-20 items-center justify-center rounded-2xl bg-brand/15 text-brand short:size-14">

@@ -75,6 +75,32 @@ fn new_token() -> Result<String, getrandom::Error> {
     Ok(bytes.iter().map(|byte| format!("{byte:02x}")).collect())
 }
 
+// The window opens as a window, not fullscreen and not maximized: the size of tauri.conf.json
+// (1280x820, room for the sidebar, a flow's board and the terminal dock), centered. On a screen
+// too small for it (a 1366x768 laptop), it takes 90% of what the screen leaves free, never less
+// than the minimum of tauri.conf.json. The user can still go fullscreen or maximize it.
+fn fit_to_screen(window: &tauri::WebviewWindow) {
+    let Ok(Some(monitor)) = window.current_monitor() else {
+        return;
+    };
+    let scale = monitor.scale_factor();
+    let free = monitor.work_area().size.to_logical::<f64>(scale);
+    let Ok(current) = window.inner_size() else {
+        return;
+    };
+    let current = current.to_logical::<f64>(scale);
+    if current.width <= free.width * 0.9 && current.height <= free.height * 0.9 {
+        let _ = window.center();
+        return;
+    }
+    let size = tauri::LogicalSize::new(
+        current.width.min(free.width * 0.9),
+        current.height.min(free.height * 0.9),
+    );
+    let _ = window.set_size(size);
+    let _ = window.center();
+}
+
 fn free_port() -> std::io::Result<u16> {
     Ok(TcpListener::bind("127.0.0.1:0")?.local_addr()?.port())
 }
@@ -129,12 +155,10 @@ pub fn run() {
                 url: format!("http://127.0.0.1:{port}"),
                 token,
             };
-            WebviewWindowBuilder::from_config(app, &app.config().app.windows[0])?
+            let window = WebviewWindowBuilder::from_config(app, &app.config().app.windows[0])?
                 .initialization_script(init_script(&backend)?)
-                // The built app fills the screen (maximized, not fullscreen). `tauri dev` keeps
-                // the size of tauri.conf.json.
-                .maximized(!tauri::is_dev())
                 .build()?;
+            fit_to_screen(&window);
             Ok(())
         })
         .run(tauri::generate_context!())

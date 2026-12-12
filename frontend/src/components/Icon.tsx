@@ -167,9 +167,13 @@ export const cubeShapes = (
   </>
 )
 
-export const sparkleShapes = (
+// Two arrows turning: the plan is written again. (It was a sparkle, the stock "AI" glyph, which
+// says nothing about what the button does.)
+export const replanShapes = (
   <>
-    <path d="M10 4l1.9 5.1L17 11l-5.1 1.9L10 18l-1.9-5.1L3 11l5.1-1.9Z" />
-    <path d="M18 3v4M16 5h4M18 17v4M16 19h4" />
+    <path d="M20 11a8 8 0 0 0-14.6-4.5L4 8" />
+    <path d="M4 3.5V8h4.5" />
+    <path d="M4 13a8 8 0 0 0 14.6 4.5L20 16" />
+    <path d="M20 20.5V16h-4.5" />
   </>
 )

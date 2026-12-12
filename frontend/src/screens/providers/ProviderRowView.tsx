@@ -8,6 +8,8 @@ import { useOpenShell } from '../../services/shells'
 import AliasChip from './AliasChip'
 import UsageCell from './UsageCell'
 
+const cell = 'lg:table-cell lg:px-4 lg:py-3.5 lg:align-middle'
+
 export default function ProviderRowView({
   provider,
   status,
@@ -22,36 +24,38 @@ export default function ProviderRowView({
   const openShell = useOpenShell()
 
   return (
-    <tr className="flex flex-wrap items-center gap-x-6 gap-y-3 border-t border-line p-4 first:border-t-0 lg:table-row lg:p-0">
-      <td className="lg:table-cell lg:px-4 lg:py-4">
-        <span className="flex items-center gap-4">
-          <ProviderIcon icon={provider.icon} className="size-10 shrink-0" />
-          <span className="min-w-0 font-semibold wrap-break-word">{provider.name}</span>
+    <tr className="flex flex-wrap items-center gap-x-6 gap-y-3 border-t border-line p-4 transition-colors first:border-t-0 hover:bg-white/2 lg:table-row lg:p-0">
+      <td className={cell}>
+        <span className="flex items-center gap-3">
+          <span className="flex size-9 shrink-0 items-center justify-center rounded-xl border border-line-strong bg-raised">
+            <ProviderIcon icon={provider.icon} className="size-5" />
+          </span>
+          <span className="min-w-0 font-semibold wrap-break-word text-ink">{provider.name}</span>
         </span>
       </td>
-      <td className="lg:table-cell lg:px-4 lg:py-4">
+      <td className={cell}>
         <AliasChip alias={provider.alias} />
       </td>
-      <td className="lg:table-cell lg:px-4 lg:py-4">
+      <td className={cell}>
         <StatusBadge status={status} />
       </td>
-      <td className="lg:table-cell lg:px-4 lg:py-4">
+      <td className={`${cell} max-lg:basis-full`}>
         <UsageCell provider={provider} />
       </td>
-      <td className="lg:table-cell lg:px-4 lg:py-4">
-        <span className="flex items-center gap-1">
+      <td className={`${cell} lg:text-right`}>
+        <span className="inline-flex items-center gap-0.5">
           <IconButton
-            label={`Open terminal with ${provider.alias}`}
-            bordered
+            label={`Open a terminal with ${provider.alias}`}
+            size="sm"
             disabled={openShell.isPending}
             onClick={() => openShell.mutate({ providerId: provider.id })}
           >
             <path d={terminalPath} />
           </IconButton>
-          <IconButton label={`Edit ${provider.name}`} onClick={onEdit}>
+          <IconButton label={`Edit ${provider.name}`} size="sm" onClick={onEdit}>
             <path d={pencilPath} />
           </IconButton>
-          <IconButton label={`Delete ${provider.name}`} onClick={onDelete}>
+          <IconButton label={`Delete ${provider.name}`} size="sm" tone="danger" onClick={onDelete}>
             <path d={trashPath} />
           </IconButton>
         </span>

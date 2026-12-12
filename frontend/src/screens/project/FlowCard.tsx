@@ -1,122 +1,134 @@
-import { useNavigate } from 'react-router'
+import type { CSSProperties } from 'react'
+import { Link } from 'react-router'
 import ActionMenu from '../../components/ActionMenu'
-import Badge from '../../components/Badge'
-import Button from '../../components/Button'
 import Icon, {
-  arrowRightPath,
-  checkCirclePath,
-  checkSquareShapes,
-  circleShapes,
+  chevronRightPath,
   clockShapes,
-  layersOutlineShapes,
-  nodesShapes,
   pencilPath,
   trashPath,
   warningShapes,
 } from '../../components/Icon'
-import IconTile from '../../components/IconTile'
-import PendingTag from '../../components/PendingTag'
-import ProgressBar from '../../components/ProgressBar'
+import Pill from '../../components/Pill'
+import ProgressRing from '../../components/ProgressRing'
 import type { Flow } from '../../services/flows'
 import { useActiveRuns } from '../../services/run'
 import { timeAgo } from '../../services/time'
 import { flowStats } from '../flow/progress'
 import { summary } from './summary'
 
-// Where the flow is: waiting for its plan to be approved, to run, or for the final approval.
-function PlanStatus({ flow, planning }: { flow: Flow; planning: boolean }) {
-  const approved = 'border-emerald-400/40 bg-emerald-400/10 text-emerald-300'
-  const neutral = 'border-muted/40 bg-canvas/60 text-white/85'
+// Where the flow is, in one label: the one thing to know before opening it.
+function PlanStatus({
+  flow,
+  planning,
+  running,
+}: {
+  flow: Flow
+  planning: boolean
+  running: boolean
+}) {
   const finished = !flow.approved && flowStats(flow.waves).finished
-
-  if (finished) return <PendingTag icon={clockShapes}>Awaiting final approval</PendingTag>
-  if (!flow.approved && !planning && flow.waves.length > 0 && !flow.planApproved) {
-    return <PendingTag icon={warningShapes}>Plan awaiting approval</PendingTag>
+  if (running)
+    return (
+      <Pill tone="brand" spinning role="status">
+        Running
+      </Pill>
+    )
+  if (planning)
+    return (
+      <Pill tone="brand" spinning role="status">
+        Planning
+      </Pill>
+    )
+  if (finished)
+    return (
+      <Pill tone="warn" icon={clockShapes}>
+        Review changes
+      </Pill>
+    )
+  if (!flow.approved && flow.waves.length > 0 && !flow.planApproved) {
+    return (
+      <Pill tone="warn" icon={warningShapes}>
+        Approve plan
+      </Pill>
+    )
   }
-  const [label, className, shapes] = flow.approved
-    ? ['Changes approved', approved, <path d={checkCirclePath} />]
-    : planning
-      ? ['Planning', neutral, clockShapes]
-      : flow.waves.length === 0
-        ? ['No plan yet', neutral, circleShapes]
-        : ['Plan approved', approved, <path d={checkCirclePath} />]
-
-  return (
-    <span
-      className={`inline-flex items-center gap-2 rounded-full border px-3 py-1 text-sm font-medium ${className}`}
-    >
-      <Icon className="size-4">{shapes}</Icon>
-      {label}
-    </span>
-  )
+  // Completed says nothing here: the ring holds a check, and the tab is called Completed.
+  if (flow.approved) return null
+  if (flow.waves.length === 0) return <Pill>No plan yet</Pill>
+  return null
 }
 
+// A flow in the list of a project: the whole row opens it.
 export default function FlowCard({
   projectId,
   flow,
+  index,
   onEdit,
   onDelete,
 }: {
   projectId: string
   flow: Flow
+  // Its place in the list, for the order in which the rows come in.
+  index: number
   onEdit: () => void
   onDelete: () => void
 }) {
-  const navigate = useNavigate()
   const stats = flowStats(flow.waves)
+  const tasks = flow.waves.flatMap((wave) => wave.tasks)
+  const doneTasks = tasks.filter((task) => task.status === 'done').length
   const { data: active = [] } = useActiveRuns()
   const runs = active.filter((run) => run.projectId === projectId && run.flowId === flow.id)
+  const description = flow.description.trim() ? summary(flow.description) : ''
 
   return (
     <li
-      className={`flex flex-wrap items-center gap-x-8 gap-y-4 rounded-xl border p-4 ${
-        flow.approved ? 'border-emerald-400/50 bg-emerald-400/10' : 'border-line bg-surface/60'
-      }`}
+      style={{ '--i': index } as CSSProperties}
+      className="group relative flex items-center gap-4 rounded-xl border border-line bg-surface px-4 py-3 transition-colors duration-150 hover:border-line-strong hover:bg-surface-2 has-[a:focus-visible]:outline-2 has-[a:focus-visible]:outline-brand"
     >
-      <div className="flex min-w-0 flex-1 basis-80 items-center gap-4">
-        {/* On a narrow screen the room goes to the text. */}
-        <div className="hidden sm:block">
-          <IconTile>{nodesShapes}</IconTile>
+      <ProgressRing percent={stats.percent} done={flow.approved} />
+
+      <div className="min-w-0 flex-1">
+        <div className="flex min-w-0 flex-wrap items-center gap-x-2.5 gap-y-1">
+          {/* Its "after" covers the whole row: a click anywhere on it opens the flow. */}
+          <Link
+            to={`/projects/${projectId}/flows/${encodeURIComponent(flow.id)}`}
+            className="min-w-0 truncate font-semibold text-ink outline-none after:absolute after:inset-0 after:rounded-xl"
+          >
+            {flow.name}
+          </Link>
+          {runs.some((run) => run.waiting) && (
+            <Pill tone="urgent" icon={warningShapes}>
+              Needs you
+            </Pill>
+          )}
+          {flow.stoppedWithError && (
+            <Pill tone="danger" icon={warningShapes}>
+              Stopped with an error
+            </Pill>
+          )}
+          <PlanStatus
+            flow={flow}
+            planning={runs.some((run) => run.kind === 'plan')}
+            running={runs.some((run) => run.kind !== 'plan' && run.kind !== 'action')}
+          />
         </div>
-        <div className="min-w-0">
-          <h2 className="truncate text-lg font-semibold">{flow.name}</h2>
-          {flow.description.trim() && <p className="truncate">{summary(flow.description)}</p>}
-          <div className="mt-2 flex flex-wrap items-center gap-3">
-            {runs.some((run) => run.waiting) && (
-              <PendingTag tone="urgent" icon={warningShapes}>
-                Needs your attention
-              </PendingTag>
-            )}
-            {flow.stoppedWithError && (
-              <PendingTag tone="error" icon={warningShapes}>
-                Stopped with an error
-              </PendingTag>
-            )}
-            <PlanStatus flow={flow} planning={runs.some((run) => run.kind === 'plan')} />
-            <Badge icon={layersOutlineShapes}>
-              {stats.waves} {stats.waves === 1 ? 'wave' : 'waves'}
-            </Badge>
-            <Badge icon={checkSquareShapes}>{stats.completed} completed</Badge>
-            <span className="inline-flex items-center gap-2 text-sm">
-              <Icon className="size-4 text-white/90">{clockShapes}</Icon>
-              Updated {timeAgo(flow.updatedAt)}
-            </span>
-          </div>
-        </div>
+        {description && <p className="mt-0.5 truncate text-sm text-ink-2">{description}</p>}
+        <p className="mt-1 flex flex-wrap gap-x-3 text-xs text-muted tabular-nums">
+          {stats.waves > 0 ? (
+            <>
+              <span>
+                {stats.waves} {stats.waves === 1 ? 'wave' : 'waves'}
+              </span>
+              <span>
+                {doneTasks} of {tasks.length} tasks done
+              </span>
+            </>
+          ) : null}
+          <span>Updated {timeAgo(flow.updatedAt)}</span>
+        </p>
       </div>
 
-      <ProgressBar value={stats.percent} className="w-72 max-w-full" />
-
-      <div className="flex flex-wrap items-center gap-3">
-        <Button
-          variant="secondary"
-          onClick={() => navigate(`/projects/${projectId}/flows/${encodeURIComponent(flow.id)}`)}
-        >
-          Open
-          <Icon className="size-4">
-            <path d={arrowRightPath} />
-          </Icon>
-        </Button>
+      <div className="relative z-10 flex shrink-0 items-center gap-1">
         <ActionMenu
           label={`More options for ${flow.name}`}
           items={[
@@ -124,6 +136,9 @@ export default function FlowCard({
             { label: 'Delete', icon: <path d={trashPath} />, onSelect: onDelete, danger: true },
           ]}
         />
+        <Icon className="size-4 text-muted transition-transform duration-150 group-hover:translate-x-0.5 group-hover:text-ink-2">
+          <path d={chevronRightPath} />
+        </Icon>
       </div>
     </li>
   )

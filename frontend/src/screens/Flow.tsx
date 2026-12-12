@@ -3,16 +3,15 @@ import { useEffect, useState } from 'react'
 import { useNavigate, useParams } from 'react-router'
 import NotFound from '../components/NotFound'
 import PageShell from '../components/PageShell'
-import ProjectActions from '../components/ProjectActions'
-import Breadcrumb from '../components/Breadcrumb'
-import { folderPath, nodesShapes } from '../components/Icon'
-import IconTile from '../components/IconTile'
+import TerminalButton from '../components/TerminalButton'
+import ActionMenu from '../components/ActionMenu'
 import Button from '../components/Button'
 import Icon, {
+  checkCirclePath,
   codePath,
   pencilPath,
   playPath,
-  sparkleShapes,
+  replanShapes,
   trashPath,
   warningShapes,
 } from '../components/Icon'
@@ -360,7 +359,7 @@ function FlowView({ project, flow }: { project: SavedProject; flow: Flow }) {
     }
     const replanButton = flow.planVersion && !replanBlocked && (
       <Button variant="secondary" onClick={() => openReplan(taskId)}>
-        <Icon className="size-4">{sparkleShapes}</Icon>
+        <Icon className="size-4">{replanShapes}</Icon>
         Replan task
       </Button>
     )
@@ -405,117 +404,131 @@ function FlowView({ project, flow }: { project: SavedProject; flow: Flow }) {
     )
   }
 
+  const doneTasks = tasks.filter((task) => task.status === 'done').length
+
   return (
     <PageShell
-      header={
-        <div className="flex flex-wrap items-center justify-between gap-4">
-          <Breadcrumb
+      wide
+      crumbs={[
+        { label: 'Projects', to: '/' },
+        { label: project.name, to: `/projects/${project.id}` },
+      ]}
+      title={name}
+      subtitle={
+        waves.length > 0
+          ? `${waves.length} ${waves.length === 1 ? 'wave' : 'waves'} · ${doneTasks} of ${tasks.length} tasks done${flow.approved ? ' · Completed' : ''}`
+          : planning
+            ? 'Planning the waves and tasks…'
+            : 'Not planned yet'
+      }
+      actions={
+        <>
+          {waves.length > 0 && (
+            <Button
+              variant="glass"
+              onClick={() => navigate(reviewPath)}
+              title={
+                unviewed > 0
+                  ? `${unviewed} ${unviewed === 1 ? 'file' : 'files'} not viewed yet`
+                  : undefined
+              }
+              className="relative"
+            >
+              <Icon className="size-4">
+                <path d={codePath} />
+              </Icon>
+              Code Review
+              {unviewed > 0 && (
+                <>
+                  <span
+                    aria-hidden="true"
+                    className="ml-0.5 rounded-full bg-amber-400 px-1.5 text-[0.65rem] leading-4 font-semibold text-canvas tabular-nums"
+                  >
+                    {unviewed}
+                  </span>
+                  <span className="sr-only">: {unviewed} files not viewed yet</span>
+                </>
+              )}
+            </Button>
+          )}
+          <TerminalButton projectId={project.id} />
+          <RunAction project={project} flow={flow} />
+          <ActionMenu
+            size="md"
+            label={`More options for ${name}`}
             items={[
-              { label: 'Projects', to: '/', icon: <path d={folderPath} /> },
-              { label: project.name, to: `/projects/${project.id}` },
-              { label: name },
+              {
+                label: 'Edit flow',
+                icon: <path d={pencilPath} />,
+                onSelect: () => setEditing(true),
+              },
+              {
+                label: 'Delete flow',
+                icon: <path d={trashPath} />,
+                danger: true,
+                onSelect: () => setDeleting(true),
+              },
             ]}
           />
-          <ProjectActions projectId={project.id}>
-            {waves.length > 0 && (
-              <Button
-                variant="secondary"
-                onClick={() => navigate(reviewPath)}
-                title={
-                  unviewed > 0
-                    ? `${unviewed} ${unviewed === 1 ? 'file' : 'files'} not viewed yet`
-                    : undefined
-                }
-                className="relative px-5 py-2.5"
-              >
-                <Icon className="size-4">
-                  <path d={codePath} />
-                </Icon>
-                Code Review
-                {unviewed > 0 && (
-                  <>
-                    <span
-                      aria-hidden="true"
-                      className="absolute -top-1 -right-1 size-3 rounded-full border-2 border-canvas bg-amber-400"
-                    />
-                    <span className="sr-only">: {unviewed} files not viewed yet</span>
-                  </>
-                )}
-              </Button>
-            )}
-            <Button variant="secondary" onClick={() => setEditing(true)}>
-              <Icon className="size-4">
-                <path d={pencilPath} />
-              </Icon>
-              Edit
-            </Button>
-            <Button variant="dangerOutline" onClick={() => setDeleting(true)}>
-              <Icon className="size-4">
-                <path d={trashPath} />
-              </Icon>
-              Delete
-            </Button>
-          </ProjectActions>
+        </>
+      }
+      // What the flow runs with, and its main action, stay in view while the waves scroll.
+      toolbar={
+        <div className="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-3">
+          {checking ? (
+            <Loading className="h-12 w-40" classSpinner="size-5" />
+          ) : working.length === 0 ? (
+            <NoProvider hasProviders={providers.length > 0} />
+          ) : (
+            <RunSettings
+              compact
+              providers={working}
+              choice={run}
+              options={options}
+              loading={loadingOptions}
+              onChange={chooseRun}
+            />
+          )}
+          {waves.length > 0 && percent < 100 && (
+            <div className="ml-auto flex min-w-0 items-center gap-4">
+              <ProgressBar value={percent} className="hidden w-44 md:flex" />
+              {allRun ? (
+                <Button
+                  variant="glass"
+                  size="lg"
+                  onClick={() => setStoppingId(allRun.id)}
+                  disabled={stopRun.isPending || finishRun.isPending}
+                >
+                  <Spinner />
+                  {allRun.finishing ? `Stopping after task ${allRun.task}` : 'Stop all waves'}
+                </Button>
+              ) : (
+                percent < 100 && (
+                  <Button
+                    size="lg"
+                    onClick={askAll}
+                    disabled={
+                      runBlockedBy !== undefined || leftToRun.length === 0 || startRun.isPending
+                    }
+                    title={runBlockedBy}
+                  >
+                    <Icon className="size-4">
+                      <path d={playPath} />
+                    </Icon>
+                    Run All Waves
+                  </Button>
+                )
+              )}
+            </div>
+          )}
         </div>
       }
     >
-      <header className="flex min-w-0 flex-wrap items-start gap-x-6 gap-y-4 pb-2">
-        <IconTile>{nodesShapes}</IconTile>
-        <div className="min-w-0 flex-1 basis-48 border-line sm:border-l sm:pl-6">
-          <h1 className="text-3xl leading-tight font-bold tracking-tight wrap-break-word">
-            {name}
-          </h1>
-          {flow.description.trim() && (
-            <CollapsibleMarkdown className="mt-5 text-white/85">
-              {flow.description}
-            </CollapsibleMarkdown>
-          )}
-        </div>
-        <RunAction project={project} flow={flow} />
-      </header>
-
-      {/* Below the description: it is usually long, and it needs the whole width. */}
-      <div className="flex min-w-0 flex-wrap items-center justify-between gap-3 pt-2">
-        {checking ? (
-          <Loading className="h-14 w-72 max-w-full" />
-        ) : working.length === 0 ? (
-          <NoProvider hasProviders={providers.length > 0} />
-        ) : (
-          <RunSettings
-            providers={working}
-            choice={run}
-            options={options}
-            loading={loadingOptions}
-            onChange={chooseRun}
-          />
-        )}
-        {allRun ? (
-          <Button
-            variant="secondary"
-            onClick={() => setStoppingId(allRun.id)}
-            disabled={stopRun.isPending || finishRun.isPending}
-            className="ml-auto"
-          >
-            <Spinner />
-            {allRun.finishing ? `Stopping after task ${allRun.task}` : 'Stop all waves'}
-          </Button>
-        ) : (
-          percent < 100 &&
-          waves.length > 0 && (
-            <Button
-              onClick={askAll}
-              disabled={runBlockedBy !== undefined || leftToRun.length === 0 || startRun.isPending}
-              title={runBlockedBy}
-              className="ml-auto"
-            >
-              <Icon className="size-4">
-                <path d={playPath} />
-              </Icon>
-              Run All Waves
-            </Button>
-          )
-        )}
-      </div>
+      {flow.description.trim() && (
+        <CollapsibleMarkdown collapsedHeight={84} className="max-w-4xl text-ink-2">
+          {flow.description}
+        </CollapsibleMarkdown>
+      )}
 
       {waves.length > 0 && flow.planVersion && (
         <PlanReview
@@ -530,19 +543,28 @@ function FlowView({ project, flow }: { project: SavedProject; flow: Flow }) {
         />
       )}
 
-      {waves.length > 0 && <ProgressBar value={percent} className="w-full" />}
-
       {/* With all the tasks done, the flow is completed only when its code is approved. */}
       {percent === 100 &&
         (flow.approved ? (
-          <p role="status" className="text-emerald-300">
+          <p role="status" className="flex items-center gap-2 text-sm text-emerald-300">
+            <Icon className="size-4">
+              <path d={checkCirclePath} />
+            </Icon>
             Changes approved. This flow is completed.
           </p>
         ) : (
-          <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-400/50 bg-amber-400/10 px-4 py-3">
-            <p role="status" className="min-w-0 text-amber-200">
-              All tasks are done. Review the changes to complete this flow.
-            </p>
+          <div className="flex animate-rise flex-wrap items-center gap-x-4 gap-y-3 rounded-2xl border border-amber-400/35 bg-amber-400/6 px-4 py-3.5">
+            <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-amber-400/15 text-amber-300">
+              <Icon className="size-[1.1rem]">
+                <path d={codePath} />
+              </Icon>
+            </span>
+            <div role="status" className="min-w-0 flex-1 basis-60">
+              <p className="font-semibold text-ink">Every task is done</p>
+              <p className="text-sm text-ink-2">
+                Review what changed in the code to complete this flow.
+              </p>
+            </div>
             <Button onClick={() => navigate(reviewPath)} className="ml-auto">
               Review changes
             </Button>
@@ -560,11 +582,12 @@ function FlowView({ project, flow }: { project: SavedProject; flow: Flow }) {
           />
         )
       ) : (
-        <ul className="flex flex-col gap-4">
+        <ul className="stagger flex flex-col gap-2.5">
           {waves.map((wave, index) => (
             <WaveSection
               key={wave.id}
               wave={wave}
+              index={index}
               code={waveCode(index)}
               open={openIds.has(wave.id)}
               onToggleOpen={() => toggleOpen(wave.id)}

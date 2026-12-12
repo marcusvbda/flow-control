@@ -4,12 +4,6 @@ import Modal from './Modal'
 
 const shieldPath = 'M12 3 5 6v5c0 4.6 2.9 8.2 7 10 4.1-1.8 7-5.4 7-10V6Zm-3 9 2 2 4-4'
 
-const points = [
-  'Runs on your computer',
-  'Uses your AI provider, with your sign-in',
-  'No VibeFlow server, nothing sent elsewhere',
-]
-
 const reasons = [
   {
     title: 'It runs on your computer',
@@ -37,74 +31,45 @@ const reasons = [
   },
 ]
 
-// Why it is safe to use the app on private code: the short answer is always in view, and the whole
-// one is a click away.
+// Why it is safe to use the app on private code: one quiet line at the bottom of the sidebar, and
+// the whole answer a click away. It was a large card; read once, it then took the space of the
+// providers' status, which is read all day.
 export default function PrivacyNotice() {
   const [open, setOpen] = useState(false)
 
   return (
-    <div className="mt-auto">
-      {/* The narrow bar has room for the icon only. */}
+    <>
       <button
         type="button"
-        title="Local and private: why it is safe"
+        title="Local and private: why it is safe on your code"
         onClick={() => setOpen(true)}
-        className="flex w-full cursor-pointer justify-center rounded-lg py-3 text-emerald-400 transition hover:bg-surface focus-visible:outline-2 focus-visible:outline-brand sm:hidden"
+        className="flex h-8 w-full cursor-pointer items-center justify-center gap-2.5 rounded-lg text-xs text-muted transition-colors hover:bg-white/4 hover:text-ink focus-visible:outline-2 focus-visible:outline-brand sm:justify-start sm:px-2.5"
       >
-        <Icon className="size-6">
+        <Icon className="size-4 shrink-0 text-emerald-400">
           <path d={shieldPath} />
         </Icon>
-        <span className="sr-only">Local and private: why it is safe</span>
+        <span className="sr-only sm:not-sr-only">Local and private</span>
       </button>
 
-      <div className="hidden rounded-xl border border-emerald-400/30 p-3 text-xs sm:block">
-        <p className="flex items-center gap-2 text-sm font-semibold">
-          <Icon className="size-4 shrink-0 text-emerald-400">
-            <path d={shieldPath} />
-          </Icon>
-          Local · Private
-        </p>
-        <p className="mt-2 leading-relaxed">
-          Safe for your projects and your company's: it is like using your AI in your own terminal.
-        </p>
-        <ul className="mt-2 space-y-1.5 text-white/80">
-          {points.map((point) => (
-            <li key={point} className="flex gap-2">
-              <Icon className="mt-0.5 size-3.5 shrink-0 text-emerald-400">
-                <path d={checkPath} />
-              </Icon>
-              {point}
-            </li>
-          ))}
-        </ul>
-        <button
-          type="button"
-          onClick={() => setOpen(true)}
-          className="mt-3 cursor-pointer font-semibold text-brand-soft underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-brand"
-        >
-          Why it is safe
-        </button>
-      </div>
-
       <Modal open={open} title="Safe to use on your code" wide onClose={() => setOpen(false)}>
-        <p className="mt-3 leading-relaxed">
+        <p className="leading-relaxed text-ink-2">
           Using VibeFlow is like using Claude Code or Codex yourself in a terminal. It only
           organizes the work: plans, tasks, runs and code review.
         </p>
-        <ul className="mt-4 space-y-4">
+        <ul className="mt-5 grid gap-x-6 gap-y-5 sm:grid-cols-2">
           {reasons.map((reason) => (
             <li key={reason.title} className="flex gap-3">
-              <Icon className="mt-1 size-4 shrink-0 text-emerald-400">
+              <Icon className="mt-0.5 size-4 shrink-0 text-emerald-400">
                 <path d={checkPath} />
               </Icon>
               <div className="min-w-0">
-                <h3 className="font-semibold">{reason.title}</h3>
-                <p className="mt-1 text-sm leading-relaxed text-white/75">{reason.text}</p>
+                <h3 className="font-medium text-ink">{reason.title}</h3>
+                <p className="mt-1 text-sm leading-relaxed text-ink-2">{reason.text}</p>
               </div>
             </li>
           ))}
         </ul>
       </Modal>
-    </div>
+    </>
   )
 }

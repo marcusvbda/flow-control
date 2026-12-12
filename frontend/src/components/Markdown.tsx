@@ -17,7 +17,7 @@ const elements: ComponentProps<typeof ReactMarkdown>['components'] = {
   ),
   ol: (props) => <ol className="my-2 list-decimal space-y-1 pl-6" {...props} />,
   blockquote: (props) => (
-    <blockquote className="my-3 border-l-4 border-brand/60 pl-4 text-white/80" {...props} />
+    <blockquote className="my-3 border-l-2 border-line-strong pl-4 text-ink-2" {...props} />
   ),
   a: (props) => (
     <a

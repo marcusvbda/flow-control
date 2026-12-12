@@ -13,7 +13,7 @@ export default function BackendError({
   onRetry: () => void
 }) {
   return (
-    <main className="flex min-h-dvh flex-col items-center justify-center gap-4 px-6 text-center text-white">
+    <main className="flex min-h-dvh animate-rise flex-col items-center justify-center gap-4 px-6 text-center text-ink">
       <span className="flex size-16 items-center justify-center rounded-2xl bg-amber-400/15 text-amber-300">
         <Icon className="size-8">{warningShapes}</Icon>
       </span>

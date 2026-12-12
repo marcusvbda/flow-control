@@ -61,6 +61,7 @@ export default function RunSettings({
   choice,
   options,
   loading,
+  compact = false,
   onChange,
 }: {
   providers: SavedProvider[]
@@ -68,6 +69,9 @@ export default function RunSettings({
   // The options of the selected provider, or undefined while they are being read.
   options: RunOptions | undefined
   loading: boolean
+  // In a toolbar: the labels are only for screen readers (the icon of each option says which
+  // list it is, and its tooltip names it).
+  compact?: boolean
   onChange: (choice: RunChoice) => void
 }) {
   const provider = providers.find((item) => item.id === choice.providerId)
@@ -75,7 +79,14 @@ export default function RunSettings({
     list.length > 0 ? [{ value: '', label: 'Default' }, ...list] : []
 
   return (
-    <div className="flex max-w-full min-w-0 flex-wrap gap-4">
+    // Compact, on a phone: the three side by side in one row, not three rows of a fixed bar.
+    <div
+      className={
+        compact
+          ? 'grid w-full min-w-0 grid-cols-3 gap-2 sm:flex sm:w-auto [&>div]:min-w-0 [&>div>:first-child]:sr-only [&_button>*]:min-w-0 [&_button>*]:truncate max-sm:[&_button]:pr-2.5 max-sm:[&_button]:pl-3.5 max-sm:[&_button]:text-sm'
+          : 'flex max-w-full min-w-0 flex-wrap gap-4'
+      }
+    >
       <Picker
         label="Provider"
         icon={<ProviderIcon icon={provider?.icon ?? 'claude'} className="size-4 shrink-0" />}
@@ -83,7 +94,7 @@ export default function RunSettings({
         options={providers.map((item) => ({ value: item.id, label: item.name }))}
         placeholder="No providers"
         onChange={(providerId) => onChange({ providerId, model: '', effort: '' })}
-        className="w-full! sm:w-60!"
+        className="w-full! sm:w-52!"
       />
       <Picker
         label="Model"

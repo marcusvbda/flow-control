@@ -1,55 +1,62 @@
 import { useState } from 'react'
-import { useParams } from 'react-router'
-import NotFound from '../components/NotFound'
-import PageShell from '../components/PageShell'
-import Loading from '../components/Loading'
-import ProjectActions from '../components/ProjectActions'
-import Breadcrumb from '../components/Breadcrumb'
+import { useNavigate, useParams } from 'react-router'
+import ActionMenu from '../components/ActionMenu'
 import Button from '../components/Button'
+import ConfirmDialog from '../components/ConfirmDialog'
+import EmptyState from '../components/EmptyState'
 import Icon, {
   checkCirclePath,
-  folderPath,
   nodesShapes,
+  pencilPath,
   plusPath,
   searchShapes,
+  trashPath,
 } from '../components/Icon'
-import IconTile from '../components/IconTile'
-import ProjectInfo from '../components/ProjectInfo'
+import Loading from '../components/Loading'
+import NotFound from '../components/NotFound'
+import PageShell from '../components/PageShell'
+import PathChip from '../components/PathChip'
 import SearchInput from '../components/SearchInput'
-import { useDebouncedValue } from '../hooks/useDebouncedValue'
+import Segmented from '../components/Segmented'
+import TerminalButton from '../components/TerminalButton'
 import { useBootstrap, type SavedProject } from '../services/bootstrap'
 import { useFlows, type Flow } from '../services/flows'
+import { useDeleteProject } from '../services/projects'
+import { useToastStore } from '../stores/toast'
+import ProjectDialog from './home/ProjectDialog'
 import ContextBase from './project/ContextBase'
 import DeleteFlowDialog from './project/DeleteFlowDialog'
 import FlowCard from './project/FlowCard'
 import FlowDialog from './project/FlowDialog'
 import RunAction from './project/RunAction'
-import EmptyState from '../components/EmptyState'
 
-// The two tabs of the list of flows, and what each one says when it has none.
-const tabs = [
-  { id: 'open', label: 'Open' },
-  { id: 'completed', label: 'Completed' },
-] as const
+type Tab = 'open' | 'completed'
 
 function ProjectView({ project, workspaceDir }: { project: SavedProject; workspaceDir: string }) {
+  const navigate = useNavigate()
   const [search, setSearch] = useState('')
-  const [tab, setTab] = useState<(typeof tabs)[number]['id']>('open')
+  const [tab, setTab] = useState<Tab>('open')
   // The window to create or edit a flow: closed (null), or open with the flow to edit
   // (flow: null to create a new one).
   const [dialog, setDialog] = useState<{ flow: Flow | null } | null>(null)
   const [deleting, setDeleting] = useState<Flow | null>(null)
+  const [editingProject, setEditingProject] = useState(false)
+  const [deletingProject, setDeletingProject] = useState(false)
+  const removeProject = useDeleteProject()
+  const showToast = useToastStore((state) => state.show)
   const { data, isPending, error } = useFlows(project.id)
 
-  const query = useDebouncedValue(search).trim().toLowerCase()
+  // The list is small and local: it is filtered on every key, with no wait.
+  const query = search.trim().toLowerCase()
   const found = (data ?? []).filter((flow) =>
     `${flow.name} ${flow.description}`.toLowerCase().includes(query),
   )
   // A flow is completed when the user approved what it changed, with all its tasks done. The
-  // search applies to both tabs.
+  // search applies to both tabs. The ones touched last come first.
+  const byRecent = (a: Flow, b: Flow) => b.updatedAt.localeCompare(a.updatedAt)
   const byTab = {
-    open: found.filter((flow) => !flow.approved),
-    completed: found.filter((flow) => flow.approved),
+    open: found.filter((flow) => !flow.approved).sort(byRecent),
+    completed: found.filter((flow) => flow.approved).sort(byRecent),
   }
   const flows = byTab[tab]
 
@@ -61,124 +68,145 @@ function ProjectView({ project, workspaceDir }: { project: SavedProject; workspa
 
   return (
     <PageShell
-      header={
-        <div className="flex flex-wrap items-center justify-between gap-4">
-          <Breadcrumb
+      crumbs={[{ label: 'Projects', to: '/' }]}
+      title={project.name}
+      subtitle={project.description || undefined}
+      control={
+        (data?.length ?? 0) > 0 && (
+          <SearchInput value={search} onChange={setSearch} placeholder="Search flows" shortcut />
+        )
+      }
+      actions={
+        <>
+          <TerminalButton projectId={project.id} />
+          <RunAction project={project} />
+          <ActionMenu
+            size="md"
+            label={`More options for ${project.name}`}
             items={[
-              { label: 'Projects', to: '/', icon: <path d={folderPath} /> },
-              { label: project.name },
+              {
+                label: 'Edit project',
+                icon: <path d={pencilPath} />,
+                onSelect: () => setEditingProject(true),
+              },
+              {
+                label: 'Delete project',
+                icon: <path d={trashPath} />,
+                danger: true,
+                onSelect: () => {
+                  removeProject.reset()
+                  setDeletingProject(true)
+                },
+              },
             ]}
           />
-          <ProjectActions projectId={project.id} />
-        </div>
+          <Button onClick={newFlow}>
+            <Icon>
+              <path d={plusPath} />
+            </Icon>
+            New Flow
+          </Button>
+        </>
       }
     >
-      <header className="flex flex-wrap items-start justify-between gap-x-8 gap-y-4">
-        <div className="flex min-w-0 max-w-full flex-wrap items-start gap-x-5 gap-y-3">
-          <IconTile>
-            <path d={folderPath} />
-          </IconTile>
-          <ProjectInfo
-            project={project}
-            workspaceDir={workspaceDir}
-            heading="h1"
-            titleClassName="text-3xl font-bold tracking-tight"
-          />
+      <dl className="-mt-2 flex flex-wrap items-center gap-x-6 gap-y-1 text-xs text-muted">
+        <div className="flex min-w-0 items-center gap-1">
+          <dt>Code</dt>
+          <dd className="min-w-0">
+            <PathChip path={project.path} label={`${project.name} project folder`} />
+          </dd>
         </div>
-        <RunAction project={project} />
-      </header>
-
-      <ContextBase projectId={project.id} />
-
-      <div className="flex flex-wrap items-center gap-4">
-        <SearchInput
-          value={search}
-          onChange={setSearch}
-          placeholder="Search flows..."
-          className="min-w-0 flex-1 basis-56 sm:max-w-sm"
-        />
-        <Button className="ml-auto" onClick={newFlow}>
-          <Icon>
-            <path d={plusPath} />
-          </Icon>
-          New Flow
-        </Button>
-      </div>
-
-      <div role="group" aria-label="Flows shown" className="flex flex-wrap border-b border-line">
-        {tabs.map((item) => (
-          <button
-            key={item.id}
-            type="button"
-            aria-pressed={tab === item.id}
-            onClick={() => setTab(item.id)}
-            className={`-mb-px flex cursor-pointer items-center gap-2 border-b-2 px-4 py-2 font-medium focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-brand ${tab === item.id ? 'border-brand text-white' : 'border-transparent text-muted hover:text-white'}`}
-          >
-            {item.label}
-            {data && (
-              <span className="rounded-full bg-line px-2.5 text-sm tabular-nums">
-                {byTab[item.id].length}
-              </span>
-            )}
-          </button>
-        ))}
-      </div>
-
-      {isPending ? (
-        <Loading className="py-10" />
-      ) : error ? (
-        <p role="alert" className="py-10 text-center text-red-400">
-          Could not load the flows: {error.message}
-        </p>
-      ) : flows.length === 0 ? (
-        query ? (
-          <EmptyState
-            icon={searchShapes}
-            title={`No ${tab} flow matches "${search.trim()}"`}
-            action={
-              <Button variant="secondary" onClick={() => setSearch('')}>
-                Clear search
-              </Button>
-            }
-          >
-            Try another name, or look in the other tab.
-          </EmptyState>
-        ) : tab === 'completed' ? (
-          <EmptyState icon={<path d={checkCirclePath} />} title="No completed flows yet">
-            A flow is completed when all its tasks are done and you approve the changes.
-          </EmptyState>
-        ) : (
-          <EmptyState
-            icon={nodesShapes}
-            title={data?.length ? 'No open flows' : 'No flows yet'}
-            action={
-              <Button onClick={newFlow}>
-                <Icon className="size-4">
-                  <path d={plusPath} />
-                </Icon>
-                {data?.length ? 'New Flow' : 'Create your first flow'}
-              </Button>
-            }
-          >
-            {data?.length
-              ? 'Every flow of this project is completed. Start the next one.'
-              : 'A flow is one thing you want built: describe it, plan it and run its tasks.'}
-          </EmptyState>
-        )
-      ) : (
-        // "key": each tab is a list of its own, which appears again when it is chosen.
-        <ul key={tab} className="flex flex-col gap-4">
-          {flows.map((flow) => (
-            <FlowCard
-              key={flow.id}
-              projectId={project.id}
-              flow={flow}
-              onEdit={() => setDialog({ flow })}
-              onDelete={() => setDeleting(flow)}
+        <div className="flex min-w-0 items-center gap-1">
+          <dt>Flows</dt>
+          <dd className="min-w-0">
+            <PathChip
+              path={`${workspaceDir}/projects/${project.id}/flows`}
+              label={`${project.name} flows folder`}
             />
-          ))}
-        </ul>
-      )}
+          </dd>
+        </div>
+      </dl>
+
+      <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_18rem]">
+        <section aria-label="Flows" className="flex min-w-0 flex-col gap-3">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <Segmented
+              label="Flows shown"
+              value={tab}
+              onChange={setTab}
+              options={[
+                { value: 'open', label: 'Open', count: data ? byTab.open.length : undefined },
+                {
+                  value: 'completed',
+                  label: 'Completed',
+                  count: data ? byTab.completed.length : undefined,
+                },
+              ]}
+            />
+          </div>
+
+          {isPending ? (
+            <Loading className="py-12" />
+          ) : error ? (
+            <p role="alert" className="py-10 text-center text-red-300">
+              Could not load the flows: {error.message}
+            </p>
+          ) : flows.length === 0 ? (
+            query ? (
+              <EmptyState
+                icon={searchShapes}
+                title={`No ${tab} flow matches “${search.trim()}”`}
+                action={
+                  <Button variant="secondary" onClick={() => setSearch('')}>
+                    Clear search
+                  </Button>
+                }
+              >
+                Try another name, or look in the other tab.
+              </EmptyState>
+            ) : tab === 'completed' ? (
+              <EmptyState icon={<path d={checkCirclePath} />} title="No completed flows yet">
+                A flow is completed when all its tasks are done and you approve the changes.
+              </EmptyState>
+            ) : (
+              <EmptyState
+                icon={nodesShapes}
+                title={data?.length ? 'Every flow is completed' : 'No flows yet'}
+                action={
+                  <Button onClick={newFlow}>
+                    <Icon className="size-4">
+                      <path d={plusPath} />
+                    </Icon>
+                    {data?.length ? 'Start the next flow' : 'Create your first flow'}
+                  </Button>
+                }
+              >
+                {data?.length
+                  ? 'Nothing is open in this project. The finished ones are in Completed.'
+                  : 'A flow is one thing you want built: describe it, let the AI plan it in waves of tasks, then run them.'}
+              </EmptyState>
+            )
+          ) : (
+            // "key": each tab is a list of its own, whose rows come in again when it is chosen.
+            <ul key={tab} className="stagger flex flex-col gap-2">
+              {flows.map((flow, index) => (
+                <FlowCard
+                  key={flow.id}
+                  index={index}
+                  projectId={project.id}
+                  flow={flow}
+                  onEdit={() => setDialog({ flow })}
+                  onDelete={() => setDeleting(flow)}
+                />
+              ))}
+            </ul>
+          )}
+        </section>
+
+        <aside className="min-w-0 lg:sticky lg:top-2">
+          <ContextBase projectId={project.id} />
+        </aside>
+      </div>
 
       <FlowDialog
         open={dialog !== null}
@@ -187,6 +215,30 @@ function ProjectView({ project, workspaceDir }: { project: SavedProject; workspa
         onClose={() => setDialog(null)}
       />
       <DeleteFlowDialog projectId={project.id} flow={deleting} onClose={() => setDeleting(null)} />
+
+      <ProjectDialog
+        open={editingProject}
+        project={project}
+        onClose={() => setEditingProject(false)}
+      />
+      <ConfirmDialog
+        open={deletingProject}
+        title={`Delete ${project.name}?`}
+        description="The project is removed from VibeFlow. Your project folder and its flows stay on your disk."
+        confirmLabel="Delete Project"
+        pendingLabel="Deleting..."
+        pending={removeProject.isPending}
+        error={removeProject.isError ? removeProject.error.message : undefined}
+        onConfirm={() =>
+          removeProject.mutate(project.id, {
+            onSuccess: () => {
+              showToast({ title: 'Project deleted', description: `${project.name} was removed.` })
+              navigate('/', { replace: true })
+            },
+          })
+        }
+        onCancel={() => setDeletingProject(false)}
+      />
     </PageShell>
   )
 }

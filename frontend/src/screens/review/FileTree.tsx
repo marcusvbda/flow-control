@@ -143,7 +143,7 @@ export default function FileTree({
       <li
         key={file.path}
         style={{ paddingLeft: `${depth * 1 + 0.5}rem` }}
-        className={`flex items-center gap-2 rounded-lg ${file.path === selected ? 'bg-brand/25' : 'hover:bg-line'}`}
+        className={`flex items-center gap-2 rounded-lg ${file.path === selected ? 'bg-white/8 text-ink' : 'text-ink-2 hover:bg-white/4'}`}
       >
         {!readOnly && (
           <Pick
@@ -172,7 +172,7 @@ export default function FileTree({
             {file.path.split('/').pop()}
           </span>
           <span className="shrink-0 text-xs text-emerald-400 tabular-nums">+{file.additions}</span>
-          <span className="shrink-0 text-xs text-red-400 tabular-nums">-{file.deletions}</span>
+          <span className="shrink-0 text-xs text-red-400 tabular-nums">−{file.deletions}</span>
           <span
             className={`size-2.5 shrink-0 rounded-full ${file.reviewed ? 'bg-emerald-400' : 'border border-muted'}`}
           />
@@ -231,25 +231,28 @@ export default function FileTree({
   return (
     <section
       aria-label="Changed files"
-      className="flex min-h-0 min-w-0 flex-col gap-3 rounded-xl border border-line bg-surface/60 p-3"
+      className="flex min-h-0 min-w-0 flex-col gap-3 rounded-2xl border border-line bg-surface p-3"
     >
       <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <h2 className="font-semibold">Changed Files ({files.length})</h2>
-        <p className="text-sm text-muted">
+        <h2 className="text-sm font-semibold text-ink">
+          Changed files <span className="font-normal text-muted">{files.length}</span>
+        </h2>
+        <p className="text-xs text-muted tabular-nums">
           {reviewed} of {files.length} viewed
         </p>
       </div>
       <SearchInput
         value={search}
         onChange={setSearch}
-        placeholder="Search files..."
+        placeholder="Search files"
         size="sm"
+        material="tinted"
         className="w-full shrink-0"
       />
       <div
         role="group"
         aria-label="Show files"
-        className="flex shrink-0 flex-wrap gap-1 rounded-lg border border-line p-1 text-xs"
+        className="flex shrink-0 flex-wrap gap-0.5 rounded-[10px] bg-white/5 p-0.5 text-xs"
       >
         {views.map((item) => (
           <button
@@ -260,7 +263,7 @@ export default function FileTree({
               setView(item.id)
               setPicked([])
             }}
-            className={`flex-auto cursor-pointer rounded-md px-1.5 py-1 font-medium whitespace-nowrap focus-visible:outline-2 focus-visible:outline-brand ${view === item.id ? 'bg-brand/40 text-white' : 'text-muted hover:bg-line'}`}
+            className={`flex-auto cursor-pointer rounded-md px-1.5 py-1 font-medium whitespace-nowrap focus-visible:outline-2 focus-visible:outline-brand ${view === item.id ? 'bg-[#262a30] text-ink' : 'text-muted hover:text-ink'}`}
           >
             {item.label} ({files.filter(item.has).length})
           </button>
@@ -297,7 +300,7 @@ export default function FileTree({
           </Button>
         </div>
       )}
-      <ul className="flex max-h-80 min-h-0 flex-col gap-1 overflow-x-hidden overflow-y-auto @4xl:max-h-none">
+      <ul className="scroll-minimal -mx-1 flex max-h-80 min-h-0 flex-col gap-0.5 overflow-x-hidden overflow-y-auto px-1 @4xl:max-h-none">
         {children(tree, 0)}
       </ul>
       {shown.length === 0 &&

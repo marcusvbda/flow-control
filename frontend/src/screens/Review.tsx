@@ -1,7 +1,6 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { useEffect, useState } from 'react'
 import { useNavigate, useParams } from 'react-router'
-import Breadcrumb from '../components/Breadcrumb'
 import Button from '../components/Button'
 import ConfirmDialog from '../components/ConfirmDialog'
 import Icon, {
@@ -10,21 +9,16 @@ import Icon, {
   checkPath,
   clockShapes,
   codePath,
-  documentShapes,
-  folderPath,
-  layersOutlineShapes,
   messagePath,
-  terminalPath,
 } from '../components/Icon'
-import IconTile from '../components/IconTile'
 import Loading from '../components/Loading'
 import NotFound from '../components/NotFound'
 import PageShell from '../components/PageShell'
+import Pill from '../components/Pill'
 import ProgressBar from '../components/ProgressBar'
-import ProjectActions from '../components/ProjectActions'
+import TerminalButton from '../components/TerminalButton'
 import { useBootstrap, type SavedProject } from '../services/bootstrap'
 import { useFlow, type Flow } from '../services/flows'
-import { useOpenShell } from '../services/shells'
 import { useApproveChanges, useMarkReviewed, useReview } from '../services/review'
 import { useRuns } from '../services/run'
 import { useChangesStore } from '../stores/changes'
@@ -34,16 +28,11 @@ import FileTree from './review/FileTree'
 import ChangeRequests, { emptyChange } from './review/ChangeRequests'
 import EmptyState from '../components/EmptyState'
 
-const pill = 'inline-flex items-center gap-2 rounded-lg border px-3 py-1.5 text-sm font-medium'
-const green = 'border-emerald-400/40 bg-emerald-400/10 text-emerald-300'
-const amber = 'border-amber-400/50 bg-amber-400/10 text-amber-300'
-
 function ReviewView({ project, flow }: { project: SavedProject; flow: Flow }) {
   const { data: review, isPending, error } = useReview(project.id, flow.id)
   const { data: runs = [] } = useRuns(project.id, flow.id)
   const markReviewed = useMarkReviewed(project.id, flow.id)
   const approve = useApproveChanges(project.id, flow.id)
-  const openShell = useOpenShell()
   const [selected, setSelected] = useState('')
   const [approving, setApproving] = useState(false)
   // The window of change requests, and what is being written in it.
@@ -102,110 +91,69 @@ function ReviewView({ project, flow }: { project: SavedProject; flow: Flow }) {
 
   return (
     <PageShell
-      header={
-        <div className="flex flex-wrap items-center justify-between gap-4">
-          <Breadcrumb
-            items={[
-              { label: 'Projects', to: '/', icon: <path d={folderPath} /> },
-              { label: project.name, to: `/projects/${project.id}` },
-              {
-                label: flow.name,
-                to: flowPath,
-              },
-              { label: 'Code Review' },
-            ]}
-          />
-          <ProjectActions projectId={project.id}>
-            <Button variant="secondary" onClick={() => navigate(flowPath)}>
+      wide
+      crumbs={[
+        { label: 'Projects', to: '/' },
+        { label: project.name, to: `/projects/${project.id}` },
+        { label: flow.name, to: flowPath },
+      ]}
+      title="Code Review"
+      subtitle={
+        files.length > 0 ? (
+          <span className="tabular-nums">
+            {files.length} {files.length === 1 ? 'file' : 'files'} changed ·{' '}
+            <span className="text-emerald-300">+{additions}</span>{' '}
+            <span className="text-red-300">−{deletions}</span> ·{' '}
+            {left === 0 ? 'all viewed' : `${files.length - left} of ${files.length} viewed`}
+          </span>
+        ) : (
+          'What the tasks of this flow changed in the code.'
+        )
+      }
+      actions={
+        <>
+          <TerminalButton projectId={project.id} />
+          <Button variant="glass" onClick={() => requestChange()} aria-haspopup="dialog">
+            <Icon className="size-4">
+              <path d={messagePath} />
+            </Icon>
+            Request changes
+            {drafts > 0 && (
+              <span className="rounded-full bg-white/12 px-1.5 text-[0.65rem] leading-4 tabular-nums">
+                {drafts}
+              </span>
+            )}
+          </Button>
+          {!approved && (
+            <Button
+              onClick={() => setApproving(true)}
+              disabled={!allowed || !review || approve.isPending}
+              title={blockedBy}
+            >
               <Icon className="size-4">
-                <path d={arrowLeftPath} />
+                <path d={checkPath} />
               </Icon>
-              Back to Flow
+              Approve changes
             </Button>
-          </ProjectActions>
-        </div>
+          )}
+        </>
       }
     >
-      <header className="flex min-w-0 flex-wrap items-start justify-between gap-4">
-        <div className="flex min-w-0 flex-1 basis-80 items-start gap-4">
-          <div className="hidden sm:block">
-            <IconTile>
-              <path d={codePath} />
-            </IconTile>
-          </div>
-          <div className="min-w-0">
-            <h1 className="text-3xl leading-tight font-bold tracking-tight">Code Review</h1>
-            <p className="text-muted">
-              Review the implemented changes, tests and results before approving.
-            </p>
-          </div>
-        </div>
-        <div className="ml-auto flex flex-col items-end gap-2">
-          <div className="flex flex-wrap justify-end gap-3">
-            <Button variant="secondary" onClick={() => requestChange()} aria-haspopup="dialog">
-              <Icon className="size-4">
-                <path d={messagePath} />
-              </Icon>
-              Request changes{drafts > 0 ? ` (${drafts})` : ''}
-            </Button>
-            {!approved && (
-              <Button
-                onClick={() => setApproving(true)}
-                disabled={!allowed || !review || approve.isPending}
-              >
-                <Icon className="size-4">
-                  <path d={checkPath} />
-                </Icon>
-                Approve changes
-              </Button>
-            )}
-          </div>
-          {blockedBy && <p className="text-right text-sm text-muted">{blockedBy}</p>}
-        </div>
-      </header>
-
-      <div className="flex min-w-0 flex-wrap items-center gap-3">
-        <span className={`${pill} ${stats.finished ? green : 'border-line text-white/85'}`}>
-          <Icon className="size-4">
-            {stats.finished ? <path d={checkCirclePath} /> : clockShapes}
-          </Icon>
-          {stats.finished ? 'Implementation complete' : 'Implementation in progress'}
-        </span>
-        <span className={`${pill} ${approved ? green : amber}`}>
-          <Icon className="size-4">{approved ? <path d={checkCirclePath} /> : clockShapes}</Icon>
-          {approved ? 'Changes approved' : 'Review pending'}
-        </span>
-        <span className="ml-1 text-sm text-muted">Tasks progress</span>
-        <ProgressBar value={stats.percent} className="w-72 max-w-full" />
-      </div>
-
-      <div className="flex min-w-0 flex-wrap items-center gap-x-8 gap-y-3 rounded-xl border border-line bg-surface/60 px-4 py-3">
-        <span className="flex items-center gap-2">
-          <Icon className="size-5 text-brand">{documentShapes}</Icon>
-          {files.length} {files.length === 1 ? 'file' : 'files'} changed
-        </span>
-        <span>
-          <span className="font-semibold text-emerald-400">+{additions}</span> additions
-        </span>
-        <span>
-          <span className="font-semibold text-red-400">-{deletions}</span> deletions
-        </span>
-        <span className="flex items-center gap-2">
-          <Icon className="size-5 text-brand">{layersOutlineShapes}</Icon>
-          {stats.completed} {stats.completed === 1 ? 'wave' : 'waves'} completed
-        </span>
-        <Button
-          variant="secondary"
-          onClick={() => openShell.mutate({ projectId: project.id })}
-          disabled={openShell.isPending}
-          size="sm"
-          className="ml-auto"
+      <div className="-mt-2 flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2">
+        <Pill
+          tone={stats.finished ? 'done' : 'neutral'}
+          icon={stats.finished ? <path d={checkCirclePath} /> : clockShapes}
         >
-          <Icon className="size-4">
-            <path d={terminalPath} />
-          </Icon>
-          Open in Terminal
-        </Button>
+          {stats.finished ? 'Implementation complete' : 'Implementation in progress'}
+        </Pill>
+        <Pill
+          tone={approved ? 'done' : 'warn'}
+          icon={approved ? <path d={checkCirclePath} /> : clockShapes}
+        >
+          {approved ? 'Changes approved' : 'Review pending'}
+        </Pill>
+        <ProgressBar value={stats.percent} className="w-44" />
+        {blockedBy && <p className="text-xs text-muted">{blockedBy}</p>}
       </div>
 
       {/* With nothing to list, the empty state says it. */}
@@ -244,7 +192,7 @@ function ReviewView({ project, flow }: { project: SavedProject; flow: Flow }) {
           <div className="@container min-w-0">
             <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] items-start gap-4 @4xl:grid-cols-[20rem_minmax(0,1fr)]">
               {/* Beside the diff, the list stays in view while a long file scrolls. */}
-              <div className="flex min-w-0 flex-col @4xl:sticky @4xl:top-28 @4xl:max-h-[calc(100dvh-8rem-var(--dock-height,0px))]">
+              <div className="flex min-w-0 flex-col @4xl:sticky @4xl:top-2 @4xl:max-h-[calc(100dvh-10rem-var(--dock-height,0px))]">
                 <FileTree
                   files={files}
                   selected={file.path}

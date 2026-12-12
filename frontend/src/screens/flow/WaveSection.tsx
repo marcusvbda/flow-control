@@ -1,9 +1,9 @@
 import Button from '../../components/Button'
 import Icon, {
   chevronRightPath,
-  layersOutlineShapes,
   playPath,
-  sparkleShapes,
+  replanShapes,
+  warningShapes,
 } from '../../components/Icon'
 import ProgressBar from '../../components/ProgressBar'
 import type { TaskStatus, Wave } from '../../services/flows'
@@ -13,15 +13,11 @@ import WaveStatusPill from './WaveStatusPill'
 
 const statuses: TaskStatus[] = ['todo', 'doing', 'done']
 
-const borders = {
-  completed: 'border-emerald-400/50 bg-emerald-400/5',
-  'in-progress': 'border-brand/60 bg-surface/60',
-  todo: 'border-line bg-surface/60',
-}
-
-// A wave: the header (always visible) and, when open, the board with its tasks.
+// A wave: the header (always visible) and, when open, the board with its tasks. The board grows
+// out of the header (DESIGN.md, Motion), so it is always there, inert while closed.
 export default function WaveSection({
   wave,
+  index,
   code,
   open,
   onToggleOpen,
@@ -35,6 +31,9 @@ export default function WaveSection({
   onReplan,
 }: {
   wave: Wave
+  // Its place in the flow: "W01" in the header, the flow's typographic voice.
+  index: number
+  // "Wave 01": its name in sentences and for screen readers.
   code: string
   open: boolean
   onToggleOpen: () => void
@@ -56,47 +55,64 @@ export default function WaveSection({
   const name = `${code} · ${wave.title}`
   const bodyId = `${wave.id}-board`
   const running = wave.tasks.filter((task) => runOf(task.id) === 'running')
+  const waiting = running.some((task) => waitingOf(task.id))
   // What a run of the wave would do now: not what is done, running or waiting its turn.
   const runnable = wave.tasks.some(
     (task) => task.status !== 'done' && !['running', 'queued'].includes(runOf(task.id) ?? ''),
   )
   const stopped = wave.tasks.find((task) => runOf(task.id) === 'stopped')
+  const short = `W${String(index + 1).padStart(2, '0')}`
 
   return (
-    <li className={`rounded-xl border ${borders[status]}`}>
+    <li
+      className={`overflow-hidden rounded-2xl border bg-surface transition-colors duration-200 ${
+        waiting ? 'border-amber-400/45' : running.length > 0 ? 'border-brand/40' : 'border-line'
+      }`}
+    >
       {/* A click anywhere in the header opens and closes the wave, except on its buttons. The
           keyboard does it with the button of the title. */}
       <div
         onClick={(event) => {
           if (!(event.target as Element).closest('button')) onToggleOpen()
         }}
-        className={`flex cursor-pointer flex-wrap items-center gap-x-5 gap-y-3 px-4 py-3 transition-colors hover:bg-white/3 ${open ? 'rounded-t-xl' : 'rounded-xl'}`}
+        className="flex cursor-pointer flex-wrap items-center gap-x-3 gap-y-2 px-3 py-2.5 transition-colors hover:bg-white/2 sm:px-4"
       >
         <button
           type="button"
           aria-expanded={open}
           aria-controls={bodyId}
+          aria-label={name}
           onClick={onToggleOpen}
-          className="flex max-w-full min-w-0 cursor-pointer items-center gap-4 rounded-md text-left max-sm:gap-2 focus-visible:outline-2 focus-visible:outline-brand"
+          className="flex min-w-0 flex-1 basis-60 cursor-pointer items-center gap-3 rounded-md text-left focus-visible:outline-2 focus-visible:outline-brand"
         >
           <Icon
-            className={`size-6 shrink-0 transition-transform duration-200 ${open ? 'rotate-90' : ''}`}
+            className={`size-4 shrink-0 text-muted transition-transform duration-200 ease-out-soft ${open ? 'rotate-90' : ''}`}
           >
             <path d={chevronRightPath} />
           </Icon>
-          <Icon className="size-8 shrink-0 text-brand max-sm:hidden">{layersOutlineShapes}</Icon>
-          <h2 className="min-w-0 text-lg font-semibold wrap-anywhere">{name}</h2>
+          <span
+            className={`shrink-0 rounded-md px-1.5 py-0.5 font-mono text-xs font-medium ${
+              status === 'completed'
+                ? 'bg-emerald-400/10 text-emerald-300'
+                : 'bg-white/6 text-ink-2'
+            }`}
+          >
+            {short}
+          </span>
+          <h2 className="min-w-0 truncate font-semibold text-ink" title={wave.title}>
+            {wave.title}
+          </h2>
         </button>
 
         <WaveStatusPill
           status={status}
           running={running.map((task) => task.id)}
-          waiting={running.some((task) => waitingOf(task.id))}
+          waiting={waiting}
         />
 
         {/* The progress is always the last thing, at the right edge, so that the bars of all the
             waves line up. The buttons come before it. */}
-        <div className="ml-auto flex min-h-10 max-w-full min-w-0 flex-wrap items-center justify-end gap-x-5 gap-y-3">
+        <div className="ml-auto flex max-w-full min-w-0 flex-wrap items-center justify-end gap-x-3 gap-y-2">
           {running.length > 0 && (
             <Button
               variant="secondary"
@@ -109,7 +125,7 @@ export default function WaveSection({
           )}
           {onReplan && (
             <Button variant="secondary" onClick={onReplan} aria-label={`Replan ${name}`} size="sm">
-              <Icon className="size-4">{sparkleShapes}</Icon>
+              <Icon className="size-3.5">{replanShapes}</Icon>
               Replan
             </Button>
           )}
@@ -122,47 +138,49 @@ export default function WaveSection({
               title={blockedBy}
               size="sm"
             >
-              <Icon className="size-4">
+              <Icon className="size-3.5">
                 <path d={playPath} />
               </Icon>
-              Run Wave
+              Run wave
             </Button>
           )}
-          <div className="flex max-w-full min-w-0 flex-wrap items-center justify-end gap-x-5 gap-y-2">
-            <span className="min-w-24 text-right tabular-nums">
-              {done} / {total} tasks
+          <div className="flex items-center gap-3">
+            <span className="w-10 text-right text-xs text-muted tabular-nums">
+              {done}/{total}
             </span>
-            <ProgressBar value={percent} className="w-64 max-w-full" />
+            <ProgressBar value={percent} label={false} className="w-24 sm:w-32" />
           </div>
         </div>
-        {stopped && (
-          <div className="flex w-full flex-wrap items-center justify-end gap-3 text-sm">
-            <p role="alert" className="text-red-300">
-              Task {stopped.id} stopped before finishing. Open it to see the terminal.
-            </p>
-            <Button variant="secondary" onClick={() => onDismiss(stopped.id)}>
-              Dismiss
-            </Button>
-          </div>
-        )}
       </div>
 
-      {open && (
-        <div id={bodyId}>
-            <div className="grid gap-4 border-t border-line p-4 lg:grid-cols-3">
-              {statuses.map((taskStatus) => (
-                <TaskColumn
-                  key={taskStatus}
-                  status={taskStatus}
-                  tasks={wave.tasks.filter((task) => task.status === taskStatus)}
-                  runOf={runOf}
-                  waitingOf={waitingOf}
-                  onOpen={onOpenTask}
-                />
-              ))}
-            </div>
+      {stopped && (
+        <div className="flex flex-wrap items-center gap-3 border-t border-red-400/15 bg-red-400/6 px-4 py-2 text-sm">
+          <Icon className="size-4 shrink-0 text-red-300">{warningShapes}</Icon>
+          <p role="alert" className="min-w-0 flex-1 text-red-200">
+            Task {stopped.id} stopped before finishing. Open it to see its terminal.
+          </p>
+          <Button variant="secondary" size="sm" onClick={() => onDismiss(stopped.id)}>
+            Dismiss
+          </Button>
         </div>
       )}
+
+      <div id={bodyId} className="grow-rows" data-open={open || undefined} inert={!open}>
+        <div>
+          <div className="grid items-start gap-3 border-t border-line p-3 lg:grid-cols-3">
+            {statuses.map((taskStatus) => (
+              <TaskColumn
+                key={taskStatus}
+                status={taskStatus}
+                tasks={wave.tasks.filter((task) => task.status === taskStatus)}
+                runOf={runOf}
+                waitingOf={waitingOf}
+                onOpen={onOpenTask}
+              />
+            ))}
+          </div>
+        </div>
+      </div>
     </li>
   )
 }

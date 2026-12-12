@@ -4,30 +4,28 @@ export type DotStatus = Status | 'attention'
 
 const colors: Record<DotStatus, string> = {
   ok: 'bg-emerald-400',
-  error: 'bg-red-500',
-  pending: 'bg-muted',
-  attention: 'bg-amber-400',
+  error: 'bg-red-400',
+  pending: 'bg-muted/60',
+  attention: 'bg-amber-400 animate-breathe',
 }
 
-// Small colored dot. Give it a "label" when there is no text beside it, for screen readers.
-// While pending, or asking for attention, the dot pulses and a ring spreads out from it.
-export default function StatusDot({ status, label }: { status: DotStatus; label?: string }) {
-  const pulses = status === 'pending' || status === 'attention'
+// A small coloured dot for a real state. Give it a "label" when there is no text beside it, for
+// screen readers. Only "attention" moves (a soft ring that breathes): it is the one state that is
+// waiting for the user. A check in progress is a still grey dot.
+export default function StatusDot({
+  status,
+  label,
+  size = 'md',
+}: {
+  status: DotStatus
+  label?: string
+  size?: 'sm' | 'md'
+}) {
   return (
     <span
       // Without a label the text beside the dot already says it.
       {...(label ? { role: 'img', 'aria-label': label } : { 'aria-hidden': true })}
-      className="relative inline-flex size-2.5 shrink-0"
-    >
-      {pulses && (
-        <span
-          aria-hidden="true"
-          className={`absolute inline-flex size-full animate-ping rounded-full opacity-75 ${colors[status]}`}
-        />
-      )}
-      <span
-        className={`relative inline-flex size-full rounded-full ${colors[status]} ${pulses ? 'animate-pulse' : ''}`}
-      />
-    </span>
+      className={`inline-block shrink-0 rounded-full ${size === 'sm' ? 'size-1.5' : 'size-2'} ${colors[status]}`}
+    />
   )
 }

@@ -31,11 +31,12 @@ export default function TerminalPanel({
   return (
     <section
       aria-label={title}
-      className="shrink-0 overflow-hidden rounded-xl border border-line bg-[#0d0e13] shadow-2xl shadow-black/50"
+      // The one panel with a deep shadow: it floats over the page while the page scrolls under it.
+      className="shrink-0 animate-rise overflow-hidden rounded-2xl border border-line-strong bg-well shadow-[0_18px_60px_rgb(0_0_0/0.55)]"
     >
-      <div className="flex items-center gap-3 px-4 py-2.5">
+      <div className="flex items-center gap-3 border-b border-line px-4 py-2.5">
         <StatusDot status={status} />
-        <h2 className="min-w-0 flex-1 truncate font-medium">{title}</h2>
+        <h2 className="min-w-0 flex-1 truncate text-sm font-medium text-ink">{title}</h2>
         <button
           type="button"
           aria-expanded={!minimized}

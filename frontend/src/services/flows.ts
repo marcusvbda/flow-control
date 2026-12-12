@@ -65,10 +65,16 @@ const flowsKey = (projectId: string) => ['flows', projectId] as const
 const flowKey = (projectId: string, flowId: string) => ['flows', projectId, flowId] as const
 const flowsUrl = (projectId: string) => `/api/projects/${encodeURIComponent(projectId)}/flows`
 
+// The flows of a project, in the same cache as the list of the project (the command palette
+// reads the flows of every project with it).
+export const flowsQuery = (projectId: string) => ({
+  queryKey: flowsKey(projectId),
+  queryFn: () => api<Flow[]>(flowsUrl(projectId)),
+})
+
 export function useFlows(projectId: string) {
   return useQuery({
-    queryKey: flowsKey(projectId),
-    queryFn: () => api<Flow[]>(flowsUrl(projectId)),
+    ...flowsQuery(projectId),
     // Runs go on while the list is open: the status of each card follows them.
     refetchInterval: 3000,
   })

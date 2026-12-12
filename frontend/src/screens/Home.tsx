@@ -1,18 +1,15 @@
 import { useState } from 'react'
 import Button from '../components/Button'
 import ConfirmDialog from '../components/ConfirmDialog'
+import EmptyState from '../components/EmptyState'
 import Icon, { folderPath, plusPath, searchShapes } from '../components/Icon'
 import PageShell from '../components/PageShell'
-import PageHeader from '../components/PageHeader'
-import ProvidersBar from '../components/ProvidersBar'
 import SearchInput from '../components/SearchInput'
-import { useDebouncedValue } from '../hooks/useDebouncedValue'
 import { useBootstrap, type SavedProject } from '../services/bootstrap'
 import { useDeleteProject, usePending } from '../services/projects'
 import { useToastStore } from '../stores/toast'
 import ProjectCard from './home/ProjectCard'
 import ProjectDialog from './home/ProjectDialog'
-import EmptyState from '../components/EmptyState'
 
 export default function Home() {
   const { data } = useBootstrap()
@@ -26,9 +23,16 @@ export default function Home() {
   const remove = useDeleteProject()
   const showToast = useToastStore((state) => state.show)
 
-  const query = useDebouncedValue(search).trim().toLowerCase()
+  // The list is small and local: it is filtered on every key, with no wait.
+  const query = search.trim().toLowerCase()
   const visible = projects.filter((project) =>
     `${project.name} ${project.description}`.toLowerCase().includes(query),
+  )
+
+  // What waits for the user across all projects, said once under the title.
+  const waiting = pending.reduce(
+    (sum, item) => sum + item.attention + item.plans + item.changes + item.stopped,
+    0,
   )
 
   function confirmDelete() {
@@ -41,52 +45,48 @@ export default function Home() {
     })
   }
 
+  const newProject = (
+    <Button onClick={() => setDialog({ project: null })}>
+      <Icon>
+        <path d={plusPath} />
+      </Icon>
+      New Project
+    </Button>
+  )
+
   return (
     <PageShell
-      header={
-        <PageHeader
-          icon={<path d={folderPath} />}
-          title="Projects"
-          subtitle="Manage your projects, flows and execution."
-        >
-          <ProvidersBar />
-        </PageHeader>
+      title="Projects"
+      subtitle={
+        projects.length === 0 ? (
+          'Folders of code you plan and run work on.'
+        ) : (
+          <>
+            {projects.length} {projects.length === 1 ? 'project' : 'projects'}
+            {waiting > 0 && (
+              <span className="text-amber-200">
+                {' '}
+                · {waiting} {waiting === 1 ? 'thing waits' : 'things wait'} for you
+              </span>
+            )}
+          </>
+        )
       }
+      control={
+        projects.length > 0 && (
+          <SearchInput value={search} onChange={setSearch} placeholder="Search projects" shortcut />
+        )
+      }
+      actions={projects.length > 0 && newProject}
     >
-      <div className="flex flex-wrap items-center gap-4">
-        <SearchInput
-          value={search}
-          onChange={setSearch}
-          placeholder="Search projects..."
-          className="min-w-0 flex-1 basis-56 sm:max-w-sm"
-        />
-        <Button onClick={() => setDialog({ project: null })} className="ml-auto">
-          <Icon>
-            <path d={plusPath} />
-          </Icon>
-          New Project
-        </Button>
-      </div>
-
       {projects.length === 0 ? (
-        <EmptyState
-          icon={<path d={folderPath} />}
-          title="No projects yet"
-          action={
-            <Button onClick={() => setDialog({ project: null })}>
-              <Icon className="size-4">
-                <path d={plusPath} />
-              </Icon>
-              Add your first project
-            </Button>
-          }
-        >
+        <EmptyState icon={<path d={folderPath} />} title="No projects yet" action={newProject}>
           A project is a folder of code that you work on. Add one to plan and run flows on it.
         </EmptyState>
       ) : visible.length === 0 ? (
         <EmptyState
           icon={searchShapes}
-          title={`No project matches "${search.trim()}"`}
+          title={`No project matches “${search.trim()}”`}
           action={
             <Button variant="secondary" onClick={() => setSearch('')}>
               Clear search
@@ -96,12 +96,12 @@ export default function Home() {
           Try another name or a word of its description.
         </EmptyState>
       ) : (
-        <ul className="flex flex-col gap-4">
-          {visible.map((project) => (
+        <ul className="stagger flex flex-col gap-2">
+          {visible.map((project, index) => (
             <ProjectCard
               key={project.id}
+              index={index}
               project={project}
-              workspaceDir={data?.workspaceDir ?? ''}
               pending={pending.find((item) => item.projectId === project.id)}
               onEdit={() => setDialog({ project })}
               onDelete={() => setDeleting(project)}
@@ -120,7 +120,7 @@ export default function Home() {
         open={deleting !== null}
         title={`Delete ${deleting?.name ?? 'project'}?`}
         description="The project is removed from VibeFlow. Your project folder and its flows stay on your disk."
-        confirmLabel="Yes, delete"
+        confirmLabel="Delete Project"
         pendingLabel="Deleting..."
         pending={remove.isPending}
         error={remove.isError ? remove.error.message : undefined}

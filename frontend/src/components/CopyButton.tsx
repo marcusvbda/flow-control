@@ -2,7 +2,8 @@ import { useState } from 'react'
 import { useToastStore } from '../stores/toast'
 import Icon, { copyShapes } from './Icon'
 
-// Copies "text" to the clipboard, shows a check for a moment and tells it in a toast.
+// Copies "text" to the clipboard and shows a check for a moment. The check says it where the eye
+// already is; a toast is only for when it fails.
 export default function CopyButton({ text, label }: { text: string; label: string }) {
   const [copied, setCopied] = useState(false)
   const showToast = useToastStore((state) => state.show)
@@ -10,6 +11,7 @@ export default function CopyButton({ text, label }: { text: string; label: strin
   async function copy(event: React.MouseEvent) {
     // Inside clickable cards: copying must not also select the card.
     event.stopPropagation()
+    event.preventDefault()
     try {
       await navigator.clipboard.writeText(text)
     } catch {
@@ -20,11 +22,8 @@ export default function CopyButton({ text, label }: { text: string; label: strin
       )
       return
     }
-    // Long values (paths) are cut: the toast only has to say what was copied.
-    const preview = text.length > 80 ? `${text.slice(0, 77)}...` : text
-    showToast({ title: 'Copied to clipboard', description: preview }, 2500)
     setCopied(true)
-    setTimeout(() => setCopied(false), 1500)
+    setTimeout(() => setCopied(false), 1400)
   }
 
   return (
@@ -32,10 +31,15 @@ export default function CopyButton({ text, label }: { text: string; label: strin
       type="button"
       onClick={copy}
       aria-label={label}
-      title={copied ? 'Copied!' : 'Copy'}
-      className="shrink-0 cursor-pointer rounded p-1 text-white/85 transition hover:bg-brand/30 focus-visible:outline-2 focus-visible:outline-brand"
+      title={copied ? 'Copied' : 'Copy'}
+      className={`flex size-6 shrink-0 cursor-pointer items-center justify-center rounded transition-colors focus-visible:outline-2 focus-visible:outline-brand ${
+        copied ? 'text-emerald-300' : 'text-muted hover:bg-white/8 hover:text-ink'
+      }`}
     >
-      <Icon className="size-4">{copied ? <path d="m5 12 5 5 9-10" /> : copyShapes}</Icon>
+      <Icon className="size-3.5">{copied ? <path d="m5 12 5 5 9-10" /> : copyShapes}</Icon>
+      <span role="status" className="sr-only">
+        {copied ? 'Copied' : ''}
+      </span>
     </button>
   )
 }

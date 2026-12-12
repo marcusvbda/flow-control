@@ -1,4 +1,5 @@
 import ProgressFill from '../../components/ProgressFill'
+import Spinner from '../../components/Spinner'
 import type { SavedProvider } from '../../services/bootstrap'
 import {
   availablePercent,
@@ -39,20 +40,20 @@ function LimitRow({ limit }: { limit: Limit }) {
   return (
     <div
       title={`${available}% available · resets in ${formatReset(limit.resetsAt)}`}
-      className="flex flex-wrap items-center gap-x-2 text-sm"
+      className="flex flex-wrap items-center gap-x-2.5 text-xs tabular-nums"
     >
-      <span className="w-11 shrink-0 text-muted">{label}</span>
+      <span className="w-10 shrink-0 text-muted">{label}</span>
       <div
         role="progressbar"
         aria-valuemin={0}
         aria-valuemax={100}
         aria-valuenow={available}
         aria-label={`${label} plan available`}
-        className="h-1.5 w-20 shrink-0 overflow-hidden rounded-full bg-line"
+        className="h-1.5 w-20 shrink-0 overflow-hidden rounded-full bg-white/8"
       >
         <ProgressFill percent={available} className={barColors[availabilityTone(available)]} />
       </div>
-      <span className="w-10 shrink-0 text-right font-semibold">{available}%</span>
+      <span className="w-9 shrink-0 text-right font-medium text-ink">{available}%</span>
       <span className="text-muted">{formatReset(limit.resetsAt)}</span>
     </div>
   )
@@ -64,20 +65,16 @@ export default function UsageCell({ provider }: { provider: SavedProvider }) {
 
   if (isPending) {
     return (
-      <span
-        role="status"
-        aria-label="Loading usage"
-        className="block h-9 w-52 animate-pulse rounded bg-line"
-      />
+      <span role="status" className="flex items-center gap-2 text-xs text-muted">
+        <Spinner className="size-3" />
+        Reading usage
+      </span>
     )
   }
   if (isError || !data.supported) {
     return (
-      <span
-        title={isError ? 'Could not read the usage.' : 'This provider does not report its usage.'}
-        className="text-muted"
-      >
-        —
+      <span className="text-xs text-muted">
+        {isError ? 'Could not read the usage' : 'Not reported by this provider'}
       </span>
     )
   }
@@ -86,11 +83,8 @@ export default function UsageCell({ provider }: { provider: SavedProvider }) {
 
   if (data.limits.length === 0) {
     return (
-      <span
-        title={details ? `No plan limit reported\n\n${details}` : undefined}
-        className="text-muted"
-      >
-        —
+      <span title={details} className="text-xs text-muted">
+        No plan limit reported
       </span>
     )
   }

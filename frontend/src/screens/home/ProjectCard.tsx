@@ -1,80 +1,87 @@
-import { useNavigate } from 'react-router'
-import Button from '../../components/Button'
+import type { CSSProperties } from 'react'
+import { Link } from 'react-router'
 import ActionMenu from '../../components/ActionMenu'
 import Icon, {
-  arrowRightPath,
+  chevronRightPath,
   clockShapes,
-  folderPath,
   pencilPath,
   trashPath,
   warningShapes,
 } from '../../components/Icon'
-import IconTile from '../../components/IconTile'
+import Monogram from '../../components/Monogram'
+import PathChip from '../../components/PathChip'
 import PendingTag from '../../components/PendingTag'
-import ProjectInfo from '../../components/ProjectInfo'
 import type { SavedProject } from '../../services/bootstrap'
 import type { Pending } from '../../services/projects'
 
+// A project in the list: the whole row opens it. What waits for the user in it is said on the
+// row, so the list is also the place to see where to go next.
 export default function ProjectCard({
   project,
-  workspaceDir,
+  index,
   pending,
   onEdit,
   onDelete,
 }: {
   project: SavedProject
-  workspaceDir: string
+  // Its place in the list, for the order in which the rows come in.
+  index: number
   // What waits for the user in the project.
   pending?: Pending
   onEdit: () => void
   onDelete: () => void
 }) {
-  const navigate = useNavigate()
-  const open = () => navigate(`/projects/${project.id}`)
   const { attention = 0, plans = 0, changes = 0, stopped = 0 } = pending ?? {}
 
   return (
-    <li className="flex flex-wrap items-center gap-x-6 gap-y-4 rounded-xl border border-line bg-surface/60 p-4">
-      <div className="flex min-w-0 flex-1 basis-72 items-center gap-4">
-        <IconTile>
-          <path d={folderPath} />
-        </IconTile>
-        <div className="min-w-0 flex-1">
-          <ProjectInfo project={project} workspaceDir={workspaceDir} />
-          {attention + plans + changes + stopped > 0 && (
-            <div className="mt-3 flex flex-wrap gap-2">
-              {attention > 0 && (
-                <PendingTag tone="urgent" icon={warningShapes}>
-                  Needs your attention{attention > 1 && ` (${attention})`}
-                </PendingTag>
-              )}
-              {stopped > 0 && (
-                <PendingTag tone="error" icon={warningShapes}>
-                  Stopped with an error{stopped > 1 && ` (${stopped})`}
-                </PendingTag>
-              )}
-              {plans > 0 && (
-                <PendingTag icon={warningShapes}>
-                  {plans === 1 ? '1 plan' : `${plans} plans`} awaiting approval
-                </PendingTag>
-              )}
-              {changes > 0 && (
-                <PendingTag icon={clockShapes}>
-                  {changes === 1 ? '1 flow' : `${changes} flows`} awaiting final approval
-                </PendingTag>
-              )}
-            </div>
-          )}
+    <li
+      style={{ '--i': index } as CSSProperties}
+      className="group relative flex flex-wrap items-center gap-x-4 gap-y-3 rounded-xl border border-line bg-surface px-4 py-3.5 transition-colors duration-150 hover:border-line-strong hover:bg-surface-2 has-[a:focus-visible]:outline-2 has-[a:focus-visible]:outline-brand"
+    >
+      <Monogram name={project.name} />
+      <div className="min-w-0 flex-1 basis-56">
+        {/* Its "after" covers the whole row: a click anywhere on it opens the project. */}
+        <Link
+          to={`/projects/${project.id}`}
+          className="block truncate text-base font-semibold text-ink outline-none after:absolute after:inset-0 after:rounded-xl"
+        >
+          {project.name}
+        </Link>
+        {project.description && (
+          <p className="truncate text-sm text-muted">{project.description}</p>
+        )}
+        {/* Above the link's cover, so that its copy button can be pressed. */}
+        <div className="relative z-10 -ml-2 mt-1 flex max-w-full">
+          <PathChip path={project.path} label={`${project.name} project folder`} />
         </div>
       </div>
 
-      <div className="flex flex-wrap items-center gap-3">
-        <Button variant="secondary" onClick={open}>
-          Open
-          <Icon className="size-4">
-            <path d={arrowRightPath} />
-          </Icon>
-        </Button>
+      {attention + plans + changes + stopped > 0 && (
+        <div className="flex flex-wrap justify-end gap-1.5">
+          {attention > 0 && (
+            <PendingTag tone="urgent" icon={warningShapes}>
+              Needs you{attention > 1 && ` (${attention})`}
+            </PendingTag>
+          )}
+          {stopped > 0 && (
+            <PendingTag tone="error" icon={warningShapes}>
+              Stopped with an error{stopped > 1 && ` (${stopped})`}
+            </PendingTag>
+          )}
+          {plans > 0 && (
+            <PendingTag icon={warningShapes}>
+              {plans === 1 ? 'Plan to approve' : `${plans} plans to approve`}
+            </PendingTag>
+          )}
+          {changes > 0 && (
+            <PendingTag icon={clockShapes}>
+              {changes === 1 ? 'Changes to review' : `${changes} flows to review`}
+            </PendingTag>
+          )}
+        </div>
+      )}
+
+      <div className="relative z-10 flex items-center gap-1">
         <ActionMenu
           label={`More options for ${project.name}`}
           items={[
@@ -82,6 +89,9 @@ export default function ProjectCard({
             { label: 'Delete', icon: <path d={trashPath} />, onSelect: onDelete, danger: true },
           ]}
         />
+        <Icon className="size-4 text-muted transition-transform duration-150 group-hover:translate-x-0.5 group-hover:text-ink-2">
+          <path d={chevronRightPath} />
+        </Icon>
       </div>
     </li>
   )

@@ -40,13 +40,15 @@ export default function DiffView({
   return (
     <section
       aria-label={file.path}
-      className="min-w-0 overflow-hidden rounded-xl border border-line bg-surface/60"
+      className="min-w-0 overflow-hidden rounded-2xl border border-line bg-surface"
     >
       <div className="flex flex-wrap items-center gap-3 border-b border-line px-4 py-2">
-        <Icon className="size-5 text-brand">
+        <Icon className="size-4 text-muted">
           <path d={codePath} />
         </Icon>
-        <h2 className="min-w-0 flex-1 basis-40 font-semibold wrap-anywhere">{file.path}</h2>
+        <h2 className="min-w-0 flex-1 basis-40 font-mono text-sm font-medium text-ink wrap-anywhere">
+          {file.path}
+        </h2>
         <label className="flex cursor-pointer items-center gap-2 text-sm font-medium text-emerald-300 has-disabled:cursor-default">
           <input
             type="checkbox"
@@ -74,12 +76,12 @@ export default function DiffView({
           ]}
         />
       </div>
-      <p className="flex flex-wrap gap-x-5 border-b border-line px-4 py-1.5 text-sm">
+      <p className="flex flex-wrap gap-x-4 border-b border-line px-4 py-1.5 text-xs text-ink-2 tabular-nums">
         <span>
           <span className="font-semibold text-emerald-400">+{file.additions}</span> additions
         </span>
         <span>
-          <span className="font-semibold text-red-400">-{file.deletions}</span> deletions
+          <span className="font-semibold text-red-400">−{file.deletions}</span> deletions
         </span>
         <span className="text-muted capitalize">{file.status}</span>
       </p>

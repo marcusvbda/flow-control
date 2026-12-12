@@ -1,17 +1,18 @@
+import { shortPath } from '../services/paths'
 import CopyButton from './CopyButton'
-import Icon, { folderPath } from './Icon'
 
-// A folder path with a button to copy it. Long paths are cut, the full path is in the tooltip.
+// A folder path, as code: the home folder as "~", the end of it kept in view when it is cut (the
+// end is what tells two paths apart), the full path in the tooltip and in what is copied.
 export default function PathChip({ path, label }: { path: string; label: string }) {
   return (
-    <span className="flex max-w-full min-w-0 items-center gap-2.5 rounded-lg border border-line bg-canvas/60 py-1 pr-1.5 pl-3">
-      <Icon className="size-5 shrink-0 text-white/90">
-        <path d={folderPath} />
-      </Icon>
-      <span title={path} className="truncate">
-        {path}
+    <span className="group/path flex max-w-full min-w-0 items-center gap-1 rounded-md py-0.5 pr-0.5 pl-2 font-mono text-xs text-ink-2 hover:bg-white/4">
+      {/* "rtl" cuts the start of the path, not its end; the "ltr" mark keeps the slashes in place. */}
+      <span title={path} dir="rtl" className="min-w-0 truncate text-left">
+        <bdi dir="ltr">{shortPath(path)}</bdi>
       </span>
-      <CopyButton text={path} label={`Copy ${label}`} />
+      <span className="opacity-0 transition-opacity group-hover/path:opacity-100 focus-within:opacity-100">
+        <CopyButton text={path} label={`Copy ${label}`} />
+      </span>
     </span>
   )
 }

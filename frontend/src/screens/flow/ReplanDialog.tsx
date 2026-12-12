@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react'
 import Button from '../../components/Button'
-import Icon, { sparkleShapes } from '../../components/Icon'
+import Icon, { replanShapes } from '../../components/Icon'
 import MarkdownEditor from '../../components/MarkdownEditor'
 import Modal from '../../components/Modal'
 
@@ -40,7 +40,7 @@ export default function ReplanDialog({
         <div className="flex min-w-0 flex-wrap items-center justify-between gap-3">
           {settings}
           <Button onClick={onReplan} disabled={!canReplan || !feedback.trim()} className="ml-auto">
-            <Icon className="size-4">{sparkleShapes}</Icon>
+            <Icon className="size-4">{replanShapes}</Icon>
             Replan
           </Button>
         </div>

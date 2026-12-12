@@ -108,7 +108,11 @@ export default function TerminalDock() {
   }
 
   return (
-    <section ref={dock} aria-label="Terminals" className="shrink-0 border-t border-line bg-raised">
+    <section
+      ref={dock}
+      aria-label="Terminals"
+      className="shrink-0 animate-rise border-t border-line-strong bg-[#101215]"
+    >
       {/* On a narrow screen the tabs get a line of their own, below the buttons. */}
       <div className="flex items-start gap-2 px-3 py-1.5 max-sm:flex-wrap">
         <Icon className="mt-1.5 size-5 text-muted max-sm:hidden">
@@ -126,7 +130,7 @@ export default function TerminalDock() {
               <div
                 key={shell.id}
                 role="presentation"
-                className={`flex max-w-full min-w-0 items-center rounded-md ${selected ? 'bg-line' : 'hover:bg-line/50'}`}
+                className={`flex max-w-full min-w-0 items-center rounded-md transition-colors ${selected ? 'bg-white/8' : 'hover:bg-white/4'}`}
               >
                 {renamingId === shell.id ? (
                   <input
@@ -225,7 +229,8 @@ export default function TerminalDock() {
       {/* Every terminal keeps its size while it is not shown, so it is not refitted. */}
       <div
         style={{ height: collapsed ? 0 : PANEL_HEIGHT }}
-        className="overflow-hidden bg-[#0b0c0e]"
+        // The panel slides shut and open instead of jumping (the terminals keep their size).
+        className="overflow-hidden bg-well transition-[height] duration-260 ease-out-soft motion-reduce:transition-none"
         inert={collapsed}
       >
         <div style={{ height: PANEL_HEIGHT }} className="relative">

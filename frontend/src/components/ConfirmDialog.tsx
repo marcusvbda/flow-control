@@ -1,4 +1,5 @@
 import { useId } from 'react'
+import Icon, { warningShapes } from './Icon'
 import {
   GlassDialog,
   GlassDialogClose,
@@ -7,10 +8,17 @@ import {
   GlassDialogFooter,
   GlassDialogTitle,
 } from './liquid-glass/glass-dialog'
+import { PANE } from './Modal'
 
-// Asks the user to confirm before an action; a destructive one (the default) is shown in red. It is an
-// alert dialog, so that the focus starts on "Cancel". Only its buttons close it. While "pending" it
-// cannot be closed.
+// The kit's main answer is Apple's blue; here it is the app's one accent, and a destruction the
+// user chose is confirmed on red (DESIGN.md: one accent, status colours carry meaning).
+const MAIN = {
+  primary: 'bg-brand! text-on-brand! hover:brightness-110!',
+  danger: 'bg-red-500! text-white! hover:brightness-110!',
+}
+
+// Asks the user to confirm before an action. It is an alert dialog, so that the focus starts on
+// "Cancel". Only its buttons close it. While "pending" it cannot be closed.
 export default function ConfirmDialog({
   open,
   title,
@@ -47,19 +55,28 @@ export default function ConfirmDialog({
     // The buttons run their own "onClick" and the dialog stays open until the caller says "open: false".
     <GlassDialog alert open={open} dismissible={false} onOpenChange={() => {}}>
       <GlassDialogContent
+        {...PANE}
         aria-describedby={`${id}description`}
-        className={`${other ? 'w-[min(34rem,calc(100%-2rem))]!' : 'w-[min(26rem,calc(100%-2rem))]!'} rounded-[28px]! p-5! text-sm!`}
+        className={`${other ? 'w-[min(32rem,calc(100%-2rem))]!' : 'w-[min(25rem,calc(100%-2rem))]!'} rounded-[26px]! p-5! text-sm! text-ink`}
       >
-        <GlassDialogTitle>{title}</GlassDialogTitle>
-        <GlassDialogDescription id={`${id}description`}>{description}</GlassDialogDescription>
+        <GlassDialogTitle className="text-base! tracking-tight">{title}</GlassDialogTitle>
+        <GlassDialogDescription
+          id={`${id}description`}
+          className="text-sm! leading-relaxed! opacity-100! text-ink-2"
+        >
+          {description}
+        </GlassDialogDescription>
         {warning && (
-          <p className="rounded-xl border border-amber-400/40 bg-amber-400/10 px-3 py-2 text-sm leading-relaxed text-amber-300">
+          <p className="flex gap-2.5 rounded-xl bg-amber-400/10 px-3 py-2.5 text-sm leading-relaxed text-amber-200">
+            <Icon className="mt-0.5 size-4 shrink-0 text-amber-300">{warningShapes}</Icon>
             {warning}
           </p>
         )}
-        <p role="alert" className="-my-1 min-h-4 text-sm text-red-400">
-          {error}
-        </p>
+        {error && (
+          <p role="alert" className="-my-1 text-sm text-red-300">
+            {error}
+          </p>
+        )}
         <GlassDialogFooter>
           <GlassDialogClose onClick={onCancel} disabled={pending}>
             Cancel
@@ -70,9 +87,10 @@ export default function ConfirmDialog({
             </GlassDialogClose>
           )}
           <GlassDialogClose
-            variant={tone === 'danger' ? 'destructive' : 'solid'}
+            variant="solid"
             onClick={onConfirm}
             disabled={pending}
+            className={MAIN[tone]}
           >
             {pending ? pendingLabel : confirmLabel}
           </GlassDialogClose>

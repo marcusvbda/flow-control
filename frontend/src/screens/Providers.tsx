@@ -2,17 +2,8 @@ import { useQueries } from '@tanstack/react-query'
 import { useState } from 'react'
 import Button from '../components/Button'
 import ConfirmDialog from '../components/ConfirmDialog'
-import Icon, {
-  checkCirclePath,
-  layersOutlineShapes,
-  plusPath,
-  sortPath,
-  terminalPath,
-} from '../components/Icon'
+import Icon, { plusPath, sortPath, terminalPath } from '../components/Icon'
 import PageShell from '../components/PageShell'
-import PageHeader from '../components/PageHeader'
-import ProviderIcon from '../components/ProviderIcon'
-import StatCard from '../components/StatCard'
 import { aliasCheckOptions, aliasStatus } from '../services/aliasCheck'
 import { useBootstrap, type SavedProvider } from '../services/bootstrap'
 import { useSaveProviders } from '../services/providers'
@@ -21,7 +12,7 @@ import ProviderDialog from './providers/ProviderDialog'
 import ProviderRowView from './providers/ProviderRowView'
 import EmptyState from '../components/EmptyState'
 
-const headerClass = 'px-4 py-4 font-medium'
+const headerClass = 'px-4 py-2.5 text-xs font-medium text-muted'
 
 export default function Providers() {
   const { data } = useBootstrap()
@@ -50,7 +41,6 @@ export default function Providers() {
 
   const checking = [...statuses.values()].filter((status) => status === 'pending').length
   const online = [...statuses.values()].filter((status) => status === 'ok').length
-  const workingPercent = providers.length ? Math.round((online / providers.length) * 100) : 0
 
   function confirmDelete() {
     if (!deleting) return
@@ -65,55 +55,39 @@ export default function Providers() {
     )
   }
 
+  const offline = providers.length - online - checking
+
   return (
     <PageShell
-      header={
-        <PageHeader
-          icon={<path d={terminalPath} />}
-          title="AI Providers"
-          subtitle="Manage your AI providers, aliases, usage and status."
-        >
-          <div className="flex items-center gap-3">
-            <Button onClick={() => setDialog({ provider: null })}>
-              <Icon>
-                <path d={plusPath} />
-              </Icon>
-              New Provider
-            </Button>
-          </div>
-        </PageHeader>
-      }
-    >
-      <section aria-label="Summary" className="grid gap-4 sm:grid-cols-2">
-        <StatCard icon={layersOutlineShapes}>
-          <p className="text-lg font-semibold">
-            {providers.length} {providers.length === 1 ? 'Provider' : 'Providers'}
-          </p>
-          <p className="mt-1">
+      title="AI Providers"
+      subtitle={
+        providers.length === 0 ? (
+          'The Claude Code or Codex commands that plan and run your flows.'
+        ) : (
+          <>
+            {providers.length} {providers.length === 1 ? 'provider' : 'providers'} ·{' '}
             {checking > 0 ? (
-              <span className="animate-pulse text-muted">Checking {checking}...</span>
+              `checking ${checking}`
             ) : (
               <>
-                <span className="text-emerald-400">{online} online</span>
-                <span className="text-muted"> · </span>
-                <span className="text-red-400">{providers.length - online} offline</span>
+                <span className="text-emerald-300">{online} online</span>
+                {offline > 0 && <span className="text-red-300"> · {offline} offline</span>}
               </>
             )}
-          </p>
-        </StatCard>
-
-        <StatCard icon={<path d={checkCirclePath} className="text-emerald-400" />}>
-          <p className="text-lg font-semibold">
-            {checking > 0 ? (
-              <span className="animate-pulse text-muted">—</span>
-            ) : (
-              `${workingPercent}%`
-            )}
-          </p>
-          <p className="mt-1 text-muted">Aliases working</p>
-        </StatCard>
-      </section>
-
+          </>
+        )
+      }
+      actions={
+        providers.length > 0 && (
+          <Button onClick={() => setDialog({ provider: null })}>
+            <Icon>
+              <path d={plusPath} />
+            </Icon>
+            New Provider
+          </Button>
+        )
+      }
+    >
       {providers.length === 0 ? (
         <EmptyState
           icon={<path d={terminalPath} />}
@@ -131,11 +105,11 @@ export default function Providers() {
           flows.
         </EmptyState>
       ) : (
-        <div className="rounded-xl border border-line bg-surface/60">
+        <div className="animate-rise overflow-hidden rounded-2xl border border-line bg-surface">
           {/* On a narrow screen each provider is a card, so that nothing scrolls sideways. */}
           <table className="block w-full text-left lg:table">
             <thead className="hidden lg:table-header-group">
-              <tr className="border-b border-line text-white/90">
+              <tr className="border-b border-line">
                 <th
                   scope="col"
                   className={headerClass}
@@ -153,7 +127,7 @@ export default function Providers() {
                   </button>
                 </th>
                 <th scope="col" className={headerClass}>
-                  Alias <span className="font-normal text-muted">(command)</span>
+                  Command
                 </th>
                 <th scope="col" className={headerClass}>
                   Status
@@ -162,7 +136,7 @@ export default function Providers() {
                   Usage
                 </th>
                 <th scope="col" className={headerClass}>
-                  Actions
+                  <span className="sr-only">Actions</span>
                 </th>
               </tr>
             </thead>

@@ -19,7 +19,17 @@ export function LogoMark({ className = 'size-11' }: { className?: string }) {
       </defs>
       <rect x="6" y="6" width="88" height="88" rx="22" fill={`url(#${id}carbon)`} />
       <rect x="6" y="6" width="88" height="88" rx="22" fill={`url(#${id}glow)`} />
-      <rect x="6.6" y="6.6" width="86.8" height="86.8" rx="21.4" fill="none" stroke="#fff" strokeOpacity="0.12" strokeWidth="1.2" />
+      <rect
+        x="6.6"
+        y="6.6"
+        width="86.8"
+        height="86.8"
+        rx="21.4"
+        fill="none"
+        stroke="#fff"
+        strokeOpacity="0.12"
+        strokeWidth="1.2"
+      />
       <g fill="none" strokeWidth="8.5" strokeLinecap="round" strokeLinejoin="round">
         <path d="M28 27.5 50 40.5 72 27.5" stroke="#00a19c" />
         <path d="M28 43.5 50 56.5 72 43.5" stroke="#c9ced3" />
@@ -31,8 +41,8 @@ export function LogoMark({ className = 'size-11' }: { className?: string }) {
 
 export default function Logo() {
   return (
-    <div className="flex items-center gap-3 text-2xl font-bold tracking-tight">
-      <LogoMark />
+    <div className="flex items-center gap-2.5 text-lg font-semibold tracking-tight">
+      <LogoMark className="size-9" />
       <span className="hidden sm:inline">
         <BrandName />
       </span>

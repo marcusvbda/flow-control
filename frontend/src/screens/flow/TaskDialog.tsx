@@ -8,17 +8,18 @@ import type { Task } from '../../services/flows'
 import { readableGuidance } from './readableGuidance'
 import { documentShapes } from '../../components/Icon'
 import EmptyState from '../../components/EmptyState'
+import Segmented from '../../components/Segmented'
 
 const statuses = {
-  todo: { label: 'To Do', style: 'bg-line' },
-  doing: { label: 'Doing', style: 'bg-sky-400/15 text-sky-300' },
-  done: { label: 'Done', style: 'bg-emerald-400/15 text-emerald-300' },
+  todo: { label: 'To do', style: 'bg-white/6 text-ink-2' },
+  doing: { label: 'Doing', style: 'bg-brand/15 text-brand-soft' },
+  done: { label: 'Done', style: 'bg-emerald-400/12 text-emerald-300' },
 }
 
 function Section({ title, children }: { title: string; children: ReactNode }) {
   return (
     <section className="border-t border-line pt-5">
-      <h3 className="mb-3 text-sm font-semibold tracking-wide text-brand-soft uppercase">{title}</h3>
+      <h3 className="mb-3 text-sm font-semibold text-ink">{title}</h3>
       {children}
     </section>
   )
@@ -95,18 +96,16 @@ function Body({ task, terminal }: { task: Task; terminal: ReactNode }) {
   return (
     <div className="mt-5 flex min-h-0 flex-col">
       {terminal && (
-        <div className="mb-3 inline-flex shrink-0 gap-1 self-start rounded-lg border border-line p-1">
-          {(['terminal', 'details'] as const).map((item) => (
-            <button
-              key={item}
-              type="button"
-              aria-pressed={shown === item}
-              onClick={() => setView(item)}
-              className={`cursor-pointer rounded-md px-3 py-1 text-sm capitalize focus-visible:outline-2 focus-visible:outline-brand ${shown === item ? 'bg-brand font-semibold text-on-brand' : 'text-muted hover:text-white'}`}
-            >
-              {item}
-            </button>
-          ))}
+        <div className="mb-3 shrink-0 self-start">
+          <Segmented
+            label="Show"
+            value={shown}
+            onChange={setView}
+            options={[
+              { value: 'terminal', label: 'Terminal' },
+              { value: 'details', label: 'Details' },
+            ]}
+          />
         </div>
       )}
       {/* Hidden, not removed: it keeps its output while the details are read. */}
@@ -135,16 +134,18 @@ export default function TaskDialog({
 
   return (
     <Modal open={open} extraWide title={`${task.id} · ${task.title}`} onClose={onClose}>
-      <div className="mt-3 flex shrink-0 items-center gap-4">
-        <span className={`shrink-0 rounded-full px-3 py-0.5 text-sm ${status.style}`}>
+      <div className="flex shrink-0 items-center gap-4">
+        <span
+          className={`inline-flex h-6 shrink-0 items-center rounded-md px-2 text-xs font-medium ${status.style}`}
+        >
           {status.label}
         </span>
         <ProgressBar value={task.progress} className="min-w-0 flex-1" />
       </div>
       {task.tags.length > 0 && (
-        <ul aria-label="About this task" className="mt-3 flex shrink-0 flex-wrap gap-2">
+        <ul aria-label="About this task" className="mt-3 flex shrink-0 flex-wrap gap-1.5">
           {task.tags.map((tag) => (
-            <li key={tag} className="rounded-md bg-line/70 px-2.5 py-0.5 text-sm">
+            <li key={tag} className="rounded bg-white/6 px-1.5 py-0.5 text-xs text-ink-2">
               {tag}
             </li>
           ))}

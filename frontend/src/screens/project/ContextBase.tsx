@@ -2,16 +2,16 @@ import { useId, useState } from 'react'
 import Button from '../../components/Button'
 import ConfirmDialog from '../../components/ConfirmDialog'
 import Icon, { databaseShapes, documentShapes, plusPath } from '../../components/Icon'
-import InfoTip from '../../components/InfoTip'
+import IconButton from '../../components/IconButton'
 import Loading from '../../components/Loading'
 import { useContextItems, useDeleteContextItem, type ContextItem } from '../../services/context'
 import { useToastStore } from '../../stores/toast'
 import ContextDialog from './ContextDialog'
 import { summary } from './summary'
-import EmptyState from '../../components/EmptyState'
 
 // What every flow of the project needs to know: information, references, decisions, guidelines.
-// Each item is a markdown file in the context folder of the project.
+// Each item is a markdown file in the context folder of the project. It sits beside the flows:
+// it is read by them, not worked on every day.
 export default function ContextBase({ projectId }: { projectId: string }) {
   const { data: items = [], isPending, error } = useContextItems(projectId)
   // The window to create or edit an item: closed (null), or open with the item to edit
@@ -20,7 +20,7 @@ export default function ContextBase({ projectId }: { projectId: string }) {
   const [deleting, setDeleting] = useState<ContextItem | null>(null)
   const remove = useDeleteContextItem(projectId)
   const showToast = useToastStore((state) => state.show)
-  const tipId = useId()
+  const titleId = useId()
 
   function confirmDelete() {
     if (!deleting) return
@@ -36,70 +36,60 @@ export default function ContextBase({ projectId }: { projectId: string }) {
 
   return (
     <section
-      aria-labelledby={`${tipId}-title`}
-      className="flex flex-col gap-4 rounded-xl border border-brand/60 bg-surface/40 p-4"
+      aria-labelledby={titleId}
+      className="flex flex-col gap-3 rounded-2xl border border-line bg-surface p-4"
     >
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-3">
-        <div className="flex items-center gap-3">
-          <Icon className="size-7">{databaseShapes}</Icon>
-          <h2 id={`${tipId}-title`} className="text-lg font-semibold">
+      <header className="flex items-start gap-3">
+        <Icon className="mt-0.5 size-[1.1rem] shrink-0 text-brand-soft">{databaseShapes}</Icon>
+        <div className="min-w-0 flex-1">
+          <h2 id={titleId} className="font-semibold text-ink">
             Context Base
           </h2>
-          <InfoTip
-            id={tipId}
-            text="Markdown files saved in the context folder of the project. The AI provider can read them."
-          />
+          <p className="mt-0.5 text-xs leading-relaxed text-muted">
+            Notes every flow of this project reads: decisions, references, guidelines. Markdown
+            files in the project's context folder.
+          </p>
         </div>
-        <p className="min-w-0 flex-1 basis-60 border-l border-line pl-4">
-          Information, references, decisions and guidelines used by all the flows of this project.
-        </p>
-        <Button
-          variant="secondary"
-          onClick={() => setDialog({ item: null })}
-        >
-          <Icon className="size-4">
+        {items.length > 0 && (
+          <IconButton label="New context item" size="sm" onClick={() => setDialog({ item: null })}>
             <path d={plusPath} />
-          </Icon>
-          New Item
-        </Button>
-      </div>
+          </IconButton>
+        )}
+      </header>
 
       {isPending ? (
-        <Loading className="py-4" classSpinner="size-6" />
+        <Loading className="py-4" classSpinner="size-5" />
       ) : error ? (
-        <p role="alert" className="text-red-400">
+        <p role="alert" className="text-sm text-red-300">
           Could not load the context base: {error.message}
         </p>
       ) : items.length === 0 ? (
-        <EmptyState
-          compact
-          icon={documentShapes}
-          title="No context yet"
-          action={
-            <Button variant="secondary" onClick={() => setDialog({ item: null })} size="sm">
-              Add the first item
-            </Button>
-          }
-        >
-          Notes that every flow should know, such as decisions, references and guidelines.
-        </EmptyState>
+        <div className="flex flex-col items-start gap-3 rounded-xl border border-dashed border-line-strong p-3">
+          <p className="text-sm text-ink-2">
+            Nothing yet. Add what the AI should know before it plans: conventions, where things are,
+            decisions already made.
+          </p>
+          <Button variant="secondary" size="sm" onClick={() => setDialog({ item: null })}>
+            <Icon className="size-3.5">
+              <path d={plusPath} />
+            </Icon>
+            Add the first note
+          </Button>
+        </div>
       ) : (
-        <ul className="grid grid-cols-[repeat(auto-fill,minmax(min(16rem,100%),1fr))] gap-3">
+        <ul className="-mx-1.5 flex flex-col">
           {items.map((item) => (
-            <li
-              key={item.id}
-              className="flex items-center rounded-lg border border-line bg-canvas/60 focus-within:border-brand hover:border-brand/60"
-            >
+            <li key={item.id}>
               <button
                 type="button"
                 onClick={() => setDialog({ item })}
                 aria-label={`Edit ${item.name}`}
-                className="flex min-w-0 flex-1 cursor-pointer items-center gap-3 rounded-lg p-3 text-left focus-visible:outline-2 focus-visible:outline-brand"
+                className="flex w-full min-w-0 cursor-pointer items-start gap-2.5 rounded-lg px-1.5 py-2 text-left transition-colors hover:bg-white/4 focus-visible:outline-2 focus-visible:outline-brand"
               >
-                <Icon className="size-7 text-brand">{documentShapes}</Icon>
+                <Icon className="mt-0.5 size-4 shrink-0 text-muted">{documentShapes}</Icon>
                 <span className="min-w-0">
-                  <span className="block truncate font-medium">{item.name}</span>
-                  <span className="block truncate text-sm text-muted">{summary(item.content)}</span>
+                  <span className="block truncate text-sm font-medium text-ink">{item.name}</span>
+                  <span className="block truncate text-xs text-muted">{summary(item.content)}</span>
                 </span>
               </button>
             </li>
@@ -121,7 +111,7 @@ export default function ContextBase({ projectId }: { projectId: string }) {
         open={deleting !== null}
         title="Delete item?"
         description={`${deleting?.name ?? 'This item'} and its file will be deleted from the context base. This cannot be undone.`}
-        confirmLabel="Delete"
+        confirmLabel="Delete Item"
         pendingLabel="Deleting..."
         pending={remove.isPending}
         error={remove.error?.message}

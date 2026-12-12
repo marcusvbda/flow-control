@@ -1,6 +1,6 @@
 import Button from '../../components/Button'
 import EmptyState from '../../components/EmptyState'
-import Icon, { layersShapes, sparkleShapes } from '../../components/Icon'
+import Icon, { layersOutlineShapes, layersShapes, warningShapes } from '../../components/Icon'
 
 // What a flow shows while it has no waves: it asks to plan the flow.
 export default function EmptyWaves({
@@ -17,23 +17,24 @@ export default function EmptyWaves({
   return (
     <EmptyState
       icon={layersShapes}
-      title="No waves in this flow yet"
+      title="This flow has no plan yet"
       action={
         <Button onClick={onPlan} disabled={disabled}>
-          <Icon>{sparkleShapes}</Icon>
+          <Icon>{layersOutlineShapes}</Icon>
           Plan Flow
         </Button>
       }
     >
       <p>
-        Start by planning this flow. The planner will analyze the context and create the waves and
-        tasks for implementation.
+        The provider reads the context base and your code, then writes the waves and tasks. You
+        approve the plan before anything runs.
       </p>
       {notice && (
         <p
           role="alert"
-          className="mt-4 rounded-lg border border-red-500/40 bg-red-500/10 px-4 py-2 text-red-200"
+          className="mt-4 flex items-start gap-2 rounded-xl bg-red-400/10 px-3 py-2 text-left text-red-200"
         >
+          <Icon className="mt-0.5 size-4 shrink-0 text-red-300">{warningShapes}</Icon>
           {notice}
         </p>
       )}

@@ -226,22 +226,24 @@ export default function RunAction({ project, flow }: { project: SavedProject; fl
 
   return (
     <>
+      {/* In the top bar of the project and of its flows: clear glass, like the bar's other tools.
+          While an action waits for the user it turns amber, the colour of everything that waits. */}
       <Button
-        variant="secondary"
+        variant={waiting ? 'attention' : 'glass'}
         onClick={() => setOpen(true)}
         aria-haspopup="dialog"
-        className={`ml-auto max-w-full min-w-0 px-5 py-3 max-sm:px-3 ${waiting ? 'border-amber-400! bg-amber-400/10 text-amber-300' : 'border-brand/60'}`}
+        className="max-w-full min-w-0"
       >
         {waiting ? (
-          <Icon className="size-5 shrink-0">{warningShapes}</Icon>
+          <Icon className="size-4 shrink-0">{warningShapes}</Icon>
         ) : running.length > 0 ? (
-          <Spinner className="size-5 shrink-0" />
+          <Spinner className="size-4 shrink-0" />
         ) : (
-          <Icon className="size-5 shrink-0 text-brand">
+          <Icon className="size-4 shrink-0">
             <path d={boltPath} />
           </Icon>
         )}
-        <span className="min-w-0 truncate">
+        <span className="max-w-52 min-w-0 truncate">
           {waiting
             ? 'Action needs your attention'
             : running.length === 0

@@ -5,6 +5,10 @@ import { GlassDialog, GlassDialogContent, GlassDialogTitle } from './liquid-glas
 // What gets the focus when it opens: the first field is where to type.
 const FIRST_FIELD = '[data-autofocus], input:not(:disabled), textarea'
 
+// The pane's glass, made to be read on: almost opaque, deeply frosted, over a darker page. With
+// the kit's defaults (a light veil) the text of the page showed through the text of the window.
+export const PANE = { tint: 0.92, blur: 28, dim: 0.6 } as const
+
 // A window on top of the screen: a pane of glass that rises over the page, which dims and waits.
 // Only its buttons close it, so that nothing is lost by accident (not Esc, and not a click
 // outside). The content only exists while it is open, so that a form starts empty each time.
@@ -62,12 +66,15 @@ export default function Modal({
     // The pane never asks to be closed: the buttons below call "onClose" themselves.
     <GlassDialog open={open} dismissible={false} onOpenChange={() => {}}>
       <GlassDialogContent
+        {...PANE}
         initialFocus={() => body.current?.querySelector<HTMLElement>(FIRST_FIELD)}
-        className={`${size} gap-3! rounded-[28px]! p-5! text-sm!`}
+        className={`${size} gap-4! rounded-[26px]! p-5! text-sm! text-ink`}
       >
         <div className="flex shrink-0 items-center justify-between gap-4">
-          <GlassDialogTitle className="min-w-0 text-lg! wrap-break-word">{title}</GlassDialogTitle>
-          <div className="flex shrink-0 items-center gap-2">
+          <GlassDialogTitle className="min-w-0 text-lg! font-semibold! tracking-tight wrap-break-word">
+            {title}
+          </GlassDialogTitle>
+          <div className="-mr-1.5 flex shrink-0 items-center gap-1">
             {actions}
             <IconButton label="Close" onClick={onClose} disabled={pending}>
               <path d="M6 6l12 12M18 6 6 18" />
@@ -75,11 +82,15 @@ export default function Modal({
           </div>
         </div>
         {/* "relative": what is positioned inside (such as the text for screen readers) stays inside.
-            The padding leaves room for the focus ring of the fields. The pane is never a scroll
-            box (the glass is drawn past its edge), so this is the one that scrolls. */}
+            The padding leaves room for the focus ring and the glass rim of the fields, and
+            "overflow-x-hidden" keeps the glow they draw past their edge from adding a sideways
+            scrollbar. The pane is never a scroll box (the glass is drawn past its edge), so this
+            is the one that scrolls. */}
         <div
           ref={body}
-          className={`relative -mx-1 flex min-h-0 flex-col overflow-y-auto overscroll-contain px-1 pb-1 ${fullscreen ? 'flex-1' : ''}`}
+          // pb-4 and -mb-3: room for the glow that the glass of the last buttons draws below them,
+          // which would otherwise count as overflow and show a scrollbar on a form that fits.
+          className={`scroll-minimal relative -mx-2 -mb-3 flex min-h-0 flex-col overflow-x-hidden overflow-y-auto overscroll-contain px-2 pb-4 ${fullscreen ? 'flex-1' : ''}`}
         >
           {open && children}
         </div>
